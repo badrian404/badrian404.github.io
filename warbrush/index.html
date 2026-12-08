@@ -2106,7 +2106,7 @@ makeCanvases();
 function setFps(on){showFps=on;$('fps').classList.toggle('hide',!on);$('fpsBtn').classList.toggle('on',on);try{localStorage.setItem('wb-fps',on?'1':'0');}catch(e){}}
 $('fpsBtn').onclick=()=>setFps(!showFps);
 let gpuName='';try{const g=document.createElement('canvas').getContext('webgl'),e=g&&g.getExtension('WEBGL_debug_renderer_info');if(e){gpuName=String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)).replace(/^ANGLE \(|\)$/g,'').replace(/\s*\(0x[0-9a-f]+\)|Direct3D.*|vs_\d.*|,\s*D3D\d+/gi,'').split(',').slice(-1)[0].trim().slice(0,28);if(/swiftshader|llvmpipe|software/i.test(gpuName))gpuName='no GPU available';}}catch(e){}
-function setRenderer(m){RMODE=m;try{localStorage.setItem('wb-render',m);}catch(e){}makeCanvases();sprites.clear();spriteRes=0;buildBackground();resize();
+function setRenderer(m){RMODE=m;quality=0;partCap=1;lowFor=0;goodFor=0;try{localStorage.setItem('wb-render',m);}catch(e){}makeCanvases();sprites.clear();spriteRes=0;buildBackground();resize();
   const b=$('rendBtn');b.textContent=m.toUpperCase();b.classList.toggle('cpu',m==='cpu');toast(m==='gpu'?'Drawing with the graphics card (GPU)':'Drawing with the processor (CPU)');}
 $('rendBtn').onclick=()=>setRenderer(RMODE==='gpu'?'cpu':'gpu');$('rendBtn').textContent=RMODE.toUpperCase();$('rendBtn').classList.toggle('cpu',RMODE==='cpu');$('fps').onclick=()=>setFps(false);setFps(showFps);
 loadMap(0,true);
