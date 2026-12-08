@@ -22,14 +22,14 @@ svg.i{width:15px;height:15px;vertical-align:-3px;fill:none;stroke:currentColor;s
 #app{position:relative;height:100%;height:100dvh;overflow:hidden}
 
 /* ---------- battlefield fills the window ---------- */
-#stage{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;background:radial-gradient(1400px 700px at 50% 20%,#151a2c,transparent),var(--bg)}
+#stage{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1400px 700px at 50% 20%,#151a2c,transparent),var(--bg)}
 #frame{position:relative}
 #frame::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.22) 100%)}
 #cv{display:block;touch-action:none;cursor:crosshair}
 
 /* ---------- floating glass panels ---------- */
 .glass{background:var(--glass);-webkit-backdrop-filter:blur(12px) saturate(1.25);backdrop-filter:blur(12px) saturate(1.25);border:1px solid var(--glassB);box-shadow:0 10px 30px rgba(0,0,0,.35)}
-header.bar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:5px 8px;border-radius:16px;max-width:calc(100% - 16px);width:max-content}
+header.bar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;transition:transform .35s cubic-bezier(.3,1.1,.5,1),opacity .25s;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:5px 8px;border-radius:16px;max-width:calc(100% - 16px);width:max-content}
 .logo{display:flex;align-items:center;gap:7px;flex:0 0 auto}
 .logo svg{width:24px;height:24px;filter:drop-shadow(0 2px 6px rgba(243,194,84,.35))}
 .logo b{font-family:Cinzel,serif;font-weight:900;font-size:16px;letter-spacing:.09em;background:linear-gradient(180deg,#fff0b8,#e5a52a);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -60,7 +60,7 @@ header.bar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index
 .icon svg{width:16px;height:16px}
 #rendBtn{font:900 10px/1 Nunito,sans-serif;letter-spacing:.04em;color:#9cc4ff;width:auto;padding:0 7px}#rendBtn.cpu{color:#ffd66b}
 #fpsBtn{font:900 10px/1 Nunito,sans-serif;letter-spacing:.04em;color:var(--muted);width:auto;padding:0 7px}#fpsBtn.on{color:#9dffa8;border-color:rgba(80,200,120,.45)}
-.fps{position:absolute;left:10px;top:10px;z-index:4;font:800 12px/1.25 Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:9px;background:rgba(10,12,20,.55);border:1px solid rgba(255,255,255,.1);color:#9dffa8;cursor:pointer;max-width:320px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.fps{position:fixed;left:10px;top:10px;z-index:4;transition:top .3s;font:800 12px/1.25 Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:9px;background:rgba(10,12,20,.55);border:1px solid rgba(255,255,255,.1);color:#9dffa8;cursor:pointer;max-width:320px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .fps.mid{color:#ffd66b}.fps.low{color:#ff7a6b}.fps.hide{display:none}
 .fps small{display:block;color:#aab3c9;font-weight:700;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -104,7 +104,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .toolsTab{position:absolute;left:10px;bottom:10px;z-index:5;display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:13px;font-weight:900;font-size:12.5px;color:var(--text);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .2s,transform .2s}
 .toolsTab canvas{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.07)}
 .toolsTab .tdot{width:9px;height:9px;border-radius:3px}
-.drawer.closed~.toolsTab{opacity:1;transform:none;pointer-events:auto}
+.drawer.closed~.toolsTab,.drawer.auto~.toolsTab{opacity:1;transform:none;pointer-events:auto}
+/* auto-hide during battle: panels slide away, small handles bring them back */
+header.bar.auto{transform:translate(-50%,calc(-100% - 14px));opacity:0;pointer-events:none}
+.drawer.auto{transform:translate(-50%,calc(100% + 24px));opacity:0;pointer-events:none}
+.topTab{position:absolute;top:0;left:50%;z-index:5;transform:translate(-50%,-110%);border-radius:0 0 12px 12px;border-top:0;padding:3px 14px 4px;display:flex;align-items:center;gap:8px;font-weight:900;font-size:12px;color:var(--text);transition:transform .3s;cursor:pointer}
+header.bar.auto~.topTab{transform:translate(-50%,0)}
+.topTab .ab{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}.topTab .ab i{width:8px;height:8px;border-radius:2px;display:block}
 
 /* ---------- settings popover ---------- */
 .setpop{position:absolute;z-index:8;top:58px;right:12px;width:min(330px,calc(100% - 24px));border-radius:16px;padding:12px 14px 10px;display:none}
@@ -207,11 +213,14 @@ kbd{background:var(--panel3);border:1px solid #3a4366;border-bottom-width:2px;bo
     </div>
   </header>
 
+  <button class="topTab glass" id="topTab" title="Show top bar"><span class="ab"><i style="background:var(--red)"></i><span id="tR">0</span></span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span class="ab"><span id="tB">0</span><i style="background:var(--blue)"></i></span></button>
   <div class="setpop glass" id="setPop">
     <h5>Settings</h5>
     <div class="srow"><span>Max troops</span><div class="seg" id="capSeg"><button data-v="auto">Auto</button><button data-v="150">150</button><button data-v="300">300</button><button data-v="500">500</button><button data-v="700">700</button></div></div>
     <div class="srow"><span>Sharpness</span><div class="seg" id="sharpSeg"><button data-v="auto">Auto</button><button data-v="sharp">Sharp</button><button data-v="fast">Fast</button></div></div>
     <div class="srow"><span>Drawing</span><div class="seg" id="drawSeg"><button data-v="gpu">GPU</button><button data-v="cpu">CPU</button></div></div>
+    <div class="srow"><span>Auto-hide controls</span><div class="seg" id="hideSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+    <div class="srow"><span>View</span><div class="seg" id="viewSeg"><button data-v="fit">Fit</button><button data-v="fill">Fill</button></div></div>
     <div class="srow"><span>Frame counter</span><div class="seg" id="fpsSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
     <p class="snote" id="setNote"></p>
   </div>
@@ -245,7 +254,7 @@ kbd{background:var(--panel3);border:1px solid #3a4366;border-bottom-width:2px;bo
       <div class="step"><div class="num">2</div><div><b>Shape the terrain</b><span>Build stone or wood walls, pour water, freeze ice, spill lava. Troops climb walls, and archers and mages up high shoot farther and hit harder. Fire burns wood and melts ice; frost freezes water into bridges.</span></div></div>
       <div class="step"><div class="num">3</div><div><b>Fight!</b><span>Press Fight and watch. You can keep painting reinforcements in the middle of the battle.</span></div></div>
     </div>
-    <p class="keys"><kbd>Space</kbd> fight / pause &nbsp; <kbd>T</kbd> switch team &nbsp; <kbd>R</kbd> random battle &nbsp; <kbd>H</kbd> hide tools &nbsp; <kbd>F</kbd> frame counter &nbsp; <kbd>G</kbd> GPU / CPU drawing &nbsp; Right-click, <kbd>Shift</kbd>-drag or the Remove tool to erase</p>
+    <p class="keys"><kbd>Space</kbd> fight / pause &nbsp; <kbd>T</kbd> switch team &nbsp; <kbd>R</kbd> random battle &nbsp; <kbd>H</kbd> hide tools &nbsp; <kbd>U</kbd> show controls &nbsp; <kbd>F</kbd> frame counter &nbsp; <kbd>G</kbd> GPU / CPU drawing &nbsp; Right-click, <kbd>Shift</kbd>-drag or the Remove tool to erase</p>
     <div class="row" style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn gold" id="helpGo">Start drawing</button>
       <button class="btn" id="helpRand">🎲 Watch a random battle</button>
@@ -462,7 +471,7 @@ let units=[],corpses=[],projs=[],parts=[],decals=[],weather=[];
 let nextId=1,time=0,battle=false,running=true,speed=1,shake=0,winShown=false,hadBoth=false,anyDied=false;
 /* settings: troop cap and sharpness (remembered between visits) */
 const UA=navigator.userAgent||'',LOWDEV=/Tesla\//.test(UA)||(navigator.hardwareConcurrency||8)<=4||(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
-const SET={cap:'auto',sharp:'auto'};try{const o=JSON.parse(localStorage.getItem('wb-set')||'{}');if(o.cap)SET.cap=o.cap;if(o.sharp)SET.sharp=o.sharp;}catch(e){}
+const SET={cap:'auto',sharp:'auto',hide:'on',view:'fit'};try{const o=JSON.parse(localStorage.getItem('wb-set')||'{}');for(const k in SET)if(o[k])SET[k]=o[k];}catch(e){}
 function maxUnits(){return SET.cap==='auto'?(LOWDEV?250:500):+SET.cap;}
 function saveSet(){try{localStorage.setItem('wb-set',JSON.stringify(SET));}catch(e){}}
 const STATS={dmg:[0,0]};
@@ -1057,7 +1066,7 @@ function frame(now){
   render(rdt);
   workAcc+=performance.now()-w0;
   frameStats(now);
-  hudT-=rdt;if(hudT<=0){hudT=.2;updateHud();}
+  hudT-=rdt;if(hudT<=0){hudT=.2;updateHud();uiTick();}
   requestAnimationFrame(frame);
 }
 
@@ -2017,6 +2026,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='r'||e.key==='R')randomBattle(false);
   else if(e.key==='f'||e.key==='F')setFps(!showFps);
   else if(e.key==='h'||e.key==='H')setDrawer(!drawerOpen);
+  else if(e.key==='u'||e.key==='U')showUI();
   else if(e.key==='g'||e.key==='G')setRenderer(RMODE==='gpu'?'cpu':'gpu');
   else if(e.key==='Escape')$('help').classList.add('hide');
 });
@@ -2025,7 +2035,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 function counts(){const c=[0,0];for(const u of units)if(!u.dead)c[u.team]++;return c;}
 function updateHud(){
   const c=[0,0],st=[0,0];for(const u of units){if(u.dead)continue;c[u.team]++;st[u.team]+=u.T.value*(.35+.65*u.hp/u.T.hp);}
-  $('rN').textContent=c[0];$('bN').textContent=c[1];
+  $('rN').textContent=c[0];$('bN').textContent=c[1];$('tR').textContent=c[0];$('tB').textContent=c[1];
   const tot=st[0]+st[1];$('tugR').style.width=(tot?st[0]/tot*100:50)+'%';
   fightBtnState();
 }
@@ -2135,7 +2145,7 @@ function sfx(n){
    ===================================================================== */
 function resize(){
   const st=$('stage').getBoundingClientRect();
-  const fit=Math.max(.1,Math.min(st.width/W,st.height/H)),cssW=Math.max(1,Math.floor(W*fit)),cssH=Math.max(1,Math.floor(H*fit));
+  const fit0=Math.max(.1,Math.min(st.width/W,st.height/H)),fit=SET.view==='fill'?Math.min(Math.max(st.width/W,st.height/H),fit0*1.25):fit0,cssW=Math.max(1,Math.floor(W*fit)),cssH=Math.max(1,Math.floor(H*fit));
   scl=cssW/W;
   const dev=window.devicePixelRatio||1;
   dpr=SET.sharp==='sharp'?Math.min(dev,3):SET.sharp==='fast'?Math.min(dev,1):Math.min([dev>2?Math.min(dev,3):2,1.5,1,.75][quality]||2,dev);
@@ -2145,13 +2155,25 @@ function resize(){
 }
 addEventListener('resize',resize);
 // keep the frame counter clear of the floating top bar
-function placeFps(){const f=$('fps'),h=document.querySelector('header.bar'),fr=$('frame');if(!f||!h||!fr)return;f.style.top='10px';
-  const a=f.getBoundingClientRect(),b=h.getBoundingClientRect(),c=fr.getBoundingClientRect();
-  if(a.right>b.left&&a.left<b.right&&a.top<b.bottom&&a.bottom>b.top)f.style.top=(b.bottom-c.top+6)+'px';}
+function placeFps(){const f=$('fps'),h=document.querySelector('header.bar');if(!f||!h)return;
+  const b=h.getBoundingClientRect(),a=f.getBoundingClientRect(),w=a.width||200;
+  const hit=!h.classList.contains('auto')&&10<b.bottom&&10+w>b.left&&10<b.right;f.style.top=hit?(b.bottom+6)+'px':'10px';}
+/* auto-hide: during a running battle the top bar and drawer slide away after a moment without activity near them */
+let lastNear=0,uiHidden=false;
+function nearUI(x,y){return y<90||y>innerHeight-130;}
+addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&nearUI(e.clientX,e.clientY))lastNear=performance.now();},{passive:true});
+addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('header.bar,.drawer,.setpop,.topTab,.toolsTab,#help,#banner'))lastNear=performance.now();},true);
+function uiTick(){
+  const want=SET.hide==='on'&&battle&&running&&!banner.classList.contains('show')&&!$('setPop').classList.contains('show')&&$('help').classList.contains('hide')&&!painting&&performance.now()-lastNear>2600;
+  if(want===uiHidden)return;uiHidden=want;
+  document.querySelector('header.bar').classList.toggle('auto',want);$('drawer').classList.toggle('auto',want&&drawerOpen);
+  if(want)hideTip();setTimeout(placeFps,360);
+}
+function showUI(){lastNear=performance.now();uiTick();}
 // tools drawer: collapsible, remembered between visits
 let drawerOpen=true;try{drawerOpen=localStorage.getItem('wb-drawer')!=='0';}catch(e){}
-function setDrawer(o){drawerOpen=o;$('drawer').classList.toggle('closed',!o);hideTip();try{localStorage.setItem('wb-drawer',o?'1':'0');}catch(e){}updateToolsTab();}
-$('drawerHide').onclick=()=>setDrawer(false);$('toolsTab').onclick=()=>setDrawer(true);
+function setDrawer(o){drawerOpen=o;$('drawer').classList.toggle('closed',!o);if(!o)$('drawer').classList.remove('auto');else if(uiHidden){lastNear=performance.now();}hideTip();try{localStorage.setItem('wb-drawer',o?'1':'0');}catch(e){}updateToolsTab();}
+$('drawerHide').onclick=()=>setDrawer(false);$('toolsTab').onclick=()=>{setDrawer(true);showUI();};$('topTab').onclick=()=>showUI();
 function updateToolsTab(){const c=$('tabCv');if(!c)return;
   if(tool.kind==='unit')drawPortrait(c,TYPES[tool.id]);else if(tool.kind==='terrain'){if(tool.mat===AIR)drawEraser(c,false);else drawSwatch(c,tool.mat);}else drawEraser(c,true);
   $('tabDot').style.background=TEAM[team].ui;}
@@ -2163,7 +2185,7 @@ function setRenderer(m){RMODE=m;quality=0;partCap=1;lowFor=0;goodFor=0;try{local
   syncSettings();const b=$('rendBtn');b.textContent=m.toUpperCase();b.classList.toggle('cpu',m==='cpu');toast(m==='gpu'?'Drawing with the graphics card (GPU)':'Drawing with the processor (CPU)');}
 $('rendBtn').onclick=()=>setRenderer(RMODE==='gpu'?'cpu':'gpu');
 function syncSettings(){const mark=(id,v)=>{const el=$(id);if(el)el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));};
-  mark('capSeg',SET.cap);mark('sharpSeg',SET.sharp);mark('drawSeg',RMODE);mark('fpsSeg',showFps?'on':'off');
+  mark('capSeg',SET.cap);mark('sharpSeg',SET.sharp);mark('hideSeg',SET.hide);mark('viewSeg',SET.view);mark('drawSeg',RMODE);mark('fpsSeg',showFps?'on':'off');
   const n=$('setNote');if(n)n.textContent='Troop limit now '+maxUnits()+(SET.cap==='auto'?(LOWDEV?' (lighter device detected)':''):'')+'. Sharp keeps full resolution; Fast trades sharpness for speed; Auto adjusts to keep the battle smooth.';}
 $('setBtn').onclick=e=>{e.stopPropagation();$('setPop').classList.toggle('show');syncSettings();};
 addEventListener('pointerdown',e=>{const p=$('setPop');if(p.classList.contains('show')&&!p.contains(e.target)&&e.target.closest('#setBtn')===null)p.classList.remove('show');});
@@ -2171,6 +2193,8 @@ $('capSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.cap=
   if(units.length>maxUnits())toast('Over the new limit: existing troops stay, new ones are blocked');};
 $('sharpSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.sharp=b.dataset.v;saveSet();quality=SET.sharp==='fast'?2:0;partCap=quality>=2?.55:1;lowFor=goodFor=0;resize();syncSettings();};
 $('drawSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v!==RMODE)setRenderer(b.dataset.v);syncSettings();};
+$('hideSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.hide=b.dataset.v;saveSet();syncSettings();uiTick();};
+$('viewSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;SET.view=b.dataset.v;saveSet();resize();syncSettings();};
 $('fpsSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;setFps(b.dataset.v==='on');};$('rendBtn').textContent=RMODE.toUpperCase();$('rendBtn').classList.toggle('cpu',RMODE==='cpu');$('fps').onclick=()=>setFps(false);setFps(showFps);
 loadMap(0,true);
 buildPalette();resize();setDrawer(drawerOpen);
