@@ -998,16 +998,17 @@ function simStep(dt){
 }
 let acc=0,lastT=performance.now(),hudT=0,fpsAvg=60;
 /* frame counter + automatic quality: slow devices (car and tablet browsers) drop resolution and effects */
-let qUp=-99,qLock=0,fpsN=0,fpsT0=performance.now(),fpsShown=60,worstMs=0,prevNow=0,quality=0,lowFor=0,goodFor=0,showFps=true;
+let workAcc=0,qUp=-99,qLock=0,fpsN=0,fpsT0=performance.now(),fpsShown=60,worstMs=0,prevNow=0,quality=0,lowFor=0,goodFor=0,showFps=true;
 try{showFps=localStorage.getItem('wb-fps')!=='0';}catch(e){}
 function frameStats(now){
   fpsN++;if(prevNow)worstMs=Math.max(worstMs,now-prevNow);prevNow=now;
   const el=now-fpsT0;if(el<500)return;
-  fpsShown=fpsN*1000/el;
+  fpsShown=fpsN*1000/el;const work=workAcc/fpsN;workAcc=0;
   const box=document.getElementById('fps');
-  if(box&&showFps){box.innerHTML=Math.round(fpsShown)+' FPS<small>'+(el/fpsN).toFixed(1)+' ms · worst '+worstMs.toFixed(0)+' · '+units.length+' troops · '+RMODE.toUpperCase()+(gpuName&&RMODE==='gpu'?' ('+gpuName+')':'')+(quality?' · auto-quality '+quality:'')+'</small>';box.className='fps'+(fpsShown<30?' low':fpsShown<50?' mid':'');}
+  if(box&&showFps){box.innerHTML=Math.round(fpsShown)+' FPS<small>'+(el/fpsN).toFixed(1)+' ms frame · '+work.toFixed(1)+' ms work · worst '+worstMs.toFixed(0)+' · '+units.length+' troops · '+RMODE.toUpperCase()+(gpuName&&RMODE==='gpu'?' ('+gpuName+')':'')+(quality?' · auto-quality '+quality:'')+'</small>';box.className='fps'+(fpsShown<30?' low':fpsShown<50?' mid':'');}
   if(!document.hidden){
-    if(fpsShown<42){lowFor+=el;goodFor=0;}else if(fpsShown>57){goodFor+=el;lowFor=0;}else{lowFor=0;goodFor=0;}
+    const busy=work>(RMODE==='cpu'?9:7)||el/fpsN-work<2;
+    if(fpsShown<42&&busy){lowFor+=el;goodFor=0;}else if(fpsShown>57||!busy&&work<4){goodFor+=el;lowFor=0;}else{lowFor=0;goodFor=0;}
     if(lowFor>2500&&quality<3){if(rt-qUp<12)qLock=rt+45;setQuality(quality+1);lowFor=0;}
     else if(goodFor>6000&&quality>0&&rt>qLock){setQuality(quality-1);goodFor=0;qUp=rt;}
   }
@@ -1015,6 +1016,7 @@ function frameStats(now){
 }
 function setQuality(q){quality=q;partCap=q>=2?.55:q>=1?.8:1;resize();}
 function frame(now){
+  const w0=performance.now();
   let rdt=Math.min(.05,(now-lastT)/1000);lastT=now;rt+=rdt;fpsAvg=lerp(fpsAvg,1/Math.max(rdt,.001),.05);
   if(running){
     const dt=rdt*speed;
@@ -1024,6 +1026,7 @@ function frame(now){
   }
   updateWeather(rdt);
   render(rdt);
+  workAcc+=performance.now()-w0;
   frameStats(now);
   hudT-=rdt;if(hudT<=0){hudT=.2;updateHud();}
   requestAnimationFrame(frame);
