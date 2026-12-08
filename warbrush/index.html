@@ -702,7 +702,7 @@ function updateUnit(u,dt){
   if(inW&&u.burn>0){u.burn=0;steam(u.x,u.y-T.h*.6,2);}
   if(inL){if(!T.fireproof){hurt(u,45*dt,null,'burn');u.burn=Math.max(u.burn,2.5);}if(u.dead)return;}
   if(u.burn>0){u.burn-=dt;if(!T.fireproof){hurt(u,7*dt,null,'burn');if(u.dead)return;}if(Math.random()<dt*22)P({k:'flame',x:u.x+rand(-T.w*.4,T.w*.4),y:u.y-rand(T.h*.9),vx:rand(-10,10),vy:rand(-70,-30),life:.45,max:.45,size:rand(2,3.6),g:-30});}
-  if(u.frozen>0){u.frozen-=dt;if(Math.random()<dt*6)P({k:'magic',x:u.x+rand(-T.w*.5,T.w*.5),y:u.y-rand(T.h),vx:0,vy:rand(-20,-5),life:.6,max:.6,size:1.6,col:'#bff4ff'});}
+  if(u.frozen>0){u.frozen-=dt;if(Math.random()<dt*2.5)P({k:'magic',x:u.x+rand(-T.w*.5,T.w*.5),y:u.y-rand(T.h),vx:0,vy:rand(-20,-5),life:.6,max:.6,size:1.6,col:'#bff4ff'});}
   if(T.regen&&u.hp<T.hp&&time-u.lastHurt>1)u.hp=Math.min(T.hp,u.hp+T.regen*dt);
   if(!T.fireproof&&u.burn<=0){const fc=Math.floor(u.x/CS),fy=Math.floor((u.y+1)/CS);if(fc>=0&&fc<GW&&fy>=0&&fy<GH&&(fire[fy*GW+fc]||fire[Math.max(0,fy-1)*GW+fc]))u.burn=2;}
   if(battle)think(u,dt);
@@ -928,7 +928,7 @@ function splash(x,y,n){for(let i=0;i<n;i++)P({k:'dot',x:x+rand(-4,4),y,vx:rand(-
 function steam(x,y,n){for(let i=0;i<n;i++)P({k:'smoke',x:x+rand(-4,4),y:y+rand(-3,3),vx:rand(-20,20),vy:rand(-60,-25),life:1.1,max:1.1,size:rand(3,5),g:-10,col:'#eef3f7'});}
 
 /* --- particles --- */
-function P(o){if(parts.length<1800||(o.k!=='smoke'&&o.k!=='debris'&&parts.length<2200))parts.push(o);}
+function P(o){const n=parts.length;if(n<1100||(n<1500&&o.k!=='smoke'&&o.k!=='magic'&&o.k!=='flame'))parts.push(o);}
 let ftCount=0;
 function ftext(x,y,t,col){if(ftCount>30)return;P({k:'text',x,y,vx:rand(-8,8),vy:-36,life:.9,max:.9,size:t.length>2?11:12,col,t});}
 function updateParts(dt){
@@ -1215,31 +1215,31 @@ function spriteBox(T){
 }
 function rigOrSprite(c,u,use){
   if(!use){drawRig(c,u,TEAM[u.team]);return;}
-  const T=u.T,R=Math.round(scl*dpr*4)/4||1;
+  const T=u.T,R=Math.min(1.25,Math.round(scl*dpr*4)/4)||1;
   if(R!==spriteRes){sprites.clear();spriteRes=R;}
   const p=u.atkT>=0?u.atkT/u.atkDur:-1,moving=u.grounded&&Math.abs(u.vx)>4&&!u.dead;
   let st,fr=0,ph=0,tt=0;
   if(u.dead)st='d';
   else if(u.climbing){st='c';fr=Math.floor(((u.phase%Math.PI)+Math.PI)%Math.PI/Math.PI*8)%8;ph=fr*Math.PI/8;}
-  else if(p>=0){st='a';fr=Math.min(9,Math.floor(p*10));}
+  else if(p>=0){st='a';const nf=T.ranged&&!u.bash?6:10;fr=Math.min(nf-1,Math.floor(p*nf));fr=(fr+.5)/nf;}
   else if(!u.grounded&&!T.fly)st='j';
-  else if(moving){st='w';fr=Math.floor(((u.phase%TAU)+TAU)%TAU/TAU*12)%12;ph=fr*TAU/12;}
-  else{st='i';fr=Math.floor((time*1.5+u.id*.37)%4);tt=fr*.9;}
+  else if(moving){st='w';fr=Math.floor(((u.phase%TAU)+TAU)%TAU/TAU*8)%8;ph=fr*TAU/8;}
+  else{st='i';fr=Math.floor((time*1.2+u.id*.37)%2);tt=fr*1.4;}
   let extra='';
   if(T.fly){const f=Math.floor(((u.flap%TAU)+TAU)%TAU/TAU*12)%12;extra+='f'+f;pose.flap=f*TAU/12;}else pose.flap=1.3;
-  if(T.rig==='human'&&(T.look.weapon==='bow'||GUNS[T.look.weapon])&&(u.aiming>0||st==='a')&&!u.climbing){const a=Math.round(u.aim/.12);extra+='m'+a;pose.aim=a*.12;pose.aiming=1;}else{pose.aim=0;pose.aiming=0;}
+  if(T.rig==='human'&&(T.look.weapon==='bow'||GUNS[T.look.weapon])&&(st==='a'||st==='i'&&u.aiming>0)&&!u.climbing){const a=Math.round(u.aim/.22);extra+='m'+a;pose.aim=a*.22;pose.aiming=1;}else{pose.aim=0;pose.aiming=0;}
   if(u.chargeT>0)extra+='C';if(u.breath>0)extra+='B';if(u.stance)extra+='_'+u.stance;if(u.bash)extra+='X';if(u.rage)extra+='R';if(u.biteT>0)extra+='b';
   let wx=0;if(T.rig==='catapult'){const per=5*(T.h/30)*Math.PI/3;wx=Math.floor(((u.x%per)+per)%per/per*4);extra+='x'+wx;wx=wx*per/4;}
-  const skin=T.rig==='human'&&!T.look.skin?SKINS.indexOf(u.skin):0;
+  const skin=T.rig==='human'&&!T.look.skin?[0,0,1,1,0,1][SKINS.indexOf(u.skin)]||0:0;
   const key=T.id+u.team+st+fr+extra+'s'+skin;
   let spr=sprites.get(key);
   const [bw,bh,ox,oy]=spriteBox(T);
   if(!spr){
-    if(sprites.size>2600)sprites.clear();
+    if(sprites.size>4200){let n=0;for(const k of sprites.keys()){sprites.delete(k);if(++n>600)break;}}
     spr=document.createElement('canvas');spr.width=Math.ceil(bw*R);spr.height=Math.ceil(bh*R);
     const x=spr.getContext('2d');x.setTransform(R,0,0,R,ox*R,oy*R);x.lineCap='round';x.lineJoin='round';
     Object.assign(pose,{T,team:u.team,x:wx,y:0,vx:st==='w'?40:0,vy:0,grounded:st!=='j'&&!T.fly,climbing:st==='c',dead:st==='d',
-      atkT:st==='a'?(fr+.5)/10*u.atkDur:-1,atkDur:u.atkDur,phase:st==='w'||st==='c'?ph:0,id:0,skin:u.skin,chargeT:u.chargeT>0?1:0,breath:u.breath>0?1:0,frozen:0,face:1,spawn:1,
+      atkT:st==='a'?fr*u.atkDur:-1,atkDur:u.atkDur,phase:st==='w'||st==='c'?ph:0,id:0,skin:T.look.skin||(skin?'#a8734c':'#ecbf98'),chargeT:u.chargeT>0?1:0,breath:u.breath>0?1:0,frozen:0,face:1,spawn:1,
       stance:u.stance||'',bash:!!u.bash,rage:!!u.rage,biteT:u.biteT>0?1:0,chargeHit:!!u.chargeHit});
     const keep=time;time=tt;drawRig(x,pose,TEAM[u.team]);time=keep;
     sprites.set(key,spr);
