@@ -1034,11 +1034,12 @@ function frameStats(now){
   const box=document.getElementById('fps');
   if(box&&showFps){box.innerHTML=Math.round(fpsShown)+' FPS<small>'+(el/fpsN).toFixed(1)+' ms frame · '+work.toFixed(1)+' ms work · worst '+worstMs.toFixed(0)+' · '+units.length+' troops · '+RMODE.toUpperCase()+(gpuName&&RMODE==='gpu'?' ('+gpuName+')':'')+(quality?' · auto-quality '+quality:'')+'</small>';box.className='fps'+(fpsShown<30?' low':fpsShown<50?' mid':'');}
   if(!document.hidden){
-    const busy=work>(RMODE==='cpu'?9:7)||el/fpsN-work<2;
-    if(fpsShown<42&&busy){lowFor+=el;goodFor=0;}else if(fpsShown>57||!busy&&work<4){goodFor+=el;lowFor=0;}else{lowFor=0;goodFor=0;}
+    // 'busy' = the game itself uses most of the frame; a browser frame cap with idle time is not a reason to blur
+    const busy=work>(RMODE==='cpu'?12:10)||el/fpsN-work<2;
+    if(fpsShown<42&&busy){lowFor+=el;goodFor=0;}else if(fpsShown>57||work<6){goodFor+=el;lowFor=0;}else{lowFor=0;goodFor=0;}
     if(SET.sharp!=='auto'){lowFor=0;goodFor=0;}
-    if(lowFor>2500&&quality<3){if(rt-qUp<12)qLock=rt+45;setQuality(quality+1);lowFor=0;}
-    else if(goodFor>6000&&quality>0&&rt>qLock){setQuality(quality-1);goodFor=0;qUp=rt;}
+    if(lowFor>4000&&quality<3){if(rt-qUp<12)qLock=rt+45;setQuality(quality+1);lowFor=0;}
+    else if(goodFor>3000&&quality>0&&rt>qLock){setQuality(quality-1);goodFor=0;qUp=rt;}
   }
   fpsN=0;fpsT0=now;worstMs=0;
 }
