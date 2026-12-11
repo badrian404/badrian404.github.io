@@ -107,6 +107,11 @@ svg { width: 1.3em; height: 1.3em; fill: currentColor; flex: none; }
 #zoom { position: absolute; right: 12px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
 #zoom button { width: calc(var(--btn) * 0.85); height: calc(var(--btn) * 0.85); border-radius: 14px; display: grid; place-items: center; }
 #zoom svg { width: 45%; height: 45%; }
+#zoom .undo { height: auto; padding: 8px 0 6px; gap: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(var(--brass2), var(--brass)); color: #2b2233; border-color: #5a3d06; }
+#zoom .undo svg { width: 48%; height: auto; }
+#zoom .undo span { font-size: clamp(11px, calc(var(--btn) * 0.18), 15px); font-weight: 600; }
+#zoom .undo.dim { filter: grayscale(0.85) brightness(0.75); }
 
 /* ---------- hint / toast / banner ---------- */
 #hint { position: absolute; left: 50%; top: calc(var(--bar) + 66px); transform: translate(-50%, -20px); opacity: 0; transition: .3s; pointer-events: none; z-index: 4;

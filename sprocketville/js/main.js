@@ -4,7 +4,7 @@ import * as W from './world.js';
 import { initRender, redrawAll, draw } from './render.js';
 import { update, resetAgents, startDisaster } from './agents.js';
 import { initInput, clampCam, edgePan, refreshPreview } from './input.js';
-import { initUI, tickUI, setTool, inspect, toast, advisor, openTitle, loadSettings } from './ui.js';
+import { initUI, tickUI, setTool, inspect, toast, advisor, openTitle, loadSettings, doUndo } from './ui.js';
 
 const SAVE_KEY = 'sprocketville-save-v1';
 const cv = document.getElementById('view');
@@ -75,6 +75,7 @@ function boot() {
     onInspect: (tx, ty) => inspect(tx, ty),
     toast,
     setTool,
+    undo: doUndo,
     onCanvasDown: () => {},
     onBuilt: () => {},
   });
