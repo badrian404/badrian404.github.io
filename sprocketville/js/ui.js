@@ -54,6 +54,7 @@ const SVG = {
   note: '<svg viewBox="0 0 24 24"><path d="M9 3v11.3A3.5 3.5 0 107 17.5V8h9v4.3A3.5 3.5 0 1018 15.5V3z"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><path d="M4 10h16v4H4z"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 4L2 10l7 6v-4h5a4 4 0 010 8h-3v4h3a8 8 0 000-16H9z"/></svg>',
   full: '<svg viewBox="0 0 24 24"><path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/></svg>',
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#7a5a10" stroke-width="2"/><path d="M12 6v12M15 8.5c-1-1-5-1.5-5 1s5 1.5 5 4-4 2-5 1" stroke="#7a5a10" stroke-width="2" fill="none"/></svg>',
   person: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="#ffd8b0" stroke="#33263a" stroke-width="1.5"/><path d="M4 22c0-5 3.5-8 8-8s8 3 8 8z" fill="#5aa6e6" stroke="#33263a" stroke-width="1.5"/></svg>',
@@ -111,7 +112,8 @@ export function initUI(api) {
   document.addEventListener('pointerdown', (e) => { if (openGroup && !e.target.closest('#tray') && !e.target.closest('#tools')) closeTray(); });
 
   // ---- zoom
-  $('#zoom').innerHTML = `<button id="zIn">${SVG.plus}</button><button id="zOut">${SVG.minus}</button><button id="zFull" title="Full screen">${SVG.full}</button>`;
+  $('#zoom').innerHTML = `<button id="zUndo" class="undo" title="Undo (Ctrl+Z)">${SVG.undo}<span>Undo</span></button><button id="zIn">${SVG.plus}</button><button id="zOut">${SVG.minus}</button><button id="zFull" title="Full screen">${SVG.full}</button>`;
+  $('#zUndo').onclick = () => doUndo();
   $('#zIn').onclick = () => { SFX.click(); zoomAt(G.view.w / 2, G.view.h / 2, G.cam.z * 1.3); };
   $('#zOut').onclick = () => { SFX.click(); zoomAt(G.view.w / 2, G.view.h / 2, G.cam.z / 1.3); };
   $('#zFull').onclick = () => {
@@ -156,6 +158,17 @@ export function initUI(api) {
 }
 
 function onView(L) { const v = G.vis; if (!v) return false; const x = (L.x + L.w / 2) * T, y = (L.y + L.h / 2) * T; return x > v.x0 && x < v.x1 && y > v.y0 && y < v.y1; }
+
+const UNDO_NAMES = { road: 'road', rail: 'railroad', wire: 'power line', R: 'home zone', C: 'shop zone', I: 'factory zone', bulldoze: 'bulldozing', trees: 'trees' };
+export function doUndo() {
+  audioInit();
+  const u = W.undo(G.w);
+  if (!u) { SFX.error(); toast('Nothing to undo yet!'); return; }
+  SFX.undo();
+  const what = UNDO_NAMES[u.tool] || (BLD[u.tool] ? BLD[u.tool].name : 'that');
+  toast(u.cost > 0 ? `Undid ${what} - got ${fmtMoney(u.cost)} back` : `Undid ${what}`, true);
+  G.preview = null;
+}
 
 export function setTool(id) {
   G.tool = id; G.preview = null;
@@ -304,11 +317,8 @@ export function inspect(tx, ty) {
   box.classList.add('show');
   box.querySelector('.x').onclick = () => box.classList.remove('show');
   $('#iDoze').onclick = () => {
-    if (G.w.money < 5) return;
-    G.w.money -= 5 * L.w * L.h;
-    const cx = (L.x + L.w / 2) * T, cy = (L.y + L.h / 2) * T;
-    W.removeLot(G.w, L.id, 'clear'); G.w.roadVer++;
-    SFX.demolish(); emit('placed', { tool: 'bulldoze', tiles: [{ x: L.x, y: L.y }] });
+    const r = W.applyPlan(G.w, W.plan(G.w, 'bulldoze', L.x, L.y, L.x, L.y));
+    if (!r.ok) { SFX.error(); toast('Not enough money to bulldoze!'); return; }
     box.classList.remove('show');
   };
 }
@@ -407,5 +417,6 @@ export function tickUI(dt) {
   const ge = $('#goal');
   if (g && G.started) { ge.innerHTML = `<b>Goal ${w.goal + 1}:</b> ${g.text} <em>+${fmtMoney(g.reward)}</em>`; ge.classList.add('show'); }
   else ge.classList.remove('show');
+  $('#zUndo').classList.toggle('dim', !W.canUndo(w));
   if (inspected && !w.lots.has(inspected.id)) { $('#inspect').classList.remove('show'); inspected = null; }
 }

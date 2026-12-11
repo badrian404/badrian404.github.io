@@ -290,6 +290,7 @@ export function plan(w, tool, x0, y0, x1, y1) {
 export function applyPlan(w, pl) {
   if (!pl || !pl.any) return { ok: false, why: 'nothing' };
   if (pl.cost > w.money) return { ok: false, why: 'money' };
+  recordUndo(w, pl);
   w.money -= pl.cost;
   let touchedRoad = false, touchedRail = false;
   if (pl.fp) {
@@ -324,6 +325,53 @@ export function applyPlan(w, pl) {
   if (touchedRail) w.railVer++;
   emit('placed', { tool: pl.tool, tiles: pl.tiles.filter((t) => t.ok && t.op) });
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- undo
+// Each build/bulldoze remembers the tiles it changed (and any buildings it knocked down),
+// so Undo can put exactly those back and refund the money without rewinding the whole city.
+const UNDO_MAX = 40;
+function recordUndo(w, pl) {
+  const idx = new Set(), removed = [];
+  if (pl.fp) { for (let y = pl.fp.y; y < pl.fp.y + pl.fp.h; y++) for (let x = pl.fp.x; x < pl.fp.x + pl.fp.w; x++) idx.add(y * MW + x); }
+  for (const p of pl.tiles) {
+    if (!p.ok || !p.op || p.op === 'b') continue;
+    if (p.op === 'unlot') {
+      const L = w.lots.get(p.id); if (!L) continue;
+      removed.push({ ...L, fire: 0, abduct: 0 });
+      for (let y = L.y; y < L.y + L.h; y++) for (let x = L.x; x < L.x + L.w; x++) idx.add(y * MW + x);
+    } else idx.add(p.y * MW + p.x);
+  }
+  const tiles = [];
+  for (const i of idx) tiles.push([i, w.type[i], w.zone[i], w.axis[i], w.flower[i], w.rub[i]]);
+  (w.undo || (w.undo = [])).push({ tool: pl.tool, cost: pl.cost, tiles, removed });
+  if (w.undo.length > UNDO_MAX) w.undo.shift();
+}
+export function canUndo(w) { return !!(w.undo && w.undo.length); }
+export function undo(w) {
+  const u = w.undo && w.undo.pop();
+  if (!u) return null;
+  const set = new Set(u.tiles.map((t) => t[0]));
+  // knock out whatever now stands on those tiles (things built by the action, or grown on its zones)
+  for (const i of set) {
+    const id = w.lotId[i];
+    if (id >= 0 && w.lots.has(id)) removeLot(w, id, 'zone');
+  }
+  let x0 = MW, y0 = MH, x1 = 0, y1 = 0;
+  for (const [i, t, z, ax, fl, rb] of u.tiles) {
+    w.type[i] = t; w.zone[i] = z; w.axis[i] = ax; w.flower[i] = fl; w.rub[i] = rb; w.lotId[i] = -1;
+    const x = i % MW, y = (i / MW) | 0;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  for (const L of u.removed) {
+    L.spr = null;
+    for (let y = L.y; y < L.y + L.h; y++) for (let x = L.x; x < L.x + L.w; x++) { const i = y * MW + x; w.type[i] = TT.LOT; w.lotId[i] = L.id; w.zone[i] = L.z || 0; }
+    w.lots.set(L.id, L);
+  }
+  w.money += u.cost;
+  if (x1 >= x0) touch(w, x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+  w.roadVer++; w.railVer++; w.powerDirty = true;
+  return u;
 }
 
 // ---------------------------------------------------------------- counting

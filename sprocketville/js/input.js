@@ -137,6 +137,7 @@ export function initInput(cv, h) {
   }, { passive: false });
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); hooks.undo && hooks.undo(); return; }
     const s = 60 / G.cam.z;
     switch (e.key) {
       case 'ArrowLeft': case 'a': G.cam.x -= s; break;

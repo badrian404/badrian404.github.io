@@ -73,6 +73,7 @@ export const SFX = {
     noise(0.6, { f: 900, f2: 120, vol: 0.45 }); tone(110, 0.35, { slide: 40, vol: 0.35 });
     for (let k = 0; k < 5; k++) noise(0.05, { type: 'bandpass', f: 600 + Math.random() * 1200, q: 3, vol: 0.18, at: 0.1 + Math.random() * 0.4 });
   },
+  undo() { if (!thr('undo', 120)) return; tone(880, 0.09, { type: 'triangle', vol: 0.1, slide: 520 }); tone(660, 0.12, { type: 'triangle', vol: 0.08, slide: 390, at: 0.08 }); noise(0.18, { type: 'bandpass', f: 2000, f2: 700, q: 1, vol: 0.06 }); },
   coin() { if (!thr('coin', 80)) return; tone(988, 0.08, { type: 'square', vol: 0.06 }); tone(1318, 0.22, { type: 'square', vol: 0.06, at: 0.07 }); },
   error() { tone(200, 0.12, { type: 'square', vol: 0.08 }); tone(150, 0.18, { type: 'square', vol: 0.08, at: 0.11 }); },
   fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => { tone(f, 0.22, { type: 'triangle', vol: 0.12, at: i * 0.12 }); tone(f / 2, 0.22, { type: 'square', vol: 0.03, at: i * 0.12 }); }); noise(1.2, { type: 'bandpass', f: 1500, q: 0.6, vol: 0.06, a: 0.3, at: 0.4 }); },
