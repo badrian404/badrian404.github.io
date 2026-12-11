@@ -241,13 +241,45 @@ function fence(S, y, gapX = -10) {
   for (let x = 0; x < S.W; x += 2) if (Math.abs(x - gapX) > 2) P(c, x, y, 1, 3, '#f7f3ea');
 }
 
+// ---------------------------------------------------------------- waterfront
+function umbrella(S, x, y) {
+  const c = S.c, col = pk(['#e0564f', '#3f86e0', '#f0a33a', '#3fae7c', '#de5c9a'], S.r);
+  c.fillStyle = 'rgba(40,30,60,0.18)'; c.fillRect(x - 2, y + 1, 6, 1);
+  P(c, x, y - 5, 1, 6, '#6b4429');
+  P(c, x - 4, y - 8, 9, 3, OL); P(c, x - 3, y - 7, 7, 1, col); P(c, x - 2, y - 8, 5, 1, col);
+  P(c, x - 1, y - 7, 1, 1, '#fff'); P(c, x + 1, y - 7, 1, 1, '#fff');
+  P(c, x + 2, y - 1, 4, 2, pk(['#ffd23f', '#7fd4ff', '#ff9ec4'], S.r)); P(c, x + 2, y - 1, 4, 1, '#fff');
+}
+// Lots touching water get a little beach (and a pool for homes) and a seaside colour scheme.
+function shore(S, L) {
+  const wf = L.wf; if (!wf || (L.k !== 'R' && L.k !== 'C')) return;
+  const c = S.c, SAND = '#f1dfa6', WET = '#d9c48a';
+  S.sea = true;
+  if (wf & 8) { P(c, 0, S.top, 4, S.H, SAND); P(c, 0, S.top, 1, S.H, WET); }
+  if (wf & 2) { P(c, S.W - 4, S.top, 4, S.H, SAND); P(c, S.W - 1, S.top, 1, S.H, WET); }
+  if (wf & 1) { P(c, 0, S.top, S.W, 4, SAND); P(c, 0, S.top, S.W, 1, WET); }
+  if (wf & 4) {
+    P(c, 0, S.bot - 7, S.W, 7, SAND); P(c, 0, S.bot - 1, S.W, 1, WET);
+    for (let k = 0; k < 6; k++) P(c, (S.r() * S.W) | 0, S.bot - 6 + ((S.r() * 5) | 0), 1, 1, '#e2cd8e');
+    umbrella(S, 4 + ((S.r() * Math.max(1, S.W - 12)) | 0), S.bot - 2);
+    if (S.W >= 32) umbrella(S, S.W - 8, S.bot - 3);
+    S.bot -= 7;
+  } else if (wf & 1) umbrella(S, 4 + ((S.r() * Math.max(1, S.W - 10)) | 0), S.top + 6);
+  else umbrella(S, wf & 8 ? 3 : S.W - 4, S.top + 8);
+  // private pool for waterfront homes with some room
+  if (L.k === 'R' && (L.w > 1 || L.h > 1)) {
+    const px = wf & 8 ? 6 : 2, py = S.top + (wf & 1 ? 6 : 2);
+    P(c, px - 1, py - 1, 10, 7, '#e8e2d6'); P(c, px, py, 8, 5, '#4fb8e6'); P(c, px, py, 8, 1, '#a8e6ff'); P(c, px + 5, py + 3, 2, 1, '#a8e6ff');
+  }
+}
+
 // ---------------------------------------------------------------- zone building painters
 function dFor(H) { return clamp(H - 10, 6, 26); }
 
 function paintR(S, L) {
   const c = S.c, r = S.r, W = S.W, H = S.H;
   if (L.lv === 1) {
-    yardGrass(S);
+    yardGrass(S); shore(S, L);
     const n = L.w === 1 ? 1 : L.w === 2 ? (r() < 0.5 ? 1 : 2) : (r() < 0.5 ? 2 : 3);
     const slot = W / n;
     let doorX = -10;
@@ -256,10 +288,10 @@ function paintR(S, L) {
       const hx = Math.round(i * slot + (slot - hw) / 2);
       const b = S.bot - 4 - (L.h > 1 ? (r() * (H - 26)) | 0 : 0);
       const h = 8 + ((r() * 2) | 0), d = Math.min(12, 7 + (L.h - 1) * 3 + ((r() * 2) | 0));
-      const roof = pk(ROOFS, r);
+      const roof = S.sea ? pk(['#3f86e0', '#4cb8c9', '#2f9e9a', '#5aa6e6'], r) : pk(ROOFS, r);
       const top = b - h - d;
       shadowR(c, hx, b, hw, d);
-      wall(S, hx, b, hw, h, pk(WALLS, r));
+      wall(S, hx, b, hw, h, S.sea ? pk(['#fbfaf5', '#eef7ff', '#fff4e0'], r) : pk(WALLS, r));
       const dx = hx + (hw >> 1) - 1;
       door(S, dx, b - 1, 3, 5);
       if (i === 0) doorX = dx + 1;
@@ -277,7 +309,7 @@ function paintR(S, L) {
     return;
   }
   if (L.lv === 2) {
-    yardGrass(S);
+    yardGrass(S); shore(S, L);
     const x = 1, w = W - 2, b = S.bot - 3, h = 18, d = dFor(H);
     const brick = r() < 0.55;
     const col = brick ? pk(BRICK, r) : pk(PASTEL, r);
@@ -299,7 +331,7 @@ function paintR(S, L) {
     return;
   }
   if (L.lv === 3) {
-    yardGrass(S);
+    yardGrass(S); shore(S, L);
     const x = 1, w = W - 2, b = S.bot - 3, h = 22 + ((r() * 7) | 0), d = dFor(H);
     const col = r() < 0.5 ? pk(BRICK, r) : pk(['#e8d5b5', '#e9c6b0', '#cfe0d6', '#d7d0e8', '#f0dca0'], r);
     const top = box(S, { x, b, w, h, d, wall: col, roof: '#8d8f96', brick: r() < 0.5 });
@@ -318,7 +350,7 @@ function paintR(S, L) {
     return;
   }
   // level 4 tower
-  yardGrass(S, false);
+  yardGrass(S, false); shore(S, L);
   P(c, 0, S.bot - 4, W, 4, '#cfc6b6');
   const x = 1, w = W - 2, b = S.bot - 3, h = 36 + ((r() * 11) | 0), d = dFor(H);
   const col = pk(['#e9e4dc', '#d9dee6', '#cbd6dc', '#efe2cc'], r);
@@ -335,7 +367,7 @@ function paintR(S, L) {
 function paintC(S, L) {
   const c = S.c, r = S.r, W = S.W, H = S.H;
   if (L.lv === 1) {
-    yardPave(S);
+    yardPave(S); shore(S, L);
     const x = 1, w = W - 2, b = S.bot - 2, h = 15, d = Math.min(dFor(H), 12);
     const col = r() < 0.4 ? pk(BRICK, r) : pk(PASTEL, r);
     box(S, { x, b, w, h, d, wall: col, roof: '#8d8f96', brick: r() < 0.4 });
@@ -353,7 +385,7 @@ function paintC(S, L) {
     return;
   }
   if (L.lv === 2) {
-    yardPave(S);
+    yardPave(S); shore(S, L);
     const x = 1, w = W - 2, b = S.bot - 2, h = 24, d = dFor(H);
     const col = pk(['#f0d8a8', '#e8c4c4', '#c8dcef', '#d8ecc8', '#f2e6d0'], r);
     const top = box(S, { x, b, w, h, d, wall: col, roof: '#7f8389' });
@@ -383,7 +415,7 @@ function paintC(S, L) {
     return;
   }
   if (L.lv === 3) {
-    yardPave(S, '#cdd2d6');
+    yardPave(S, '#cdd2d6'); shore(S, L);
     const x = 1, w = W - 2, b = S.bot - 2, h = 28 + ((r() * 7) | 0), d = dFor(H);
     const gcol = pk(['#6fb7de', '#78c6c0', '#8fb0d8', '#9bc7a8'], r);
     const top = box(S, { x, b, w, h, d, wall: gcol, roof: '#7f8389' });
@@ -394,7 +426,7 @@ function paintC(S, L) {
     return;
   }
   // level 4 skyscraper
-  yardPave(S, '#cdd2d6');
+  yardPave(S, '#cdd2d6'); shore(S, L);
   const x = 1, w = W - 2, b = S.bot - 2, h = 46 + ((r() * 13) | 0), d = dFor(H);
   const gcol = pk(['#5aa6d6', '#4fb3b0', '#d6b25a', '#7c8fd8', '#62b8e0'], r);
   const top = box(S, { x, b, w, h, d, wall: gcol, roof: '#6d7378', details: false });
@@ -558,6 +590,58 @@ function paintSpecial(S, L) {
       S.crowd = { cx, cy, rx: 24, ry: 20 };
       return;
     }
+    case 'station': {
+      yardPave(S, '#d6cfc2');
+      // platform along the back with a yellow safety line
+      P(c, 0, S.top, W, 8, '#c4bcae'); P(c, 0, S.top + 1, W, 1, '#f2c230'); for (let x = 0; x < W; x += 4) P(c, x, S.top + 4, 1, 4, '#b5ad9f');
+      // platform canopies
+      for (const [cx, cw] of [[1, 12], [W - 13, 12]]) { P(c, cx + 1, S.top + 3, 1, 6, '#4a4048'); P(c, cx + cw - 2, S.top + 3, 1, 6, '#4a4048'); P(c, cx - 1, S.top, cw + 2, 5, OL); P(c, cx, S.top + 1, cw, 3, '#3e9a5e'); P(c, cx, S.top + 1, cw, 1, '#62c27c'); }
+      // station building
+      const top = box(S, { x: 14, b: S.top + 19, w: 20, h: 12, d: 6, wall: '#b5543c', roof: '#d9534f', brick: true, roofStyle: 'gable' });
+      win(S, 16, S.top + 10, 3, 5, { lit: 0.9 }); win(S, 29, S.top + 10, 3, 5, { lit: 0.9 });
+      P(c, 21, S.top + 11, 6, 8, OL); P(c, 22, S.top + 12, 4, 7, '#6b4429'); P(c, 22, S.top + 12, 4, 1, '#8a5a3a');
+      P(c, 21, top - 4, 6, 6, OL); P(c, 22, top - 3, 4, 4, '#fff'); P(c, 24, top - 3, 1, 2, OL); P(c, 24, top - 2, 2, 1, OL);
+      P(S.l, 22, top - 3, 4, 4, '#fff6c2'); S.lit = true;
+      // parking lot
+      const py = S.top + 21;
+      P(c, 0, py - 1, W, 12, '#5b5f6b'); P(c, 0, py - 1, W, 1, '#9a948a');
+      S.stalls = [];
+      for (let k = 0; k < 5; k++) { const sx = 2 + k * 9; P(c, sx, py + 1, 1, 9, '#efece4'); S.stalls.push({ x: sx + 5, y: py + 6 }); }
+      P(c, 47, py + 1, 1, 9, '#efece4');
+      P(c, 44, S.top + 13, 1, 7, '#9aa3ad'); P(c, 42, S.top + 10, 5, 4, '#3f6fc4'); P(c, 44, S.top + 11, 1, 2, '#fff'); P(c, 44, S.top + 11, 2, 1, '#fff');
+      return;
+    }
+    case 'nuclear': {
+      yardConcrete(S);
+      for (let x = 0; x < W; x += 3) { P(c, x, S.top + 1, 1, 2, '#8a8f96'); } P(c, 0, S.top + 1, W, 1, '#9aa3ad');
+      // cooling tower (hyperboloid)
+      const cx = 18, base = S.bot - 6, th = 44;
+      c.fillStyle = 'rgba(40,30,60,0.22)'; c.fillRect(cx - 10, base - 2, 26, 6);
+      for (let yy = 0; yy <= th; yy++) {
+        const t = yy / th, rr = Math.round(9 + 6 * ((t - 0.68) ** 2) / 0.46);
+        const y = base - yy;
+        P(c, cx - rr - 1, y, rr * 2 + 3, 1, OL);
+        P(c, cx - rr, y, rr * 2 + 1, 1, '#d4d8dd');
+        P(c, cx - rr, y, Math.max(1, rr >> 1), 1, '#eef1f4');
+        P(c, cx + rr - Math.max(1, rr >> 1) + 1, y, Math.max(1, rr >> 1), 1, '#aab1b9');
+      }
+      P(c, cx - 10, base - th - 2, 21, 3, OL); P(c, cx - 9, base - th - 1, 19, 1, '#6d7378');
+      for (let yy = base - 30; yy < base - 4; yy += 6) P(c, cx - 8, yy, 17, 1, 'rgba(120,130,140,0.35)');
+      S.steam = [{ x: cx, y: base - th - 3 }];
+      // turbine hall + reactor dome
+      box(S, { x: 32, b: S.bot - 4, w: 30, h: 12, d: 10, wall: '#7f97ab', roof: '#9aa6b0', corr: true });
+      const dx = 46, dy = S.bot - 26;
+      P(c, dx - 11, dy - 1, 23, 12, OL); P(c, dx - 10, dy, 21, 11, '#e4e7ea'); P(c, dx - 10, dy, 4, 11, '#f6f7f8'); P(c, dx + 7, dy, 4, 11, '#c4cad0');
+      c.fillStyle = OL; c.beginPath(); c.arc(dx + 0.5, dy + 0.5, 11.5, Math.PI, 0); c.fill();
+      c.fillStyle = '#eef1f4'; c.beginPath(); c.arc(dx + 0.5, dy + 0.5, 10.5, Math.PI, 0); c.fill();
+      P(c, dx - 6, dy - 7, 3, 3, '#ffffff');
+      // radiation sign
+      const sx = 56, sy = S.bot - 14;
+      P(c, sx - 3, sy - 3, 7, 7, OL); P(c, sx - 2, sy - 2, 5, 5, '#ffd23f'); P(c, sx, sy, 1, 1, OL); P(c, sx - 1, sy - 1, 1, 1, OL); P(c, sx + 1, sy - 1, 1, 1, OL); P(c, sx, sy + 1, 1, 1, OL);
+      win(S, 34, S.bot - 12, 26, 3, { lit: 1, glass: '#86c3d8' });
+      S.beacons.push({ x: cx, y: base - th - 4 });
+      return;
+    }
     case 'airport': {
       P(c, 0, S.top, W, H, '#7cc451');
       for (let k = 0; k < 60; k++) P(c, (r() * W) | 0, S.top + ((r() * H) | 0), 1, 1, '#6ab443');
@@ -593,7 +677,7 @@ function paintSpecial(S, L) {
 function ellipse(c, cx, cy, rx, ry) { c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); }
 
 const MAXH = { R: [0, 0, 22, 38, 50], C: [0, 0, 30, 40, 78], I: [0, 24, 36, 44] };
-const SPX = { park: 12, plaza: 12, police: 26, fire: 30, school: 30, stadium: 24, coal: 56, solar: 4, wind: 44, airport: 36 };
+const SPX = { park: 12, plaza: 12, police: 26, fire: 30, school: 30, stadium: 24, coal: 56, solar: 4, wind: 44, airport: 36, station: 18, nuclear: 4 };
 export function extraFor(L) {
   const H = L.h * 16;
   if (L.k === 'R' && L.lv === 1) return 14;
@@ -611,7 +695,7 @@ export function lotSprite(L) {
   else if (L.k === 'C') paintC(S, L);
   else if (L.k === 'I') paintI(S, L);
   else paintSpecial(S, L);
-  return { c, l: S.lit ? l : null, oy: ex, stacks: S.stacks, beacons: S.beacons, rotor: S.rotor, fountains: S.fountains, crowd: S.crowd, windsock: S.windsock };
+  return { c, l: S.lit ? l : null, oy: ex, stacks: S.stacks, beacons: S.beacons, rotor: S.rotor, fountains: S.fountains, crowd: S.crowd, windsock: S.windsock, stalls: S.stalls, steam: S.steam };
 }
 
 // ---------------------------------------------------------------- vehicles
@@ -713,6 +797,27 @@ export function planeSprite(tail) {
   return c;
 }
 
+// ---------------------------------------------------------------- boats (facing east; flipped when sailing west)
+const boatCache = new Map();
+export function boatSprite(type, col) {
+  const key = type + col;
+  let s = boatCache.get(key); if (s) return s;
+  const [c, x] = makeCanvas(18, 18);
+  if (type === 'sail') {
+    P(x, 2, 12, 13, 4, OL); P(x, 3, 13, 11, 2, '#fbfaf5'); P(x, 14, 13, 2, 1, '#fbfaf5'); P(x, 3, 14, 11, 1, col);
+    P(x, 8, 1, 1, 12, '#6b4429');
+    for (let k = 0; k < 10; k++) { P(x, 9, 2 + k, Math.max(1, (k * 0.7) | 0) + 1, 1, k % 3 === 2 ? col : '#ffffff'); P(x, 7 - Math.max(0, (k * 0.45) | 0), 3 + k, Math.max(1, (k * 0.45) | 0), 1, '#eef1f4'); }
+  } else if (type === 'yacht') {
+    P(x, 0, 11, 18, 5, OL); P(x, 1, 12, 16, 3, '#ffffff'); P(x, 15, 12, 2, 2, '#ffffff'); P(x, 1, 14, 16, 1, col);
+    P(x, 4, 8, 9, 4, OL); P(x, 5, 9, 7, 2, '#eef1f4'); for (let k = 6; k < 12; k += 2) P(x, k, 10, 1, 1, '#2b3550');
+    P(x, 7, 5, 1, 3, '#9aa3ad'); P(x, 6, 5, 3, 1, '#9aa3ad');
+  } else {
+    P(x, 4, 11, 11, 4, OL); P(x, 5, 12, 9, 2, col); P(x, 13, 12, 1, 1, col); P(x, 5, 12, 9, 1, shade(col, 0.3)); P(x, 8, 10, 3, 2, '#cdeeff'); P(x, 3, 12, 1, 2, '#5d636b');
+  }
+  boatCache.set(key, c);
+  return c;
+}
+
 // ---------------------------------------------------------------- creatures
 function rectArt(w, h, rects, olCol = OL) {
   const [c, x] = makeCanvas(w + 2, h + 2);
@@ -803,6 +908,8 @@ export function iconCanvas(name) {
     case 'nature': drawTree(x, 8, 22, 2); drawTree(x, 16, 20, 8); break;
     case 'wind': ol(10, 8, 4, 16); p(11, 9, 2, 15, '#f4f4f0'); ol(9, 6, 6, 5); p(10, 7, 4, 3, '#e8e8e2');
       ol(11, 0, 3, 9); p(12, 1, 1, 7, '#fff'); ol(3, 9, 9, 3); p(4, 10, 7, 1, '#fff'); ol(13, 9, 9, 3); p(14, 10, 7, 1, '#fff'); p(11, 8, 3, 3, '#e04f4f'); break;
+    case 'nuclear': fitLot('nuclear', 1, 4, 4); break;
+    case 'station': fitLot('station', 1, 3, 2); break;
     case 'park': case 'plaza': case 'police': case 'fire': case 'school': case 'stadium': case 'coal': case 'solar': case 'airport':
       fitLot(name, 1, (name === 'wind' || name === 'park') ? 1 : name === 'airport' ? 8 : name === 'stadium' ? 4 : name === 'coal' || name === 'solar' ? 3 : 2, name === 'airport' ? 4 : name === 'stadium' ? 4 : name === 'coal' || name === 'solar' ? 3 : name === 'wind' || name === 'park' ? 1 : 2); break;
     case 'services': ol(5, 3, 14, 18); p(6, 4, 12, 16, '#3f6fc4'); p(9, 7, 6, 6, '#ffd23f'); p(11, 8, 2, 4, '#3f6fc4'); p(6, 4, 12, 1, '#6f9fe8'); break;
