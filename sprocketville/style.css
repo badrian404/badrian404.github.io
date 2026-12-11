@@ -115,7 +115,7 @@ svg { width: 1.3em; height: 1.3em; fill: currentColor; flex: none; }
 
 /* ---------- hint / toast / banner ---------- */
 #hint { position: absolute; left: 50%; top: calc(var(--bar) + 66px); transform: translate(-50%, -20px); opacity: 0; transition: .3s; pointer-events: none; z-index: 4;
-  background: rgba(30, 34, 44, 0.9); padding: 10px 18px; border-radius: 12px; border: 2px solid rgba(255,255,255,.15); max-width: min(640px, 70vw); text-align: center; }
+  background: rgba(30, 34, 44, 0.9); padding: 10px 18px; border-radius: 12px; border: 2px solid rgba(255,255,255,.15); max-width: min(560px, 50vw); text-align: center; }
 #hint.show { opacity: 1; transform: translate(-50%, 0); }
 #toast { position: absolute; left: 50%; top: calc(var(--bar) + 120px); transform: translate(-50%, -10px); opacity: 0; transition: .25s; pointer-events: none; z-index: 8;
   background: #a8323a; border: 2px solid #ff9a9a; padding: 10px 18px; border-radius: 12px; box-shadow: 0 4px 0 rgba(0,0,0,.35); max-width: 80vw; text-align: center; }
@@ -219,3 +219,27 @@ button.danger { width: 100%; padding: 10px; border-radius: 12px; border: 2px sol
   .logo img { width: 120px; }
   .tool img { width: 60%; height: 60%; }
 }
+
+/* ---------- building mood in the inspector ---------- */
+#inspect .mood { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
+#inspect .mood svg { width: 1.8em; height: 1.8em; }
+#inspect .why { list-style: none; margin: 4px 0 6px; padding: 0; font-weight: 400; font-size: 0.92em; }
+#inspect .why li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+#inspect .why li svg { width: 1.15em; height: 1.15em; }
+#inspect .why li.g span { color: #c8ffd0; } #inspect .why li.b span { color: #ffc4bd; }
+#inspect { max-height: calc(100% - var(--bar) - 40px); overflow-y: auto; }
+
+/* ---------- power map ---------- */
+#zoom .pmap { background: linear-gradient(#56606f, #3b4350); color: #ffd23f; border-color: var(--edge); }
+#zoom .pmap svg path { fill: currentColor; }
+#zoom .pmap span { color: var(--ink); font-size: clamp(9px, calc(var(--btn) * 0.14), 12px); }
+#zoom .pmap.on { background: linear-gradient(#ffe27a, #f2b632); color: #2b2233; }
+#zoom .pmap.on span { color: #2b2233; }
+#legend { position: absolute; right: calc(var(--btn) * 0.85 + 26px); top: calc(var(--bar) + 16px); z-index: 5; display: none; max-width: min(300px, 60vw);
+  background: rgba(20, 24, 36, 0.92); border: 2px solid var(--brass); border-radius: 12px; padding: 8px 12px; font-size: 0.85em; line-height: 1.5; }
+#legend.show { display: block; }
+#legend b { display: block; color: var(--brass2); }
+#legend small { color: var(--muted); font-weight: 400; }
+#legend .k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 8px; vertical-align: -1px; }
+#legend .k.y { background: #ffd63c; margin-left: 0; } #legend .k.r { background: #ff5050; }
+@media (orientation: portrait) and (max-width: 820px) { #legend { left: 8px; right: 8px; max-width: none; top: calc(var(--bar) + 60px); } }

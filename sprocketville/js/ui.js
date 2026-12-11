@@ -13,10 +13,13 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const SUB = {
-  wire: { name: 'Power Line', price: '$5 per tile', tip: 'Power flows along roads and through zones. Use power lines to reach places with no road.' },
+  wire: { name: 'Power Line', price: '$5 per tile', tip: 'Roads only carry power a few blocks. Power lines carry it all the way to far-away neighbourhoods!' },
   coal: { name: 'Coal Plant', price: '$3,000', tip: 'Lots of power, but smoky. Keep it away from homes.' },
   solar: { name: 'Solar Farm', price: '$5,000', tip: 'Clean power from the sun!' },
   wind: { name: 'Wind Turbine', price: '$500', tip: 'A little clean power. Build a few!' },
+  nuclear: { name: 'Nuclear Plant', price: '$15,000', tip: 'HUGE clean power - but neighbours get nervous. Keep homes a few blocks away.' },
+  rail: { name: 'Train Tracks', price: '$20 per tile', tip: 'Drag to lay train tracks. Cross a road to make a railroad crossing!' },
+  station: { name: 'Train Station', price: '$1,500', tip: 'Put it right next to the tracks. Trains stop here and cars park in the lot.' },
   trees: { name: 'Trees', price: '$5 each', tip: 'Drag to plant trees. Trees make land nicer to live on.' },
   park: { name: 'Pocket Park', price: '$60', tip: 'A tiny park. Dogs love it!' },
   plaza: { name: 'Fountain Plaza', price: '$300', tip: 'A fancy fountain. Makes people happy.' },
@@ -32,13 +35,13 @@ const SUB = {
 };
 const TOOLS = [
   { id: 'look', name: 'Look', tip: 'Drag to look around. Tap cars, ducks, trains and planes!' },
-  { id: 'bulldoze', name: 'Bulldoze', tip: 'Drag over things to knock them down.' },
+  { id: 'bulldoze', name: 'Bulldoze', tip: 'Drag over things to knock them down. Clearing trees costs $4 each.' },
   { id: 'road', name: 'Road', tip: 'Drag to draw roads ($10 a tile). Crossroads get traffic lights!' },
-  { id: 'rail', name: 'Rail', tip: 'Drag to lay train tracks ($20). Cross a road to make a railroad crossing!' },
+  { group: 'transit', name: 'Rail', icon: 'rail', items: ['rail', 'station'] },
   { id: 'R', name: 'Homes', tip: 'Drag to zone homes ($10 a tile). They need a road and power to grow.' },
   { id: 'C', name: 'Shops', tip: 'Drag to zone shops ($10 a tile). Shops need lots of people nearby.' },
   { id: 'I', name: 'Factories', tip: 'Drag to zone factories ($10 a tile). Factories make jobs (and smoke).' },
-  { group: 'power', name: 'Power', icon: 'power', items: ['wire', 'wind', 'coal', 'solar'] },
+  { group: 'power', name: 'Power', icon: 'power', items: ['wire', 'wind', 'coal', 'solar', 'nuclear'] },
   { group: 'nature', name: 'Parks', icon: 'nature', items: ['trees', 'park', 'plaza', 'stadium'] },
   { group: 'services', name: 'Services', icon: 'services', items: ['police', 'fire', 'school'] },
   { id: 'airport', name: 'Airport', tip: 'Tap to build an airport ($8,000). Planes bring tourists and money!' },
@@ -112,8 +115,9 @@ export function initUI(api) {
   document.addEventListener('pointerdown', (e) => { if (openGroup && !e.target.closest('#tray') && !e.target.closest('#tools')) closeTray(); });
 
   // ---- zoom
-  $('#zoom').innerHTML = `<button id="zUndo" class="undo" title="Undo (Ctrl+Z)">${SVG.undo}<span>Undo</span></button><button id="zIn">${SVG.plus}</button><button id="zOut">${SVG.minus}</button><button id="zFull" title="Full screen">${SVG.full}</button>`;
+  $('#zoom').innerHTML = `<button id="zUndo" class="undo" title="Undo (Ctrl+Z)">${SVG.undo}<span>Undo</span></button><button id="zPow" class="undo pmap" title="Power map">${SVG.bolt}<span>Power map</span></button><button id="zIn">${SVG.plus}</button><button id="zOut">${SVG.minus}</button><button id="zFull" title="Full screen">${SVG.full}</button>`;
   $('#zUndo').onclick = () => doUndo();
+  $('#zPow').onclick = () => { SFX.tab(); autoOverlay = false; setOverlay(G.overlay === 'power' ? null : 'power'); };
   $('#zIn').onclick = () => { SFX.click(); zoomAt(G.view.w / 2, G.view.h / 2, G.cam.z * 1.3); };
   $('#zOut').onclick = () => { SFX.click(); zoomAt(G.view.w / 2, G.view.h / 2, G.cam.z / 1.3); };
   $('#zFull').onclick = () => {
@@ -152,6 +156,8 @@ export function initUI(api) {
   });
   on('newYear', (y) => toast(`Happy New Year ${y}!`, true));
   on('advisor', (a) => advisor(a.text, a.mood));
+  let sadTold = 0;
+  on('moodReact', ({ good, n }) => { if (!good && n >= 1 && performance.now() - sadTold > 60000) { sadTold = performance.now(); advisor(`Uh oh, ${n} neighbour${n > 1 ? 's are' : ' is'} upset about that! Unhappy people won't move into fancy homes. Tap a building to see why.`, 'shock'); } });
   on('fireStart', (L) => { if (onView(L)) advisor('A building caught fire! A fire station nearby will put it out.', 'shock'); });
 
   refreshToggles();
@@ -159,7 +165,7 @@ export function initUI(api) {
 
 function onView(L) { const v = G.vis; if (!v) return false; const x = (L.x + L.w / 2) * T, y = (L.y + L.h / 2) * T; return x > v.x0 && x < v.x1 && y > v.y0 && y < v.y1; }
 
-const UNDO_NAMES = { road: 'road', rail: 'railroad', wire: 'power line', R: 'home zone', C: 'shop zone', I: 'factory zone', bulldoze: 'bulldozing', trees: 'trees' };
+const UNDO_NAMES = { road: 'road', rail: 'railroad', wire: 'power line', R: 'home zone', C: 'shop zone', I: 'factory zone', bulldoze: 'bulldozing', trees: 'trees', station: 'train station', nuclear: 'nuclear plant' };
 export function doUndo() {
   audioInit();
   const u = W.undo(G.w);
@@ -170,7 +176,18 @@ export function doUndo() {
   G.preview = null;
 }
 
+let autoOverlay = false;
+const POWER_TOOLS = { wire: 1, wind: 1, coal: 1, solar: 1, nuclear: 1 };
+function setOverlay(o) {
+  G.overlay = o;
+  $('#zPow').classList.toggle('on', o === 'power');
+  const lg = $('#legend');
+  if (o === 'power') { lg.innerHTML = '<b>Power map</b><span class="k y"></span>has power <span class="k r"></span>needs power<br><small>Roads and zones only carry power a few blocks. Power lines carry it anywhere!</small>'; lg.classList.add('show'); }
+  else lg.classList.remove('show');
+}
 export function setTool(id) {
+  if (POWER_TOOLS[id] && G.overlay !== 'power') { autoOverlay = true; setOverlay('power'); }
+  else if (!POWER_TOOLS[id] && autoOverlay) { autoOverlay = false; setOverlay(null); }
   G.tool = id; G.preview = null;
   for (const b of document.querySelectorAll('#tools .tool')) {
     const gid = b.dataset.id;
@@ -239,7 +256,8 @@ function goalHint(i) {
     'Tap Factories (yellow) and drag a box near a road - but not too close to homes, factories are smoky!',
     'Tap Shops (blue) and drag a box near your homes.',
     'Keep building homes, shops and factories. Watch the R C I bars to see what people want.',
-    'Pick Rail and drag tracks across one of your roads. Watch the gates go down when a train comes!',
+    'Open Rail, pick Train Tracks and drag them across one of your roads. Watch the gates go down when a train comes!',
+    'Open Rail and pick Train Station. Put it right next to your tracks - trains will stop there!',
     'Open Services and build a Fire Station near your buildings.',
     'Tap Airport and put it on a big open space. Planes will land and take off!',
     'Grow your city! Parks, schools and police make people happy.',
@@ -259,7 +277,7 @@ function autoTip() {
   else {
     let unpowered = 0;
     for (const L of w.lots.values()) if (!L.pow && W.needsPower(L) && L.build >= 1) unpowered++;
-    if (unpowered) tips.push('Some buildings have no power (flashing bolt). Connect them to a road or Power Line, or build another plant.');
+    if (unpowered) tips.push('Some buildings have no power (flashing bolt). Tap Power map to see where. Run power lines out to them or build a small plant nearby.');
     if (w.powerCap && w.powerNeed > w.powerCap * 0.9) tips.push('We are running out of power! Build another power plant.');
   }
   if (w.money < 400) tips.push('Money is low. Wait for tax day, or raise taxes a little in the menu.');
@@ -277,6 +295,7 @@ const NAMES = {
   C: [['Gizmo', 'Sprocket', 'Happy', 'Rusty', 'Lucky', 'Golden', 'Bubbles', 'Zippy', 'Pixel', 'Tinker'], ['Diner', 'Market', 'Toy Shop', 'Bakery', 'Arcade', 'Pet Shop'], ['Mall', 'Cinema', 'Galleria'], ['Offices', 'Business Center'], ['Tower', 'Sky Tower']],
   I: [['Gear', 'Bolt', 'Rivet', 'Piston', 'Cog', 'Steam', 'Anvil', 'Sprocket', 'Widget', 'Turbo'], ['Workshop', 'Warehouse', 'Depot'], ['Factory', 'Works', 'Mill'], ['Foundry', 'Mega Plant', 'Refinery']],
 };
+function moodFace(good, score) { const col = score === undefined ? (good ? '#5ec46a' : '#e0564f') : score >= 65 ? '#5ec46a' : score >= 40 ? '#f2c230' : '#e0564f'; const m = good ? 'M7 14c1.5 3 8.5 3 10 0' : 'M7 17c1.5-3 8.5-3 10 0'; return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="${col}" stroke="#33263a" stroke-width="1.5"/><circle cx="8.5" cy="9.5" r="1.6" fill="#33263a"/><circle cx="15.5" cy="9.5" r="1.6" fill="#33263a"/><path d="${m}" stroke="#33263a" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`; }
 function lotName(L) {
   if (BLD[L.k]) return BLD[L.k].name;
   const n = NAMES[L.k];
@@ -296,9 +315,11 @@ export function inspect(tx, ty) {
     let n = w.water[i] && !t ? 'Water' : names[t];
     if (t === 2 || t === 3) { if (w.water[i]) n = t === 2 ? 'Bridge' : 'Rail bridge'; }
     if (t === 7) n = ['', 'Empty home zone', 'Empty shop zone', 'Empty factory zone'][w.zone[i]] + (w.power[i] ? '' : ' (no power yet)');
-    box.innerHTML = `<button class="x">&times;</button><h3>${n}</h3><p>Land value: ${Math.round(w.land[i])} &middot; Smog: ${Math.round(w.poll[i])}</p>`;
+    const tree = t === 1;
+    box.innerHTML = `<button class="x">&times;</button><h3>${n}</h3><p>Land value: ${Math.round(w.land[i])} &middot; Smog: ${Math.round(w.poll[i])}</p>${tree ? `<button class="danger" id="iTree">Clear this tree (${fmtMoney(COST.clearTree)})</button>` : ''}`;
     box.classList.add('show'); inspected = null;
     box.querySelector('.x').onclick = () => box.classList.remove('show');
+    if (tree) $('#iTree').onclick = () => { const r = W.applyPlan(w, W.plan(w, 'bulldoze', tx, ty, tx, ty)); if (!r.ok) { SFX.error(); toast('Not enough money!'); } box.classList.remove('show'); };
     return;
   }
   inspected = L;
@@ -309,11 +330,25 @@ export function inspect(tx, ty) {
   if (ppl.res !== undefined) lines.push(`${ppl.res} people live here`);
   if (ppl.jobs !== undefined) lines.push(`${ppl.jobs} jobs`);
   if (BLD[L.k] && BLD[L.k].cap) lines.push(`Makes ${BLD[L.k].cap} power`);
-  if (W.needsPower(L)) lines.push(L.pow ? 'Has power' : '<b class="bad">No power!</b>');
+  if (W.needsPower(L)) lines.push(L.pow ? 'Has power' : `<b class="bad">${L.powWhy === 'far' ? 'No power: too far from a power plant! Add power lines or a plant nearby.' : L.powWhy === 'short' ? 'No power: not enough power! Build another plant.' : 'No power: not connected to a power plant.'}</b>`);
+  if (BLD[L.k] && BLD[L.k].cap) lines.push(`Power spreads ${W.POWER_RANGE[L.k]} tiles along roads and zones from here or from any power line`);
   if (L.build < 1) lines.push('Under construction...');
   if (L.fire > 0) lines.push('<b class="bad">On fire!</b>');
+  if (L.wf && (L.k === 'R' || L.k === 'C')) lines.push(`<b class="good">Waterfront! Pays ${L.k === 'R' ? '60' : '50'}% more taxes</b>`);
+  if (L.k === 'station') lines.push(`${L.parked ?? 2} cars parked &middot; trains stop here`);
+  if (L.k === 'R' && L.build >= 1) {
+    const ml = W.maxLevel(w, L);
+    if (ml < 4) lines.push(`<b class="bad">Factories or a power plant too close: the fanciest homes${ml < 3 ? ' and apartments' : ''} won't be built here</b>`);
+  }
   lines.push(`Land value ${Math.round(w.land[i])} &middot; Smog ${Math.round(w.poll[i])}`);
-  box.innerHTML = `<button class="x">&times;</button><h3>${lotName(L)}</h3>${stars}<p>${lines.join('<br>')}</p><button class="danger" id="iDoze">Bulldoze</button>`;
+  let moodHtml = '';
+  if ((L.k === 'R' || L.k === 'C') && L.build >= 1) {
+    const m = L.mood = W.lotMood(w, L);
+    G.moods.push({ id: L.id, good: m.score >= 50, t: 0, life: 3 });
+    const rs = m.reasons.slice(0, 5).map((r) => `<li class="${r.good ? 'g' : 'b'}">${moodFace(r.good)}<span>${r.text}</span></li>`).join('');
+    moodHtml = `<div class="mood">${moodFace(m.score >= 50, m.score)}<b>${L.k === 'R' ? 'People here are' : 'Shopkeepers are'} ${m.score >= 75 ? 'super happy' : m.score >= 50 ? 'happy' : m.score >= 30 ? 'a bit grumpy' : 'really unhappy'} (${m.score}%)</b></div>${rs ? `<ul class="why">${rs}</ul>` : ''}`;
+  }
+  box.innerHTML = `<button class="x">&times;</button><h3>${lotName(L)}</h3>${stars}${moodHtml}<p>${lines.join('<br>')}</p><button class="danger" id="iDoze">Bulldoze</button>`;
   box.classList.add('show');
   box.querySelector('.x').onclick = () => box.classList.remove('show');
   $('#iDoze').onclick = () => {

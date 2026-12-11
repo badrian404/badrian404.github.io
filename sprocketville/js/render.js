@@ -2,7 +2,7 @@
 import { T, MW, MH, M, TT, Z, BLD, G } from './state.js';
 import * as W from './world.js';
 import { DX, DY, clamp, hash3, makeCanvas, shade } from './util.js';
-import { P, OL, drawTree, lotSprite, carSprites, trainSprite, planeSprite, monsterFrames } from './sprites.js';
+import { P, OL, drawTree, lotSprite, carSprites, trainSprite, planeSprite, monsterFrames, boatSprite } from './sprites.js';
 import { signals, crossings, lightState } from './agents.js';
 
 let cv, ctx, ground, gctx, glow, glowBig, mframes, clouds = [];
@@ -277,6 +277,12 @@ export function draw(dt) {
     c.x += dt * 6 * c.s; if (c.x > (MW + 10) * T) { c.x = -12 * T; c.y = Math.random() * MH * T; }
     ctx.globalAlpha = 0.09; ctx.drawImage(c.spr, c.x + 40, c.y + 10, 64 * c.s * 1.6, 32 * c.s * 1.6); ctx.globalAlpha = 1;
   }
+  // little wooden docks (and some moored boats) for waterfront lots
+  for (const L of w.lots.values()) {
+    if (!L.wf || L.build < 1 || (L.k !== 'R' && L.k !== 'C')) continue;
+    if ((L.x + L.w + 1) * T < x0 || (L.x - 1) * T > x1 || (L.y + L.h + 1) * T < y0 || (L.y - 1) * T > y1) continue;
+    drawDock(L, t);
+  }
   // tool preview under sprites
   drawPreview();
 
@@ -335,6 +341,7 @@ export function draw(dt) {
   if (night > 0.05) drawLights(night, tx0, ty0, tx1, ty1, x0, y0, x1, y1, t);
 
   // ---- overlays
+  if (G.overlay === 'power') drawPowerMap(tx0, ty0, tx1, ty1, x0, y0, x1, y1, t);
   for (const L of w.lots.values()) {
     if (L.build < 1 || L.pow || !W.needsPower(L)) continue;
     const cx = (L.x + L.w / 2) * T, cy = L.y * T - 2;
@@ -349,12 +356,39 @@ export function draw(dt) {
       drawBolt(tx * T + 8, ty * T + 14);
     }
   }
+  drawMoods(dt, t);
   drawFloats();
   drawPreviewLabel();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawConfetti(dt);
 }
 
+// Power map: dims the city, glows yellow where power reaches (brighter = stronger), red where buildings need power.
+function drawPowerMap(tx0, ty0, tx1, ty1, x0, y0, x1, y1, t) {
+  const w = G.w, reach = w.reach;
+  ctx.fillStyle = 'rgba(16,20,36,0.55)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  if (!reach) return;
+  const pulse = 0.85 + Math.sin(t * 4) * 0.15;
+  for (let ty = Math.max(0, ty0); ty <= Math.min(MH - 1, ty1); ty++) for (let tx = Math.max(0, tx0); tx <= Math.min(MW - 1, tx1); tx++) {
+    const i = ty * MW + tx, ty_ = w.type[i];
+    const L = ty_ === TT.LOT ? w.lots.get(w.lotId[i]) : null;
+    if (L && BLD[L.k] && BLD[L.k].cap) { ctx.fillStyle = `rgba(255,236,120,${0.75 * pulse})`; ctx.fillRect(tx * T, ty * T, T, T); continue; }
+    const needs = ty_ === TT.ZONE || (L && W.needsPower(L));
+    if (needs && !(L ? L.pow : w.power[i])) { ctx.fillStyle = `rgba(255,70,70,${0.6 * pulse})`; ctx.fillRect(tx * T, ty * T, T, T); continue; }
+    if (reach[i] >= 0) {
+      const a = 0.18 + 0.5 * Math.min(1, reach[i] / 14);
+      ctx.fillStyle = W.isWireT(ty_) ? `rgba(255,240,140,${Math.min(0.95, a + 0.3)})` : `rgba(255,214,60,${a})`;
+      ctx.fillRect(tx * T, ty * T, T, T);
+    }
+  }
+  for (const L of w.lots.values()) {
+    if ((L.x + L.w) * T < x0 || L.x * T > x1 || (L.y + L.h) * T < y0 || L.y * T > y1) continue;
+    const plant = BLD[L.k] && BLD[L.k].cap;
+    if (!plant && !W.needsPower(L)) continue;
+    ctx.strokeStyle = plant ? '#fff6a0' : L.pow ? 'rgba(140,255,150,0.9)' : '#ff8080'; ctx.lineWidth = plant ? 1.5 : 1;
+    ctx.strokeRect(L.x * T + 0.5, L.y * T + 0.5, L.w * T - 1, L.h * T - 1);
+  }
+}
 function drawBolt(cx, cy) {
   const x = Math.round(cx) - 4, y = Math.round(cy) - 10;
   P(ctx, x + 2, y, 5, 11, OL); P(ctx, x, y + 4, 9, 3, OL);
@@ -393,6 +427,14 @@ function drawLot(L, t) {
     return;
   }
   ctx.drawImage(s.c, px, py);
+  if (s.stalls) {
+    const n = Math.min(s.stalls.length, L.parked ?? 2);
+    for (let k = 0; k < n; k++) {
+      const st = s.stalls[k], pc = (L.parkCols && L.parkCols[k]) || ['car', ['#e04f4f', '#3f86e0', '#f2f0ea', '#3fae7c', '#e7c63e'][(L.id + k) % 5]];
+      const spr = carSprites(pc[0] === 'van' || pc[0] === 'taxi' ? pc[0] : 'car', pc[1])[0];
+      ctx.drawImage(spr, Math.round(px + st.x - spr.width / 2), Math.round(py + st.y - spr.height / 2));
+    }
+  }
   if (s.rotor) {
     const rx = px + s.rotor.x, ry = py + s.rotor.y;
     const a0 = t * (L.pow === false ? 1 : 3) + L.id;
@@ -480,6 +522,12 @@ function drawCrossing(xg) {
 function drawAnimal(a, t) {
   const x = Math.round(a.x), y = Math.round(a.y);
   switch (a.k) {
+    case 'boat': {
+      const spr = boatSprite(a.type, a.col), left = Math.cos(a.a) < 0, bob = Math.round(Math.sin(t * 2 + a.x) * 0.6);
+      ctx.fillStyle = 'rgba(220,245,255,0.55)'; ctx.fillRect(x - 7, y + 1, 14, 1);
+      ctx.save(); ctx.translate(x, y - 14 + bob); if (left) ctx.scale(-1, 1); ctx.drawImage(spr, -9, 0); ctx.restore();
+      break;
+    }
     case 'duck': {
       const f = Math.cos(a.a) < 0 ? -1 : 1; const s = a.baby ? 0 : 1;
       P(ctx, x - 2 - s, y - 1, 4 + s, 3, a.baby ? '#ffe066' : '#f7f3ea');
@@ -642,6 +690,50 @@ function drawLights(night, tx0, ty0, tx1, ty1, x0, y0, x1, y1, t) {
     ctx.globalAlpha = 0.9; ctx.drawImage(glow, a.x - 3, a.y - 3, 6, 6); P(ctx, Math.round(a.x), Math.round(a.y), 1, 1, '#f4ff9a');
   }
   ctx.restore();
+}
+
+function drawDock(L, t) {
+  const wf = L.wf;
+  let dx, dy, horiz;
+  if (wf & 4) { dx = (L.x + L.w / 2) * T - 2; dy = (L.y + L.h) * T; horiz = false; }
+  else if (wf & 2) { dx = (L.x + L.w) * T; dy = (L.y + L.h / 2) * T - 2; horiz = true; }
+  else if (wf & 8) { dx = L.x * T - 10; dy = (L.y + L.h / 2) * T - 2; horiz = true; }
+  else { dx = (L.x + L.w / 2) * T - 2; dy = L.y * T - 10; horiz = false; }
+  dx = Math.round(dx); dy = Math.round(dy);
+  const pw = horiz ? 10 : 4, ph = horiz ? 4 : 10;
+  ctx.fillStyle = 'rgba(10,30,80,0.25)'; ctx.fillRect(dx + 1, dy + 1, pw, ph);
+  P(ctx, dx, dy, pw, ph, '#a8774a');
+  for (let k = 1; k < (horiz ? pw : ph); k += 2) horiz ? P(ctx, dx + k, dy, 1, ph, '#8a5a3a') : P(ctx, dx, dy + k, pw, 1, '#8a5a3a');
+  if (L.v % 3 !== 0) return;
+  const type = L.k === 'R' && L.lv >= 3 ? 'yacht' : (L.v % 2 ? 'sail' : 'motor');
+  const spr = boatSprite(type, ['#e0564f', '#3f86e0', '#f0a33a', '#3fae7c'][L.v % 4]);
+  const bob = Math.round(Math.sin(t * 1.6 + L.id) * 0.6);
+  const bx = horiz ? dx + (wf & 2 ? 2 : -6) : dx + 6, by = horiz ? dy + 9 : dy + (wf & 4 ? 10 : 2);
+  ctx.save(); ctx.translate(bx + 9, by - 14 + bob); if (wf & 8) ctx.scale(-1, 1); ctx.drawImage(spr, -9, 0); ctx.restore();
+}
+
+// Happy / sad face bubbles that pop up over buildings when their people react to something.
+function face(x, y, good) {
+  P(ctx, x - 6, y - 6, 13, 12, OL); P(ctx, x - 5, y - 7, 11, 14, OL);
+  P(ctx, x - 5, y - 5, 11, 10, '#fffaf0'); P(ctx, x - 4, y - 6, 9, 12, '#fffaf0');
+  P(ctx, x - 1, y + 6, 3, 2, OL); P(ctx, x, y + 6, 1, 1, '#fffaf0');
+  const fc = good ? '#5ec46a' : '#e0564f';
+  P(ctx, x - 4, y - 4, 9, 8, fc); P(ctx, x - 3, y - 5, 7, 10, fc);
+  P(ctx, x - 2, y - 2, 1, 2, OL); P(ctx, x + 2, y - 2, 1, 2, OL);
+  if (good) { P(ctx, x - 2, y + 1, 1, 1, OL); P(ctx, x + 2, y + 1, 1, 1, OL); P(ctx, x - 1, y + 2, 3, 1, OL); P(ctx, x - 3, y, 1, 1, '#ffb3c6'); P(ctx, x + 3, y, 1, 1, '#ffb3c6'); }
+  else { P(ctx, x - 1, y + 1, 3, 1, OL); P(ctx, x - 2, y + 2, 1, 1, OL); P(ctx, x + 2, y + 2, 1, 1, OL); P(ctx, x + 3, y - 1, 1, 2, '#7fd4ff'); }
+}
+function drawMoods(dt, t) {
+  const w = G.w, M = G.moods;
+  for (let k = M.length - 1; k >= 0; k--) {
+    const m = M[k]; m.t += dt;
+    const L = w.lots.get(m.id);
+    if (!L || m.t > m.life) { M.splice(k, 1); continue; }
+    if (m.t < 0) continue;
+    const pop = Math.min(1, m.t / 0.18), fade = Math.min(1, (m.life - m.t) / 0.6);
+    const x = Math.round((L.x + L.w / 2) * T), y = Math.round(L.y * T - (L.spr ? L.spr.oy : 10) - 6 + Math.sin(t * 4 + L.id) * 1.5 - (1 - pop) * 4);
+    ctx.globalAlpha = fade; face(x, y, m.good); ctx.globalAlpha = 1;
+  }
 }
 
 // ---------------------------------------------------------------- tool preview

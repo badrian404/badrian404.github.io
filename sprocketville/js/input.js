@@ -33,7 +33,9 @@ export function refreshPreview() {
   const isB = !!BLD[G.tool];
   pl.lx = (st.x1 + 0.5) * T; pl.ly = st.y1 * T;
   if (pl.any || isB) {
-    pl.label = isB ? (pl.ok ? `${BLD[G.tool].name} ${fmtMoney(pl.cost)}` : "Can't build here") : (G.tool === 'bulldoze' ? 'Bulldoze ' : '') + fmtMoney(pl.cost);
+    const nt = G.tool === 'bulldoze' ? pl.tiles.filter((t) => t.ok && t.tree).length : 0, other = G.tool === 'bulldoze' ? pl.tiles.filter((t) => t.ok && t.op && !t.tree).length : 0;
+    pl.label = isB ? (pl.ok ? `${BLD[G.tool].name} ${fmtMoney(pl.cost)}` : "Can't build here")
+      : G.tool === 'bulldoze' ? (nt && !other ? `Clear ${nt} tree${nt > 1 ? 's' : ''} ` : 'Bulldoze ') + fmtMoney(pl.cost) : fmtMoney(pl.cost);
     pl.labelBad = (isB && !pl.ok) || pl.cost > G.w.money;
     if (pl.cost > G.w.money && (!isB || pl.ok)) pl.label += ' - not enough money!';
   }

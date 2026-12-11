@@ -18,10 +18,12 @@ export const BLD = {
   coal:    { w: 3, h: 3, cost: 3000, up: 30, cap: 600, name: 'Coal Power Plant' },
   solar:   { w: 3, h: 3, cost: 5000, up: 15, cap: 320, name: 'Solar Farm' },
   wind:    { w: 1, h: 1, cost: 500,  up: 3,  cap: 45,  name: 'Wind Turbine' },
+  nuclear: { w: 4, h: 4, cost: 15000, up: 70, cap: 2500, name: 'Nuclear Power Plant' },
+  station: { w: 3, h: 2, cost: 1500, up: 10, name: 'Train Station', needPower: true },
   airport: { w: 8, h: 4, cost: 8000, up: 60, name: 'Airport', needPower: true },
 };
 
-export const COST = { road: 10, rail: 20, wire: 5, zone: 10, tree: 5, bulldoze: 2, bridge: 5 };
+export const COST = { road: 10, rail: 20, wire: 5, zone: 10, tree: 5, bulldoze: 2, bridge: 5, clearTree: 4 };
 
 export const G = {
   w: null,
@@ -34,7 +36,7 @@ export const G = {
   shake: 0,
   started: false,
   settings: { sfx: true, music: true, disasters: false, daynight: true },
-  cars: [], trains: [], planes: [], animals: [], parts: [], floats: [], dis: [], balloons: [], flocks: [], confetti: [],
+  cars: [], trains: [], planes: [], animals: [], parts: [], floats: [], dis: [], balloons: [], flocks: [], confetti: [], moods: [],
   preview: null,
   hover: null,
 };

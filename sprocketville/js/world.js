@@ -37,6 +37,7 @@ export const GOALS = [
   { text: 'Zone shops (blue)', reward: 500, ok: (w) => w.cnt.C > 0 },
   { text: 'Reach 200 people', reward: 1000, ok: (w) => w.pop >= 200 },
   { text: 'Build a railroad that crosses a road', reward: 1000, ok: (w) => w.cnt.xing > 0 },
+  { text: 'Build a train station next to your tracks', reward: 1000, ok: (w) => (w.cnt.station || 0) > 0 },
   { text: 'Build a fire station', reward: 500, ok: (w) => w.cnt.fire > 0 },
   { text: 'Build an airport', reward: 2000, ok: (w) => w.cnt.airport > 0 },
   { text: 'Reach 1,000 people', reward: 2000, ok: (w) => w.pop >= 1000 },
@@ -164,6 +165,7 @@ export function addLot(w, k, x, y, bw, bh, z = 0) {
   for (let yy = y; yy < y + bh; yy++) for (let xx = x; xx < x + bw; xx++) {
     const i = yy * MW + xx; w.type[i] = TT.LOT; w.lotId[i] = id; w.zone[i] = z; w.flower[i] = 0;
   }
+  lot.wf = waterSides(w, x, y, bw, bh);
   w.lots.set(id, lot);
   touch(w, x - 1, y - 1, x + bw, y + bh);
   if (k === 'airport' || k === 'stadium' || BLD[k]) w.roadVer++;
@@ -182,6 +184,15 @@ export function removeLot(w, id, mode = 'clear') {
   w.lots.delete(id);
   touch(w, lot.x - 1, lot.y - 1, lot.x + lot.w, lot.y + lot.h);
   emit('lotRemoved', lot);
+}
+
+// Bitmask of footprint sides that touch open water: 1=N 2=E 4=S 8=W.
+export function waterSides(w, x, y, bw, bh) {
+  const open = (xx, yy) => inb(xx, yy) && w.water[yy * MW + xx] && !w.type[yy * MW + xx];
+  let m = 0;
+  for (let xx = x; xx < x + bw; xx++) { if (open(xx, y - 1)) m |= 1; if (open(xx, y + bh)) m |= 4; }
+  for (let yy = y; yy < y + bh; yy++) { if (open(x - 1, yy)) m |= 8; if (open(x + bw, yy)) m |= 2; }
+  return m;
 }
 
 export function lotAt(w, x, y) { if (!inb(x, y)) return null; const id = w.lotId[y * MW + x]; return id >= 0 ? w.lots.get(id) : null; }
@@ -258,7 +269,7 @@ export function plan(w, tool, x0, y0, x1, y1) {
           seen.add(id); const lot = w.lots.get(id);
           add(p.x, p.y, true, 'unlot', 5 * lot.w * lot.h, { id });
         } else if (t === TT.LAND) add(p.x, p.y, !wet, null);
-        else add(p.x, p.y, true, 'clear', t === TT.TREE ? 3 : t === TT.ZONE ? 1 : COST.bulldoze);
+        else add(p.x, p.y, true, 'clear', t === TT.TREE ? COST.clearTree : t === TT.ZONE ? 1 : COST.bulldoze, t === TT.TREE ? { tree: 1 } : undefined);
       } else if (tool === 'trees') {
         if (t === TT.LAND && !wet) add(p.x, p.y, true, 'tree', COST.tree); else add(p.x, p.y, false, null);
       } else {
@@ -293,6 +304,7 @@ export function applyPlan(w, pl) {
   recordUndo(w, pl);
   w.money -= pl.cost;
   let touchedRoad = false, touchedRail = false;
+  const removedLots = [];
   if (pl.fp) {
     const fp = pl.fp;
     for (let y = fp.y; y < fp.y + fp.h; y++) for (let x = fp.x; x < fp.x + fp.w; x++) w.type[y * MW + x] = TT.LAND;
@@ -317,13 +329,13 @@ export function applyPlan(w, pl) {
         if (isRailT(t)) touchedRail = true;
         w.type[i] = TT.LAND; w.zone[i] = 0; w.rub[i] = 0; break;
       }
-      case 'unlot': removeLot(w, p.id, 'clear'); touchedRoad = true; break;
+      case 'unlot': { const RL = w.lots.get(p.id); if (RL) removedLots.push(RL); removeLot(w, p.id, 'clear'); touchedRoad = true; break; }
     }
     touch(w, p.x - 1, p.y - 1, p.x + 1, p.y + 1);
   }
   if (touchedRoad) w.roadVer++;
   if (touchedRail) w.railVer++;
-  emit('placed', { tool: pl.tool, tiles: pl.tiles.filter((t) => t.ok && t.op) });
+  emit('placed', { tool: pl.tool, tiles: pl.tiles.filter((t) => t.ok && t.op), removed: removedLots });
   return { ok: true };
 }
 
@@ -376,7 +388,7 @@ export function undo(w) {
 
 // ---------------------------------------------------------------- counting
 export function countAll(w) {
-  const c = { road: 0, rail: 0, wire: 0, xing: 0, zoneR: 0, zoneC: 0, zoneI: 0, R: 0, C: 0, I: 0, plants: 0, fire: 0, police: 0, school: 0, airport: 0, stadium: 0, park: 0, plaza: 0, coal: 0, solar: 0, wind: 0, trees: 0, water: 0 };
+  const c = { road: 0, rail: 0, wire: 0, xing: 0, zoneR: 0, zoneC: 0, zoneI: 0, R: 0, C: 0, I: 0, plants: 0, fire: 0, police: 0, school: 0, airport: 0, stadium: 0, park: 0, plaza: 0, coal: 0, solar: 0, wind: 0, nuclear: 0, station: 0, trees: 0, water: 0 };
   for (let i = 0; i < N; i++) {
     const t = w.type[i];
     if (isRoadT(t)) c.road++;
@@ -395,20 +407,48 @@ export function countAll(w) {
 }
 
 // ---------------------------------------------------------------- power
+// How far power spreads through roads/zones from a plant or a power line. Power lines themselves carry it with no loss.
+export const POWER_RANGE = { wind: 9, solar: 16, coal: 24, nuclear: 36 };
 export function computePower(w) {
   w.powerDirty = false;
   w.power.fill(0);
-  const comp = new Int32Array(N).fill(-1);
-  // Kid-friendly rule: power also runs under roads (buried cables), so a road grid carries it everywhere.
+  const reach = w.reach || (w.reach = new Int16Array(N));
+  reach.fill(-1);
+  // Power travels along roads, zones/buildings and power lines.
   const conductive = (i) => { const t = w.type[i]; return t === TT.ZONE || t === TT.LOT || isWireT(t) || isRoadT(t) || t === TT.RUBBLE; };
-  let cid = 0;
-  let need = 0, cap = 0;
-  for (const lot of w.lots.values()) lot.pow = false;
+  const cost = (i) => (isWireT(w.type[i]) ? 0 : 1);
+  // 1) reach: spread outward from every finished plant, losing strength with distance
+  const buckets = []; let maxR = 0;
+  for (const P0 of w.lots.values()) {
+    const b = BLD[P0.k]; if (!b || !b.cap || P0.build < 1) continue;
+    const r = POWER_RANGE[P0.k];
+    for (let y = P0.y; y < P0.y + P0.h; y++) for (let x = P0.x; x < P0.x + P0.w; x++) {
+      const i = y * MW + x;
+      if (r > reach[i]) { reach[i] = r; (buckets[r] || (buckets[r] = [])).push(i); if (r > maxR) maxR = r; }
+    }
+  }
+  for (let r = maxR; r >= 0; r--) {
+    const bk = buckets[r]; if (!bk) continue;
+    for (const i of bk) {
+      if (reach[i] !== r) continue;
+      const x = i % MW, y = (i / MW) | 0;
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d], ny = y + DY[d]; if (!inb(nx, ny)) continue;
+        const j = ny * MW + nx; if (!conductive(j)) continue;
+        const nr = r - cost(j);
+        if (nr >= 0 && nr > reach[j]) { reach[j] = nr; (buckets[nr] || (buckets[nr] = [])).push(j); }
+        // power lines are lossless: they pass on the full strength they received
+      }
+    }
+  }
+  // 2) networks: plants joined by roads/lines share their capacity
+  const comp = new Int32Array(N).fill(-1);
+  let cid = 0, need = 0, cap = 0;
+  for (const lot of w.lots.values()) { lot.pow = false; lot.powWhy = 'none'; }
   for (const plant of w.lots.values()) {
     const b = BLD[plant.k]; if (!b || !b.cap) continue;
     const si = plant.y * MW + plant.x;
     if (comp[si] >= 0) continue;
-    // BFS this component
     const q = [si]; comp[si] = cid;
     const order = [];
     let capacity = 0; const lotsSeen = new Set();
@@ -417,7 +457,7 @@ export function computePower(w) {
       const id = w.lotId[i];
       if (id >= 0 && !lotsSeen.has(id)) {
         lotsSeen.add(id); const L = w.lots.get(id);
-        if (L) { const bb = BLD[L.k]; if (bb && bb.cap && L.build >= 1) capacity += bb.cap; else order.push(L); }
+        if (L) { const bb = BLD[L.k]; if (bb && bb.cap) { if (L.build >= 1) capacity += bb.cap; } else order.push(L); }
       }
       for (let d = 0; d < 4; d++) {
         const nx = x + DX[d], ny = y + DY[d]; if (!inb(nx, ny)) continue;
@@ -425,18 +465,23 @@ export function computePower(w) {
         comp[j] = cid; q.push(j);
       }
     }
-    // first plant may still be under construction
+    // closest buildings get power first
+    const lr = (L) => { let m = -1; for (let y = L.y; y < L.y + L.h; y++) for (let x = L.x; x < L.x + L.w; x++) m = Math.max(m, reach[y * MW + x]); return m; };
+    for (const L of order) L._r = lr(L);
+    order.sort((a, b2) => b2._r - a._r);
     let used = 0;
     for (const L of order) {
+      if (!needsPower(L)) continue;
+      if (capacity <= 0) { L.powWhy = 'none'; continue; }
+      if (L._r < 0) { L.powWhy = 'far'; continue; }
       const dem = powerNeed(L);
-      if (used + dem <= capacity) { used += dem; L.pow = true; }
+      if (used + dem <= capacity) { used += dem; L.pow = true; L.powWhy = ''; } else L.powWhy = 'short';
     }
-    if (capacity > 0) for (const i of q) w.power[i] = 1;
-    for (const id of lotsSeen) { const L = w.lots.get(id); if (L && BLD[L.k] && BLD[L.k].cap) L.pow = true; }
+    if (capacity > 0) for (const i of q) if (reach[i] >= 0) w.power[i] = 1;
+    for (const id of lotsSeen) { const L = w.lots.get(id); if (L && BLD[L.k] && BLD[L.k].cap) { L.pow = true; L.powWhy = ''; } }
     need += used; cap += capacity;
     cid++;
   }
-  // count total demand even for disconnected lots
   let totalNeed = 0;
   for (const L of w.lots.values()) totalNeed += powerNeed(L);
   w.powerNeed = totalNeed; w.powerCap = cap; w.powerUsed = need;
@@ -509,7 +554,8 @@ function tryUpgrade(w, L) {
   if (L.build < 1 || !L.pow || L.fire > 0) return;
   const dem = w.demand[L.k.toLowerCase()];
   if (dem <= 0.05) return;
-  if (L.lv >= MAXLV[L.k]) return;
+  if (L.lv >= maxLevel(w, L)) return;
+  if (L.k === 'R' && L.mood && L.mood.score < 30) return;
   const land = w.land[L.y * MW + L.x];
   const need = L.k === 'I' ? [[0, 0], [0, 0], [200, 0], [1200, 0]] : [[0, 0], [0, 0], [100, 22], [700, 32], [2500, 44]];
   const [p, lv] = need[L.lv + 1];
@@ -522,15 +568,15 @@ function tryUpgrade(w, L) {
 }
 
 function tally(w) {
-  let pop = 0, jc = 0, ji = 0;
+  let pop = 0, jc = 0, ji = 0, wfp = 0, wfj = 0;
   for (const L of w.lots.values()) {
     if (!isZoneLot(L) || L.build < 1 || !L.pow) continue;
     const a = L.w * L.h;
-    if (L.k === 'R') pop += a * RPOP[L.lv];
-    else if (L.k === 'C') jc += a * CJOB[L.lv];
+    if (L.k === 'R') { pop += a * RPOP[L.lv]; if (L.wf) wfp += a * RPOP[L.lv]; }
+    else if (L.k === 'C') { jc += a * CJOB[L.lv]; if (L.wf) wfj += a * CJOB[L.lv]; }
     else ji += a * IJOB[L.lv];
   }
-  w.pop = pop; w.jobsC = jc; w.jobsI = ji;
+  w.pop = pop; w.jobsC = jc; w.jobsI = ji; w.popWF = wfp; w.jobsWF = wfj;
 }
 export function lotPeople(L) {
   const a = L.w * L.h;
@@ -543,7 +589,7 @@ export function lotPeople(L) {
 function computeDemand(w) {
   const c = w.cnt, pop = w.pop, jobs = w.jobsC + w.jobsI;
   const fun = (c.park || 0) * 8 + (c.plaza || 0) * 25 + (c.stadium || 0) * 300 + (c.school || 0) * 60;
-  const air = (c.airport || 0) * 150;
+  const air = (c.airport || 0) * 150 + (c.station || 0) * 40;
   const tx = (7 - w.tax) * 0.06;
   const hap = (w.happy - 50) / 220;
   const r = (jobs * 1.3 + 70 + fun + air * 0.5 - pop) / (70 + pop * 0.25) + tx + hap;
@@ -584,7 +630,7 @@ export function computeMaps(w) {
           if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) cov[y * MW + x] = 1;
     }
     let em = 0, gr = 0;
-    if (L.k === 'I') em = 10 * L.lv; else if (L.k === 'coal') em = 40; else if (L.k === 'airport') em = 6;
+    if (L.k === 'I') em = 10 * L.lv; else if (L.k === 'coal') em = 40; else if (L.k === 'nuclear') em = 3; else if (L.k === 'airport') em = 6;
     else if (L.k === 'C') em = 1.5 * L.lv; else if (L.k === 'park') gr = 4; else if (L.k === 'plaza') gr = 4; else if (L.k === 'stadium') gr = 1;
     for (let y = L.y; y < L.y + L.h; y++) for (let x = L.x; x < L.x + L.w; x++) { e[y * MW + x] += em; g[y * MW + x] += gr; }
   }
@@ -597,18 +643,72 @@ export function computeMaps(w) {
   }
 }
 
+// City happiness = average mood of everyone living in homes (weighted by residents).
 function computeHappy(w) {
-  let n = 0, poll = 0, land = 0, cov = 0, unp = 0;
+  let n = 0, s = 0;
   for (const L of w.lots.values()) {
-    if (L.k !== 'R' || L.build < 1) continue;
-    const i = L.y * MW + L.x; n++;
-    poll += w.poll[i]; land += w.land[i]; cov += (w.covP[i] + w.covF[i] + w.covS[i]) / 3; if (!L.pow) unp++;
+    if (!isZoneLot(L) || L.build < 1) continue;
+    L.mood = lotMood(w, L);
+    if (L.k !== 'R') continue;
+    const wt = L.w * L.h * L.lv;
+    s += L.mood.score * wt; n += wt;
   }
-  const c = w.cnt;
-  let h = 55 + (7 - w.tax) * 4;
-  if (n) h += (land / n - 35) * 0.4 - (poll / n) * 0.3 + (cov / n) * 14 - (unp / n) * 35;
-  h += Math.min(10, ((c.park || 0) + (c.plaza || 0) * 3) * 1.5) + (c.stadium ? 6 : 0) + (c.airport ? 3 : 0);
-  w.happy = clamp(Math.round(h), 0, 100);
+  w.happy = n ? clamp(Math.round(s / n), 0, 100) : clamp(55 + (7 - w.tax) * 4, 0, 100);
+}
+
+// ---------------------------------------------------------------- building moods
+// Looks around a building and lists what makes its people happy or sad.
+const SAD_NEAR = { coal: [6, 26, 'A smoky power plant is right next door!'], nuclear: [5, 14, 'A nuclear plant next door? Eek!'], airport: [4, 14, 'Airplanes are SO loud here'], I: [3, 18, 'Noisy, smelly factories nearby'] };
+const HAPPY_NEAR = { park: [4, 14, 'Love the park nearby'], plaza: [5, 16, 'The fountain plaza is lovely'], stadium: [10, 8, 'Go team! The stadium is close'], station: [6, 8, 'Handy train station nearby'] };
+export function lotMood(w, L) {
+  const R = 10, reasons = [];
+  let score = 62;
+  const near = {}; let trees = 0, rail = 99;
+  const x0 = Math.max(0, L.x - R), x1 = Math.min(MW - 1, L.x + L.w - 1 + R), y0 = Math.max(0, L.y - R), y1 = Math.min(MH - 1, L.y + L.h - 1 + R);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * MW + x, t = w.type[i];
+    const d = Math.max(0, L.x - x, x - (L.x + L.w - 1), L.y - y, y - (L.y + L.h - 1));
+    if (t === TT.LOT) {
+      const id = w.lotId[i]; if (id === L.id) continue;
+      const O = w.lots.get(id); if (!O || (O.build < 1 && isZoneLot(O))) continue;
+      const k = O.k === 'plaza' ? 'plaza' : O.k;
+      if (near[k] === undefined || d < near[k]) near[k] = d;
+    } else if (t === TT.TREE && d <= 2) trees++;
+    else if ((t === TT.RAIL || t === TT.ROADRAIL) && d < rail) rail = d;
+  }
+  const add = (v, text) => { score += v; reasons.push({ v, text, good: v > 0 }); };
+  const home = L.k === 'R';
+  if (needsPower(L) && !L.pow) add(-28, 'No power! Lights are out');
+  for (const k in SAD_NEAR) {
+    const [r, v, text] = SAD_NEAR[k];
+    if (k === 'I' && !home) continue;
+    if (near[k] !== undefined && near[k] <= r) add(-Math.round(v * (1 - near[k] / (r + 2))) - 4, text);
+  }
+  if (home && rail <= 1) add(-7, 'Trains rumble by all night');
+  const i0 = (L.y + (L.h >> 1)) * MW + L.x + (L.w >> 1);
+  if (w.poll[i0] > 45) add(-10, 'The air is smoggy');
+  if (L.wf) add(18, 'Beautiful water view');
+  for (const k in HAPPY_NEAR) {
+    const [r, v, text] = HAPPY_NEAR[k];
+    if (near[k] !== undefined && near[k] <= r) add(v, text);
+  }
+  if (!(near.park <= 4) && !(near.plaza <= 5) && trees >= 3) add(7, 'Pretty trees all around');
+  if (home && w.covS[i0]) add(7, 'A great school nearby');
+  if (w.covP[i0]) add(5, 'Feels safe with police around');
+  if (w.covF[i0]) add(4, 'Fire station keeps us safe');
+  if (w.tax >= 11) add(-(w.tax - 9) * 3, 'Taxes are too high!');
+  else if (w.tax <= 5) add(5, 'Low taxes, yay!');
+  reasons.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const ind = Math.min(near.I ?? 99, near.coal ?? 99, near.nuclear ?? 99);
+  return { score: clamp(Math.round(score), 0, 100), reasons, ind };
+}
+// Factories and power plants close by stop the fanciest homes from ever being built.
+export function maxLevel(w, L) {
+  if (L.k !== 'R') return MAXLV[L.k];
+  const m = L.mood || (L.mood = lotMood(w, L));
+  if (m.ind <= 3) return 2;
+  if (m.ind <= 6) return 3;
+  return 4;
 }
 
 // ---------------------------------------------------------------- simulation tick
@@ -681,7 +781,9 @@ function monthly(w) {
   if (w.month >= 12) { w.month = 0; w.year++; emit('newYear', w.year); }
   computeMaps(w);
   computeHappy(w);
-  const income = Math.round((w.pop * 0.9 + w.jobsC * 0.8 + w.jobsI * 0.7) * (w.tax / 100) * 5);
+  // waterfront homes and shops pay extra taxes (+60% / +50%)
+  const income = Math.round((w.pop * 0.9 + w.jobsC * 0.8 + w.jobsI * 0.7 + (w.popWF || 0) * 0.54 + (w.jobsWF || 0) * 0.4) * (w.tax / 100) * 5);
+  w.lastWF = Math.round(((w.popWF || 0) * 0.54 + (w.jobsWF || 0) * 0.4) * (w.tax / 100) * 5);
   const up = upkeep(w);
   w.money += income - up;
   w.lastIncome = income; w.lastUpkeep = up;
@@ -715,6 +817,7 @@ export function deserialize(str) {
   for (const a of o.lots) w.lots.set(a[0], { id: a[0], k: a[1], x: a[2], y: a[3], w: a[4], h: a[5], lv: a[6], v: a[7], z: a[8], build: a[9], pow: false, fire: 0, spr: null });
   Object.assign(w, { money: o.money, tax: o.tax, day: o.day, month: o.month, year: o.year, goal: o.goal, milestone: o.milestone, nextId: o.nextId, happy: o.happy || 60 });
   computeWaterDist(w);
+  for (const L of w.lots.values()) L.wf = waterSides(w, L.x, L.y, L.w, L.h);
   w.version++; w.roadVer++; w.railVer++; w.powerDirty = true;
   countAll(w); computePower(w); tally(w); computeMaps(w); computeDemand(w);
   return w;

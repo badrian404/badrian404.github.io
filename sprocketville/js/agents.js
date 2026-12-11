@@ -39,7 +39,7 @@ function posOn(p, s) {
 }
 
 // ---------------------------------------------------------------- caches
-const cache = { roadVer: -1, railVer: -1, ver: -1, roads: [], signals: new Map(), crossings: new Map(), rails: [] };
+const cache = { roadVer: -1, railVer: -1, ver: -1, roads: [], signals: new Map(), crossings: new Map(), rails: [], stRail: new Map(), stRoad: new Map() };
 export function signals() { return cache.signals; }
 export function crossings() { return cache.crossings; }
 
@@ -61,6 +61,20 @@ function refreshCaches() {
     const rails = [];
     for (let i = 0; i < W.N; i++) if (w.type[i] === TT.RAIL) rails.push(i);
     cache.rails = rails;
+    // tiles touching a train station: rail tiles (trains stop) and road tiles (cars pull into the parking lot)
+    const stRail = new Map(), stRoad = new Map();
+    for (const L of w.lots.values()) {
+      if (L.k !== 'station') continue;
+      L.roadTiles = [];
+      for (let y = L.y - 1; y <= L.y + L.h; y++) for (let x = L.x - 1; x <= L.x + L.w; x++) {
+        if (!W.inb(x, y) || (x >= L.x && x < L.x + L.w && y >= L.y && y < L.y + L.h)) continue;
+        const corner = (x < L.x || x >= L.x + L.w) && (y < L.y || y >= L.y + L.h);
+        const i = y * MW + x;
+        if (W.isRailT(w.type[i])) stRail.set(i, L.id);
+        if (!corner && w.type[i] === TT.ROAD) { stRoad.set(i, L.id); L.roadTiles.push(i); }
+      }
+    }
+    cache.stRail = stRail; cache.stRoad = stRoad;
   }
 }
 
@@ -105,6 +119,15 @@ function spawnCar() {
   else if (r < 0.44) kind = 'van';
   const p = PATHS[din * 4 + dout];
   G.cars.push({ tx: x, ty: y, din, dout, p, s: Math.random() * p.len * 0.4, v: 0, vmax: 20 + Math.random() * 8, kind, col: pick(CAR_COLS), len: VLEN[kind], life: 30 + Math.random() * 60, wait: 0, ghost: 0, x: 0, y: 0, dir: din });
+}
+function spawnCarAt(i, kind, col) {
+  if (grid.get(i)) return false;
+  const x = i % MW, y = (i / MW) | 0;
+  const din = (Math.random() * 4) | 0;
+  const dout = chooseOut(x, y, din); if (dout < 0) return false;
+  const p = PATHS[din * 4 + dout];
+  G.cars.push({ tx: x, ty: y, din, dout, p, s: 0, v: 0, vmax: 20 + Math.random() * 8, kind, col: col || pick(CAR_COLS), len: VLEN[kind], life: 30 + Math.random() * 50, wait: 0, ghost: 0, x: x * T + 8, y: y * T + 8, dir: din });
+  return true;
 }
 function gapAhead(c) {
   let best = Infinity;
@@ -159,6 +182,11 @@ function updCar(c, dt) {
     const ni = ny * MW + nx;
     if (!W.isRoadT(w.type[ni])) return false;
     if (c.life < 0 && !cache.signals.has(ni) && !cache.crossings.has(ni)) return false;
+    const sid = cache.stRoad.get(ni);
+    if (sid !== undefined && (c.kind === 'car' || c.kind === 'taxi' || c.kind === 'van') && Math.random() < 0.35) {
+      const S = w.lots.get(sid);
+      if (S && S.build >= 1 && (S.parked ?? 2) < 5) { S.parked = (S.parked ?? 2) + 1; S.parkCols = S.parkCols || []; S.parkCols.push([c.kind, c.col]); puff('spark', c.x, c.y, 1, { life: 0.4 }); return false; }
+    }
     const d = chooseOut(nx, ny, c.din);
     if (d < 0) return false;
     c.dout = d; c.p = PATHS[c.din * 4 + d];
@@ -210,12 +238,19 @@ function spawnTrain() {
 function updTrain(t, dt) {
   const w = G.w;
   for (const i of t.path) if (!W.isRailT(w.type[i])) return false;
-  t.f += (t.v * dt) / T;
+  t.stT = (t.stT || 0) - dt;
+  if (t.stop > 0) { t.stop -= dt; if (t.stop <= 0 && onScreen(t.cars[0] ? t.cars[0].x : 0, t.cars[0] ? t.cars[0].y : 0, 60)) SFX.horn(); }
+  else t.f += (t.v * dt) / T;
   while (t.f >= 1) {
     t.f -= 1;
     const n = railNext(t.path[0], t.path[1]);
     if (n < 0 || t.path.includes(n)) { t.path.reverse(); t.kinds.reverse(); }
     else { t.path.unshift(n); t.path.pop(); }
+    const sid = cache.stRail.get(t.path[1]);
+    if (sid !== undefined && (t.lastSt !== sid || t.stT <= 0)) {
+      const S = w.lots.get(sid);
+      if (S && S.build >= 1) { t.stop = 3.5; t.lastSt = sid; t.stT = 25; t.f = 0; stationArrive(t, S); break; }
+    }
   }
   t.cars.length = 0;
   for (let k = 0; k < t.path.length - 1; k++) {
@@ -225,6 +260,17 @@ function updTrain(t, dt) {
   }
   t.hornT -= dt;
   return true;
+}
+function stationArrive(t, S) {
+  const w = G.w;
+  const fare = Math.round(8 + Math.min(60, w.pop / 150));
+  w.money += fare;
+  const cx = (S.x + S.w / 2) * T, cy = S.y * T + 4;
+  if (onScreen(cx, cy, 40)) {
+    SFX.chime();
+    floatText(cx, cy - 10, 'All aboard! +$' + fare, '#ffe066');
+    for (let k = 0; k < 8; k++) puff('spark', cx + rnd(-16, 16), cy + rnd(-2, 4), 1, { vy: -10, life: 0.8 });
+  }
 }
 function updCrossings(dt) {
   const near = [];
@@ -359,6 +405,10 @@ function updLots(dt) {
       const st = pick(s.stacks);
       puff('smoke', L.x * T + st.x, L.y * T - s.oy + st.y, 1, { jit: 1.5, life: rnd(1.8, 2.8), s: 1.5, c: L.k === 'coal' ? '#c9c9cc' : '#e9e9ee' });
     }
+    if (s && s.steam && Math.random() < dt * 4) {
+      const st = s.steam[0];
+      puff('smoke', L.x * T + st.x + rnd(-4, 4), L.y * T - s.oy + st.y, 1, { jit: 2, life: rnd(3, 4.5), s: 3.5, c: '#ffffff' });
+    }
     if (s && s.fountains && s.fountains.length && Math.random() < dt * 14) {
       const f = s.fountains[0];
       puff('drop', L.x * T + f.x, L.y * T - s.oy + f.y, 1, { vx: rnd(-5, 5), vy: rnd(-22, -14), g: 50, life: 0.7, jit: 0, c: '#bfe9ff' });
@@ -369,9 +419,20 @@ function updLots(dt) {
     }
   }
   if (hammer) SFX.hammer();
+  // cars leave the station parking lot now and then
+  for (const L of w.lots.values()) {
+    if (L.k !== 'station' || L.build < 1 || !L.roadTiles || !L.roadTiles.length) continue;
+    if (L.parked === undefined) L.parked = 2;
+    if (L.parked > 0 && Math.random() < dt * 0.12) {
+      const i = pick(L.roadTiles);
+      const pc = L.parkCols && L.parkCols.length ? L.parkCols.shift() : null;
+      if (spawnCarAt(i, pc ? pc[0] : 'car', pc ? pc[1] : null)) L.parked--;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- animals
+function openWater(x, y, r) { for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (!isWater(x + dx, y + dy)) return false; return true; }
 function natural(i) { const t = G.w.type[i]; return !G.w.water[i] && (t === TT.LAND || t === TT.TREE); }
 function wild(x, y) {
   const tx = Math.floor(x / T), ty = Math.floor(y / T);
@@ -421,6 +482,24 @@ function spawnAnimals(dt) {
     const x = rnd(v.x0, v.x1), y = rnd(v.y0, v.y1); const tx = Math.floor(x / T), ty = Math.floor(y / T);
     if (W.inb(tx, ty)) { const i = ty * MW + tx; const L = W.lotAt(w, tx, ty); if (w.type[i] === TT.TREE || w.flower[i] || (L && (L.k === 'park' || L.k === 'plaza'))) A.push({ k: 'ffly', x, y, cx: x, cy: y, t: rnd(0, 6), life: rnd(8, 16) }); }
   }
+  // boats on the water, more of them when there are waterfront homes
+  if (Math.random() < dt * 0.4) {
+    let wfl = 0; const wfLots = [];
+    for (const L of w.lots.values()) if (L.wf && (L.k === 'R' || L.k === 'C') && L.build >= 1) { wfl++; if (wfLots.length < 40) wfLots.push(L); }
+    const target = Math.min(12, (wfl >> 1) + ((w.cnt.water || 0) > 250 ? 2 : 0));
+    if (count('boat') < target) {
+      for (let tries = 0; tries < 14; tries++) {
+        let tx, ty;
+        if (wfLots.length && Math.random() < 0.75) { const L = pick(wfLots); tx = L.x + ri(-3, L.w + 2); ty = L.y + ri(-3, L.h + 2); }
+        else { const i = (Math.random() * W.N) | 0; tx = i % MW; ty = (i / MW) | 0; }
+        const x = tx * T + 8, y = ty * T + 8;
+        if (!openWater(x, y, 10)) continue;
+        const type = pick(['sail', 'sail', 'yacht', 'motor']);
+        A.push({ k: 'boat', type, col: pick(['#e0564f', '#3f86e0', '#f0a33a', '#3fae7c', '#8a62d6']), x, y, a: rnd(0, 6.28), sp: type === 'sail' ? 6 : type === 'yacht' ? 8 : 13, t: rnd(0, 6) });
+        break;
+      }
+    }
+  }
   // bird flocks
   G.flockT = (G.flockT || 4) - dt;
   if (G.flockT <= 0) {
@@ -451,6 +530,12 @@ function updAnimals(dt) {
       if (isWater(nx, ny) && isWater(nx + Math.cos(a.a) * 4, ny + Math.sin(a.a) * 4)) { a.x = nx; a.y = ny; } else a.a += Math.PI * rnd(0.6, 1.4);
       if (!isWater(a.x, a.y)) { A.splice(k, 1); continue; }
       if (Math.random() < dt * 0.6) puff('ripple', a.x, a.y + 2, 1, { jit: 0, life: 1.2, s: 2 });
+    } else if (a.k === 'boat') {
+      if (Math.random() < dt * 0.25) a.a += rnd(-0.8, 0.8);
+      const nx = a.x + Math.cos(a.a) * a.sp * dt, ny = a.y + Math.sin(a.a) * a.sp * dt;
+      if (openWater(nx + Math.cos(a.a) * 6, ny + Math.sin(a.a) * 6, 5)) { a.x = nx; a.y = ny; } else a.a += Math.PI * rnd(0.5, 1.5);
+      if (!isWater(a.x, a.y)) { A.splice(k, 1); continue; }
+      if (Math.random() < dt * 2.5) puff('ripple', a.x - Math.cos(a.a) * 7, a.y + 1, 1, { jit: 0, life: 1.4, s: 2 });
     } else if (a.k === 'rabbit' || a.k === 'deer' || a.k === 'fox') {
       if (!wild(a.x, a.y)) {
         // spooked by development: dash off
@@ -672,6 +757,7 @@ on('placed', (e) => {
   if (!e.tiles || !e.tiles.length) return;
   const n = Math.min(e.tiles.length, 30);
   for (let k = 0; k < n; k++) { const t = e.tiles[(k * e.tiles.length / n) | 0]; puff(e.tool === 'bulldoze' ? 'dust' : 'spark', t.x * T + 8, t.y * T + 8, 1, { c: '#d9c9a3', jit: 10, life: 0.6 }); }
+  if (e.tool === 'bulldoze') for (const t of e.tiles) if (t.tree) puff('leaf', t.x * T + 8, t.y * T + 4, 4, { c: pick(['#5aa83f', '#4f9e3a', '#e69a3a', '#f2a7c3']), life: 0.9, jit: 18 });
   if (e.tool === 'bulldoze') SFX.demolish(); else if (e.tool === 'R' || e.tool === 'C' || e.tool === 'I') SFX.zone(); else SFX.place();
 });
 on('extinguish', (L) => {
@@ -697,7 +783,8 @@ export function poke(wx, wy) {
     return true;
   }
   for (const a of G.animals) {
-    if (Math.hypot(a.x - wx, a.y - 3 - wy) > 9) continue;
+    if (Math.hypot(a.x - wx, a.y - (a.k === 'boat' ? 8 : 3) - wy) > (a.k === 'boat' ? 12 : 9)) continue;
+    if (a.k === 'boat') { SFX.horn(); floatText(a.x, a.y - 14, a.type === 'sail' ? 'Ahoy!' : 'Toot toot!', '#fff'); a.a += Math.PI; return true; }
     if (a.k === 'duck') { SFX.quack(); floatText(a.x, a.y - 8, 'Quack!', '#fff'); a.a += Math.PI; return true; }
     if (a.k === 'dog') { SFX.woof(); floatText(a.x, a.y - 8, 'Woof!', '#fff'); return true; }
     if (a.k === 'rabbit' || a.k === 'deer' || a.k === 'fox') { SFX.wheee(); floatText(a.x, a.y - 10, 'Boing!', '#fff'); a.tx = a.x + rnd(-30, 30); a.ty = a.y + rnd(-30, 30); a.t = 0; return true; }
@@ -707,7 +794,67 @@ export function poke(wx, wy) {
 }
 
 export function resetAgents() {
-  G.cars.length = 0; G.trains.length = 0; G.planes.length = 0; G.animals.length = 0; G.parts.length = 0; G.floats.length = 0; G.dis.length = 0; G.balloons.length = 0; G.flocks.length = 0;
+  G.cars.length = 0; G.trains.length = 0; G.planes.length = 0; G.animals.length = 0; G.parts.length = 0; G.floats.length = 0; G.dis.length = 0; G.balloons.length = 0; G.flocks.length = 0; G.moods.length = 0;
   cache.roadVer = -1; cache.crossings = new Map();
   windLoop(false);
 }
+
+// ---------------------------------------------------------------- neighbours react to what you just built
+const REACT = {
+  coal: [false, 7, ['Yuck, smoke!', 'Cough cough!', 'Not in my backyard!']],
+  nuclear: [false, 5, ['Eek, a reactor!', 'Is that safe?!', 'Glowing neighbours?!']],
+  I: [false, 3, ['Factories? Next to us?!', 'So noisy!', 'Smelly!']],
+  airport: [false, 4, ['So loud!', 'Planes?! Here?!']],
+  rail: [false, 1, ['Choo-choo all night?']],
+  park: [true, 4, ['Yay, a park!', 'Love it!']],
+  plaza: [true, 5, ['A fountain!', 'So pretty!']],
+  trees: [true, 2, ['Pretty trees!', 'Shady!']],
+  police: [true, 8, ['Feels safe!']],
+  fire: [true, 8, ['We are protected!']],
+  school: [true, 8, ['A school!', 'Yay, learning!']],
+  stadium: [true, 10, ['Go team!', 'Woohoo!']],
+  station: [true, 6, ['A train station!', 'Easy commute!']],
+  solar: [true, 3, ['Clean power!']],
+  wind: [true, 2, ['Whoosh, clean power!']],
+};
+const UNDO_REACT = { coal: 'Fresh air at last!', nuclear: 'Phew, no more reactor!', airport: 'Peace and quiet!', I: 'Ahh, quiet again!' };
+const LOSS_REACT = { park: 'Hey, where did our park go?', plaza: 'Our fountain! Nooo!', stadium: 'Where will we play now?', school: 'Where will the kids learn?' };
+
+function react(rect, good, radius, phrases, homesOnly) {
+  const w = G.w; const hit = [];
+  for (const L of w.lots.values()) {
+    if (L.build < 1 || (L.k !== 'R' && (homesOnly || L.k !== 'C'))) continue;
+    const d = Math.max(0, rect.x0 - (L.x + L.w - 1), L.x - rect.x1, rect.y0 - (L.y + L.h - 1), L.y - rect.y1);
+    if (d > radius) continue;
+    if (L.x + L.w - 1 >= rect.x0 && L.x <= rect.x1 && L.y + L.h - 1 >= rect.y0 && L.y <= rect.y1) continue; // it is the thing itself
+    L.mood = W.lotMood(w, L);
+    hit.push({ L, d });
+  }
+  if (!hit.length) return 0;
+  hit.sort((a, b) => a.d - b.d);
+  for (const { L } of hit.slice(0, 30)) G.moods.push({ id: L.id, good, t: -Math.random() * 0.4, life: 5 });
+  for (const { L } of hit.slice(0, 3)) floatText((L.x + L.w / 2) * T, L.y * T - (L.spr ? L.spr.oy : 10) - 16, pick(phrases), good ? '#c8ffb0' : '#ffb3b3');
+  if (good) SFX.yay(); else SFX.aww();
+  emit('moodReact', { good, n: hit.length });
+  return hit.length;
+}
+on('placed', (e) => {
+  if (e.lot) {
+    const r = REACT[e.lot.k];
+    if (r) react({ x0: e.lot.x, y0: e.lot.y, x1: e.lot.x + e.lot.w - 1, y1: e.lot.y + e.lot.h - 1 }, r[0], r[1], r[2], r[0] === false && e.lot.k !== 'coal');
+    return;
+  }
+  if (!e.tiles || !e.tiles.length) return;
+  const rect = { x0: 1e9, y0: 1e9, x1: -1, y1: -1 };
+  for (const t of e.tiles) { rect.x0 = Math.min(rect.x0, t.x); rect.y0 = Math.min(rect.y0, t.y); rect.x1 = Math.max(rect.x1, t.x); rect.y1 = Math.max(rect.y1, t.y); }
+  if (e.tool === 'bulldoze') {
+    for (const L of e.removed || []) {
+      const lr = { x0: L.x, y0: L.y, x1: L.x + L.w - 1, y1: L.y + L.h - 1 };
+      if (UNDO_REACT[L.k]) react(lr, true, (REACT[L.k] || [0, 4])[1], [UNDO_REACT[L.k]], L.k === 'I');
+      else if (LOSS_REACT[L.k]) react(lr, false, (REACT[L.k] || [0, 4])[1], [LOSS_REACT[L.k]], false);
+    }
+    return;
+  }
+  const r = REACT[e.tool];
+  if (r) react(rect, r[0], r[1], r[2], e.tool === 'I');
+});
