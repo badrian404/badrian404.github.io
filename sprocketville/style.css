@@ -243,3 +243,6 @@ button.danger { width: 100%; padding: 10px; border-radius: 12px; border: 2px sol
 #legend .k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 8px; vertical-align: -1px; }
 #legend .k.y { background: #ffd63c; margin-left: 0; } #legend .k.r { background: #ff5050; }
 @media (orientation: portrait) and (max-width: 820px) { #legend { left: 8px; right: 8px; max-width: none; top: calc(var(--bar) + 60px); } }
+
+.shuffle { width: 100%; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.shuffle svg { width: 1.5em; height: 1.5em; }

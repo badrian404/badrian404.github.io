@@ -58,6 +58,7 @@ const SVG = {
   plus: '<svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><path d="M4 10h16v4H4z"/></svg>',
   undo: '<svg viewBox="0 0 24 24"><path d="M9 4L2 10l7 6v-4h5a4 4 0 010 8h-3v4h3a8 8 0 000-16H9z"/></svg>',
+  dice: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="#fff8ea" stroke="#33263a" stroke-width="2"/><circle cx="8" cy="8" r="1.8" fill="#33263a"/><circle cx="16" cy="8" r="1.8" fill="#33263a"/><circle cx="12" cy="12" r="1.8" fill="#33263a"/><circle cx="8" cy="16" r="1.8" fill="#33263a"/><circle cx="16" cy="16" r="1.8" fill="#33263a"/></svg>',
   full: '<svg viewBox="0 0 24 24"><path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/></svg>',
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#7a5a10" stroke-width="2"/><path d="M12 6v12M15 8.5c-1-1-5-1.5-5 1s5 1.5 5 4-4 2-5 1" stroke="#7a5a10" stroke-width="2" fill="none"/></svg>',
   person: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4" fill="#ffd8b0" stroke="#33263a" stroke-width="1.5"/><path d="M4 22c0-5 3.5-8 8-8s8 3 8 8z" fill="#5aa6e6" stroke="#33263a" stroke-width="1.5"/></svg>',
@@ -306,7 +307,7 @@ function lotName(L) {
 export function inspect(tx, ty) {
   const w = G.w;
   const box = $('#inspect');
-  if (!W.inb(tx, ty)) { box.classList.remove('show'); return; }
+  if (!W.inb(tx, ty)) { box.classList.remove('show'); toast('That is outside the city limits (past the striped border).', true); return; }
   const L = W.lotAt(w, tx, ty);
   SFX.click();
   if (!L) {
@@ -373,11 +374,13 @@ export function openTitle(api, hasSave) {
     <div class="logo"><img id="logoFox" alt=""><div><h1>SPROCKET<span>VILLE</span></h1><p>Build a cozy, busy city!</p></div></div>
     ${hasSave ? `<button class="big go" id="tContinue">Continue ${api.saveName()}</button>` : ''}
     <div class="newRow"><input id="tName" maxlength="20" value="${pick(names)}" aria-label="City name"><button class="big ${hasSave ? '' : 'go'}" id="tNew">New city</button></div>
+    <button class="big shuffle" id="tShuffle">${SVG.dice} Shuffle map</button><p class="tiny" id="tMapHint">${hasSave ? 'Shuffle to preview a new random map for a new city.' : 'Every map is random. Shuffle until you find one you like!'}</p>
     <p class="tiny">One finger builds. Two fingers move and zoom. Tap cars, ducks and trains to say hi!</p>`, 'title');
   m.querySelector('#logoFox').src = foxPortrait().toDataURL();
   const start = (fn) => { audioInit(); SFX.goal(); fn(); closeModal(); };
   if (hasSave) m.querySelector('#tContinue').onclick = () => start(() => api.continueGame());
   m.querySelector('#tNew').onclick = () => start(() => api.newGame(m.querySelector('#tName').value.trim() || 'Sprocketville'));
+  m.querySelector('#tShuffle').onclick = () => { audioInit(); SFX.tab(); api.shuffleMap(); m.querySelector('#tMapHint').textContent = 'New random map! Tap New city to build here.'; };
 }
 
 function openSettings(api) {

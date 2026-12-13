@@ -67,24 +67,56 @@ export function newWorld(seed, name) {
   return w;
 }
 
+// Every new map is different: random coastlines (none, one side, a corner, or an island),
+// 0-2 rivers running either way, a few lakes, and forests of varying thickness.
 function generate(w) {
-  const r = mulberry(w.seed);
-  const n1 = noiseMaker(w.seed + 1), n2 = noiseMaker(w.seed + 2), n3 = noiseMaker(w.seed + 3), n4 = noiseMaker(w.seed + 4);
-  const riverBase = 16 + r() * 16;
-  const lake = { x: 10 + r() * 30, y: MH * 0.62 + r() * 14, rad: 4 + r() * 3 };
-  for (let y = 0; y < MH; y++) {
-    const coast = MW - 8 + (n1(0.3, y / 9) - 0.5) * 12;
-    const cx = riverBase + (n2(y / 16, 0.5) - 0.5) * 26;
-    const wid = 1.3 + n3(y / 10, 2.2) * 1.6;
-    for (let x = 0; x < MW; x++) {
-      const i = y * MW + x;
-      let wet = x > coast;
-      if (Math.abs(x - cx) < wid) wet = true;
-      const ld = Math.hypot((x - lake.x) * 0.9, y - lake.y);
-      if (ld < lake.rad + (n4(x / 4, y / 4) - 0.5) * 3) wet = true;
-      w.water[i] = wet ? 1 : 0;
-      w.vari[i] = (r() * 256) | 0;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (generateOnce(w, w.seed + attempt * 7919)) break;
+  }
+  computeWaterDist(w);
+}
+function generateOnce(w, seed) {
+  const r = mulberry(seed);
+  const n1 = noiseMaker(seed + 1), n2 = noiseMaker(seed + 2), n3 = noiseMaker(seed + 3), n4 = noiseMaker(seed + 4), n5 = noiseMaker(seed + 5);
+  w.water.fill(0); w.type.fill(0); w.flower.fill(0);
+  // --- coast
+  const roll = r();
+  let sides = [];
+  if (roll < 0.18) sides = [];
+  else if (roll < 0.58) sides = [(r() * 4) | 0];
+  else if (roll < 0.82) { const s = (r() * 4) | 0; sides = [s, (s + 1) & 3]; }
+  else sides = ['island'];
+  const depth = 5 + r() * 9;
+  // --- rivers
+  const rivers = [];
+  const nr = r() < 0.2 ? 0 : r() < 0.7 ? 1 : 2;
+  for (let k = 0; k < nr; k++) rivers.push({ vert: r() < 0.5, base: 0.15 + r() * 0.7, amp: 8 + r() * 22, freq: 10 + r() * 14, wid: 1.1 + r() * 1.4, ph: r() * 100 });
+  // --- lakes
+  const lakes = [];
+  const nl = (r() * 4) | 0;
+  for (let k = 0; k < nl; k++) lakes.push({ x: 8 + r() * (MW - 16), y: 8 + r() * (MH - 16), rad: 2.5 + r() * 5 });
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = y * MW + x;
+    let wet = false;
+    for (const s of sides) {
+      if (s === 'island') {
+        const d = Math.hypot((x - MW / 2) / (MW / 2), (y - MH / 2) / (MH / 2));
+        if (d > 0.86 + (n1(x / 9, y / 9) - 0.5) * 0.35) wet = true;
+        continue;
+      }
+      const edge = s === 0 ? y : s === 1 ? MW - 1 - x : s === 2 ? MH - 1 - y : x;
+      const along = s === 0 || s === 2 ? x : y;
+      if (edge < depth + (n1(along / 9, s * 3.7) - 0.5) * 12) wet = true;
     }
+    for (const rv of rivers) {
+      const a = rv.vert ? y : x, p = rv.vert ? x : y, len = rv.vert ? MW : MH;
+      const c = rv.base * len + (n2(a / rv.freq, rv.ph) - 0.5) * rv.amp;
+      const wd = rv.wid + n3(a / 10, rv.ph + 2.2) * 1.4;
+      if (Math.abs(p - c) < wd) wet = true;
+    }
+    for (const L of lakes) if (Math.hypot((x - L.x) * 0.9, y - L.y) < L.rad + (n4(x / 4, y / 4) - 0.5) * 3) wet = true;
+    w.water[i] = wet ? 1 : 0;
+    w.vari[i] = (r() * 256) | 0;
   }
   // Clear speckle water tiles (single isolated tiles look odd).
   for (let pass = 0; pass < 2; pass++)
@@ -94,17 +126,24 @@ function generate(w) {
       if (w.water[i] && wn <= 1) w.water[i] = 0;
       if (!w.water[i] && wn >= 3) w.water[i] = 1;
     }
-  const ccx = MW * 0.55, ccy = MH * 0.5;
+  // need plenty of dry land, especially near the middle where the camera starts
+  let land = 0, mid = 0;
+  for (let i = 0; i < N; i++) if (!w.water[i]) land++;
+  for (let y = (MH / 2 - 8) | 0; y < MH / 2 + 8; y++) for (let x = (MW / 2 - 12) | 0; x < MW / 2 + 12; x++) if (!w.water[y * MW + x]) mid++;
+  if (land < N * 0.5 || mid < 24 * 16 * 0.6) return false;
+  // --- forests: thickness and style vary per map
+  const forestT = 0.5 + r() * 0.14, sparse = 0.015 + r() * 0.05;
+  const ccx = MW * (0.4 + r() * 0.2), ccy = MH * (0.4 + r() * 0.2);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const i = y * MW + x;
     if (w.water[i]) continue;
-    const f = n3(x / 10 + 50, y / 10 + 50);
-    const clear = Math.hypot((x - ccx) / 15, (y - ccy) / 11) < 1;
-    const p = clear ? (f > 0.66 ? 0.5 : 0.01) : (f > 0.57 ? 0.85 : 0.035);
+    const f = n5(x / 10 + 50, y / 10 + 50);
+    const clear = Math.hypot((x - ccx) / 14, (y - ccy) / 10) < 1;
+    const p = clear ? (f > 0.68 ? 0.4 : 0.01) : (f > forestT ? 0.85 : sparse);
     if (r() < p) w.type[i] = TT.TREE;
     else if (r() < 0.08) w.flower[i] = 1 + ((r() * 4) | 0);
   }
-  computeWaterDist(w);
+  return true;
 }
 
 function computeWaterDist(w) {
