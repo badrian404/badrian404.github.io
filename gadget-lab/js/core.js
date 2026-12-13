@@ -30,7 +30,14 @@
     crate:      { name: 'Crate',      rotate: 0,  icon: 'crate' },
     ball:       { name: 'Ball',       rotate: 0,  icon: 'ball' },
     bowling:    { name: 'Bowling Ball', rotate: 0, icon: 'bowling' },
-    balloon:    { name: 'Balloon',    rotate: 0,  icon: 'balloon' }
+    balloon:    { name: 'Balloon',    rotate: 0,  icon: 'balloon' },
+    // Extra parts for Free Build mode
+    wall:       { name: 'Block',      rotate: 15, icon: 'wall' },
+    basket:     { name: 'Basket',     rotate: 0,  icon: 'basket' },
+    button:     { name: 'Button',     rotate: 90, icon: 'button' },
+    gate:       { name: 'Gate',       rotate: 15, icon: 'gate' },
+    seesaw:     { name: 'Seesaw',     rotate: 15, icon: 'seesaw' },
+    spikes:     { name: 'Spikes',     rotate: 90, icon: 'spikes' }
   };
 
   var SIZES = {
@@ -41,7 +48,11 @@
     domino: { w: 14, h: 80 },
     crate: { w: 48, h: 48 },
     seesaw: { w: 240, h: 14 },
-    button: { w: 70, h: 12 }
+    button: { w: 70, h: 12 },
+    wall: { w: 120, h: 20 },
+    gate: { w: 120, h: 14 },
+    spikes: { w: 120, h: 20 },
+    basket: { w: 130, h: 90 }
   };
 
   var TRAMPOLINE_BOUNCE = 15.5;   // px per step pushed off a trampoline
@@ -71,6 +82,7 @@
     this.pendingBounces = [];
     this.pendingPresses = [];
     this.pendingSoft = [];
+    this.pendingBelt = [];
 
     var walls = level.walls || {};
     var stat = { isStatic: true, friction: 0.4, restitution: 0.1 };
@@ -113,7 +125,7 @@
 
     switch (t) {
       case 'wall':
-        b = Bodies.rectangle(x, y, spec.w, spec.h, stat);
+        b = Bodies.rectangle(x, y, spec.w || SIZES.wall.w, spec.h || SIZES.wall.h, stat);
         item.bodies.push(b);
         break;
       case 'plank':
@@ -139,12 +151,12 @@
         item.bodies.push(b);
         break;
       case 'spikes':
-        b = Bodies.rectangle(x, y, spec.w, spec.h || 20, stat);
+        b = Bodies.rectangle(x, y, spec.w || SIZES.spikes.w, spec.h || SIZES.spikes.h, stat);
         item.bodies.push(b);
         break;
       case 'basket': {
         // x = centre, y = bottom, w = inside width, h = wall height
-        var th = 12, bw = spec.w, bh = spec.h || 80;
+        var th = 12, bw = spec.w || SIZES.basket.w, bh = spec.h || SIZES.basket.h;
         var opt = { isStatic: true, friction: 0.5, restitution: 0.05 };
         item.bodies.push(Bodies.rectangle(x, y - th / 2, bw + th * 2, th, opt));
         item.bodies.push(Bodies.rectangle(x - bw / 2 - th / 2, y - bh / 2, th, bh, opt));
@@ -162,7 +174,7 @@
         item.bodies.push(b);
         break;
       case 'gate':
-        b = Bodies.rectangle(x, y, spec.w, spec.h, stat);
+        b = Bodies.rectangle(x, y, spec.w || SIZES.gate.w, spec.h || SIZES.gate.h, stat);
         item.open = false;
         item.bodies.push(b);
         break;
@@ -272,6 +284,7 @@
       if (me.type === 'button' && !me.pressed) this.pendingPresses.push(me);
       if (me.type === 'spikes' && them.type === 'balloon') this._pop(them);
       if (me.type === 'basket') this.pendingSoft.push(body);
+      if (me.type === 'conveyor') this.pendingBelt.push({ conv: me, body: body });
     }
     var rel = Math.abs(pair.bodyA.velocity.y - pair.bodyB.velocity.y) + Math.abs(pair.bodyA.velocity.x - pair.bodyB.velocity.x);
     if (rel > 2.5) {
@@ -281,16 +294,22 @@
   };
 
   Sim.prototype._onActive = function (pair) {
-    var A = pair.bodyA.gadget, B = pair.bodyB.gadget, conv = null, body = null;
-    if (A.type === 'conveyor' && !pair.bodyB.isStatic) { conv = A; body = pair.bodyB; }
-    else if (B.type === 'conveyor' && !pair.bodyA.isStatic) { conv = B; body = pair.bodyA; }
-    if (!conv) return;
-    var a = rad(conv.spec.angle);
+    var A = pair.bodyA.gadget, B = pair.bodyB.gadget;
+    if (A.type === 'conveyor' && !pair.bodyB.isStatic) this.pendingBelt.push({ conv: A, body: pair.bodyB });
+    else if (B.type === 'conveyor' && !pair.bodyA.isStatic) this.pendingBelt.push({ conv: B, body: pair.bodyA });
+  };
+
+  // Conveyor belts are grippy: they stop things bouncing off and carry them along.
+  Sim.prototype._applyBelt = function (conv, body) {
+    var cb = conv.bodies[0], a = cb.angle;
     var t = { x: Math.cos(a) * conv.dir, y: Math.sin(a) * conv.dir };
+    var n = { x: Math.sin(a), y: -Math.cos(a) };
+    if ((body.position.x - cb.position.x) * n.x + (body.position.y - cb.position.y) * n.y < 0) { n.x = -n.x; n.y = -n.y; }
     var v = body.velocity;
-    var vt = v.x * t.x + v.y * t.y;
-    var dv = (CONVEYOR_SPEED - vt) * 0.25;
-    Body.setVelocity(body, { x: v.x + t.x * dv, y: v.y + t.y * dv });
+    var vt = v.x * t.x + v.y * t.y, vn = v.x * n.x + v.y * n.y;
+    vt += (CONVEYOR_SPEED - vt) * 0.3;
+    if (vn > 0) vn *= 0.3;
+    Body.setVelocity(body, { x: t.x * vt + n.x * vn, y: t.y * vt + n.y * vn });
   };
 
   Sim.prototype._pop = function (balloonItem) {
@@ -331,14 +350,22 @@
     }
     this.pendingSoft.length = 0;
 
+    for (i = 0; i < this.pendingBelt.length; i++) this._applyBelt(this.pendingBelt[i].conv, this.pendingBelt[i].body);
+    this.pendingBelt.length = 0;
+
     for (i = 0; i < this.pendingPresses.length; i++) {
       var btn = this.pendingPresses[i];
       if (btn.pressed) continue;
       btn.pressed = true;
       this.fx.push({ type: 'click', x: btn.spec.x, y: btn.spec.y });
-      var targets = btn.spec.triggers || [];
-      for (j = 0; j < targets.length; j++) {
-        var tItem = this.byId(targets[j]);
+      // A button with no "triggers" list (Free Build) works every gate and fan.
+      var targets = btn.spec.triggers || null, list = [];
+      for (j = 0; j < this.items.length; j++) {
+        var cand = this.items[j];
+        if (targets ? targets.indexOf(cand.spec.id) >= 0 : (cand.type === 'gate' || cand.type === 'fan')) list.push(cand);
+      }
+      for (j = 0; j < list.length; j++) {
+        var tItem = list[j];
         if (!tItem) continue;
         if (tItem.type === 'gate' && !tItem.open) {
           tItem.open = true;

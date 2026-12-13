@@ -116,7 +116,7 @@
         { type: 'basket', x: 130, y: 570, w: 190, h: 90 }
       ],
       tools: { plank: 2 },
-      solution: [{ type: 'plank', x: 740, y: 180, angle: -30 }]
+      solution: [{ type: 'plank', x: 750, y: 130, angle: -45 }]
     },
     {
       name: 'Watch the Spikes',
@@ -125,7 +125,7 @@
       target: 'balloon',
       parts: [
         { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
-        { type: 'spikes', x: 210, y: 34, w: 420, h: 20 },
+        { type: 'spikes', x: 210, y: 34, w: 420, h: 20, angle: 180 },
         { type: 'balloon', id: 'balloon', x: 360, y: 520 },
         { type: 'goal', x: 730, y: 110, w: 520, h: 160 }
       ],
@@ -182,17 +182,392 @@
         { type: 'ball', id: 'blue', x: 90, y: 90 },
         { type: 'wall', x: 420, y: 410, w: 24, h: 320 },
         { type: 'button', id: 'btn', x: 690, y: 564, triggers: ['door'] },
+        { type: 'wall', x: 597, y: 530, w: 130, h: 14, angle: 25 },
+        { type: 'wall', x: 755, y: 540, w: 70, h: 14, angle: -25 },
         { type: 'wall', x: 800, y: 230, w: 16, h: 120 },
         { type: 'wall', x: 940, y: 230, w: 16, h: 120 },
+        { type: 'wall', x: 870, y: 163, w: 156, h: 14 },
         { type: 'gate', id: 'door', x: 870, y: 290, w: 124, h: 14 },
         { type: 'ball', id: 'ball', x: 870, y: 260 },
         { type: 'basket', x: 870, y: 570, w: 130, h: 90 }
       ],
       tools: { conveyor: 1, trampoline: 1, plank: 1 },
       solution: [
-        { type: 'conveyor', x: 140, y: 152, angle: 0, dir: 1 },
-        { type: 'trampoline', x: 320, y: 210, angle: 0 }
+        { type: 'conveyor', x: 150, y: 150, angle: 0, dir: 1 },
+        { type: 'trampoline', x: 310, y: 230, angle: 15 }
+      ]
+    },
+    {
+      name: 'Zig Zag',
+      goal: 'The shelf is in the way! Zig-zag the ball around it.',
+      tip: 'One plank sends the ball right, another sends it back left under the shelf.',
+      target: 'ball',
+      parts: [
+        { type: 'ball', id: 'ball', x: 90, y: 40 },
+        { type: 'wall', x: 140, y: 300, w: 280, h: 16 },
+        { type: 'basket', x: 150, y: 570, w: 200, h: 90 }
+      ],
+      tools: { plank: 2 },
+      solution: [
+        { type: 'plank', x: 110, y: 140, angle: 15 },
+        { type: 'plank', x: 350, y: 410, angle: -15 }
+      ]
+    },
+    {
+      name: 'Bounce House',
+      goal: 'Two walls this time! Bounce, bounce, basket!',
+      tip: 'One trampoline before each wall.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 120, y: 330, w: 260, h: 16, angle: 25 },
+        { type: 'ball', id: 'ball', x: 40, y: 270 },
+        { type: 'wall', x: 420, y: 480, w: 24, h: 180 },
+        { type: 'wall', x: 700, y: 480, w: 24, h: 180 },
+        { type: 'basket', x: 880, y: 570, w: 150, h: 90 }
+      ],
+      tools: { trampoline: 2 },
+      solution: [
+        { type: 'trampoline', x: 310, y: 500, angle: 0 },
+        { type: 'trampoline', x: 620, y: 510, angle: 0 }
+      ]
+    },
+    {
+      name: 'Up the Belt',
+      goal: 'The ball fell in a hole. Carry it up and out!',
+      tip: 'Conveyor belts can go uphill. Tilt one in the hole.',
+      target: 'ball',
+      parts: [
+        { type: 'ball', id: 'ball', x: 150, y: 60 },
+        { type: 'wall', x: 490, y: 520, w: 380, h: 100 },
+        { type: 'basket', x: 800, y: 570, w: 170, h: 90 }
+      ],
+      tools: { conveyor: 1 },
+      solution: [{ type: 'conveyor', x: 200, y: 470, angle: -15, dir: 1 }]
+    },
+    {
+      name: 'Fan Push',
+      goal: 'The ball won’t roll by itself. Blow it off the shelf!',
+      tip: 'Put a fan on the shelf, behind the ball.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 400, y: 300, w: 560, h: 16 },
+        { type: 'ball', id: 'ball', x: 330, y: 260 },
+        { type: 'basket', x: 900, y: 570, w: 170, h: 90 }
+      ],
+      tools: { fan: 1 },
+      solution: [{ type: 'fan', x: 290, y: 270, angle: 0 }]
+    },
+    {
+      name: 'Balloon Maze',
+      goal: 'Guide the balloon through the maze to the star!',
+      tip: 'One fan blows it right, the other blows it back left.',
+      target: 'balloon',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'wall', x: 250, y: 420, w: 500, h: 16 },
+        { type: 'wall', x: 700, y: 230, w: 600, h: 16 },
+        { type: 'balloon', id: 'balloon', x: 200, y: 530 },
+        { type: 'goal', x: 160, y: 110, w: 300, h: 160 }
+      ],
+      tools: { fan: 2 },
+      solution: [
+        { type: 'fan', x: 40, y: 480, angle: 0 },
+        { type: 'fan', x: 910, y: 310, angle: 180 }
+      ]
+    },
+    {
+      name: 'Bowling Strike',
+      goal: 'Knock the crate into the basket with the bowling ball!',
+      tip: 'Get the bowling ball up onto the crate’s shelf.',
+      target: 'crate',
+      parts: [
+        { type: 'wall', x: 140, y: 170, w: 220, h: 16, angle: 15 },
+        { type: 'bowling', id: 'bowl', x: 70, y: 116 },
+        { type: 'wall', x: 575, y: 380, w: 450, h: 16 },
+        { type: 'crate', id: 'crate', x: 760, y: 348 },
+        { type: 'basket', x: 870, y: 570, w: 150, h: 90 }
+      ],
+      tools: { plank: 2 },
+      solution: [
+        { type: 'plank', x: 310, y: 250, angle: 45 },
+        { type: 'plank', x: 410, y: 330, angle: 15 }
+      ]
+    },
+    {
+      name: 'Ceiling Button',
+      goal: 'The button is on the ceiling! Who can reach it?',
+      tip: 'Balloons float up. Get the balloon out from under the shelf.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'button', id: 'btn', x: 640, y: 30, angle: 180, triggers: ['door'] },
+        { type: 'wall', x: 250, y: 380, w: 500, h: 16 },
+        { type: 'balloon', id: 'balloon', x: 250, y: 520 },
+        { type: 'wall', x: 820, y: 250, w: 16, h: 120 },
+        { type: 'wall', x: 960, y: 250, w: 16, h: 120 },
+        { type: 'gate', id: 'door', x: 890, y: 310, w: 124, h: 14 },
+        { type: 'ball', id: 'ball', x: 890, y: 280 },
+        { type: 'basket', x: 890, y: 570, w: 140, h: 90 }
+      ],
+      tools: { fan: 1 },
+      solution: [{ type: 'fan', x: 30, y: 490, angle: 0 }]
+    },
+    {
+      name: 'Gatekeeper',
+      goal: 'The ball is waiting at the gate. Open it!',
+      tip: 'Roll the bowling ball over the red button.',
+      target: 'ball',
+      parts: [
+        { type: 'bowling', id: 'bowl', x: 120, y: 40 },
+        { type: 'button', id: 'btn', x: 450, y: 564, triggers: ['gate'] },
+        { type: 'wall', x: 750, y: 300, w: 300, h: 16, angle: 15 },
+        { type: 'ball', id: 'ball', x: 660, y: 240 },
+        { type: 'gate', id: 'gate', x: 893, y: 290, w: 14, h: 90 },
+        { type: 'basket', x: 920, y: 570, w: 120, h: 90 }
+      ],
+      tools: { plank: 1 },
+      solution: [{ type: 'plank', x: 110, y: 390, angle: 15 }]
+    },
+    {
+      name: 'Long Jump',
+      goal: 'Jump the ball across the big gap!',
+      tip: 'Something bouncy at the bottom of the gap could help!',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 120, y: 240, w: 240, h: 16, angle: 28 },
+        { type: 'ball', id: 'ball', x: 30, y: 170 },
+        { type: 'wall', x: 200, y: 450, w: 400, h: 240 },
+        { type: 'wall', x: 820, y: 450, w: 360, h: 240 },
+        { type: 'basket', x: 860, y: 330, w: 150, h: 70 }
+      ],
+      tools: { trampoline: 1 },
+      solution: [{ type: 'trampoline', x: 500, y: 500, angle: 15 }]
+    },
+    {
+      name: 'Heavy Helper',
+      goal: 'Launch the red ball with the seesaw!',
+      tip: 'This time YOU drop the bowling ball. Where should it land?',
+      target: 'ball',
+      parts: [
+        { type: 'seesaw', id: 'saw', x: 500, y: 522, angle: -20 },
+        { type: 'wall', x: 370, y: 555, w: 12, h: 30 },
+        { type: 'ball', id: 'ball', x: 410, y: 520 },
+        { type: 'basket', x: 130, y: 570, w: 190, h: 90 }
+      ],
+      tools: { bowling: 1 },
+      solution: [{ type: 'bowling', x: 580, y: 130 }]
+    },
+    {
+      name: 'Belt and Boing',
+      goal: 'Get the sleepy ball over the big wall!',
+      tip: 'A conveyor gets it moving, a trampoline gets it over.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 300, y: 250, w: 400, h: 16 },
+        { type: 'ball', id: 'ball', x: 350, y: 150 },
+        { type: 'wall', x: 640, y: 440, w: 24, h: 260 },
+        { type: 'basket', x: 850, y: 570, w: 160, h: 90 }
+      ],
+      tools: { conveyor: 1, trampoline: 1 },
+      solution: [
+        { type: 'conveyor', x: 440, y: 220, angle: 0, dir: 1 },
+        { type: 'trampoline', x: 540, y: 550, angle: 0 }
+      ]
+    },
+    {
+      name: 'Balloon Rescue',
+      goal: 'Float the balloon up to the button, but watch the spikes!',
+      tip: 'Blow the balloon out from under the shelf. A plank can steer it.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'spikes', x: 280, y: 34, w: 560, h: 20, angle: 180 },
+        { type: 'button', id: 'btn', x: 640, y: 30, angle: 180, triggers: ['door'] },
+        { type: 'wall', x: 300, y: 330, w: 600, h: 16 },
+        { type: 'balloon', id: 'balloon', x: 150, y: 520 },
+        { type: 'wall', x: 820, y: 250, w: 16, h: 120 },
+        { type: 'wall', x: 960, y: 250, w: 16, h: 120 },
+        { type: 'gate', id: 'door', x: 890, y: 310, w: 124, h: 14 },
+        { type: 'ball', id: 'ball', x: 890, y: 280 },
+        { type: 'basket', x: 890, y: 570, w: 140, h: 90 }
+      ],
+      tools: { fan: 1, plank: 1 },
+      solution: [
+        { type: 'fan', x: 40, y: 500, angle: 0 },
+        { type: 'plank', x: 710, y: 170, angle: 15 }
+      ]
+    },
+    {
+      name: 'Domino Button',
+      goal: 'Make the last domino fall on the button!',
+      tip: 'Start the domino chain with the bowling ball.',
+      target: 'ball',
+      parts: [
+        { type: 'bowling', id: 'bowl', x: 100, y: 40 },
+        { type: 'wall', x: 400, y: 330, w: 720, h: 16 },
+        { type: 'domino', x: 440, y: 282 },
+        { type: 'domino', x: 478, y: 282 },
+        { type: 'domino', x: 516, y: 282 },
+        { type: 'domino', x: 554, y: 282 },
+        { type: 'domino', x: 592, y: 282 },
+        { type: 'button', id: 'btn', x: 680, y: 316, triggers: ['door'] },
+        { type: 'wall', x: 810, y: 200, w: 16, h: 120 },
+        { type: 'wall', x: 950, y: 200, w: 16, h: 120 },
+        { type: 'gate', id: 'door', x: 880, y: 260, w: 124, h: 14 },
+        { type: 'ball', id: 'ball', x: 880, y: 230 },
+        { type: 'basket', x: 880, y: 570, w: 140, h: 90 }
+      ],
+      tools: { plank: 2 },
+      solution: [
+        { type: 'plank', x: 110, y: 170, angle: 15 },
+        { type: 'plank', x: 210, y: 260, angle: 30 }
+      ]
+    },
+    {
+      name: 'Conveyor Loop',
+      goal: 'Send the ball right, then back left to the basket!',
+      tip: 'Two conveyors going opposite ways.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 400, y: 200, w: 500, h: 16 },
+        { type: 'ball', id: 'ball', x: 300, y: 110 },
+        { type: 'wall', x: 550, y: 380, w: 600, h: 16 },
+        { type: 'basket', x: 160, y: 570, w: 180, h: 90 }
+      ],
+      tools: { conveyor: 2 },
+      solution: [
+        { type: 'conveyor', x: 310, y: 180, angle: 0, dir: 1 },
+        { type: 'conveyor', x: 730, y: 360, angle: 0, dir: -1 }
+      ]
+    },
+    {
+      name: 'Bridge Builder',
+      goal: 'Two holes in the road! Fix them both.',
+      tip: 'Crates fill the small hole. A tilted plank makes a slide across the wide one.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 70, y: 260, w: 180, h: 16, angle: 28 },
+        { type: 'ball', id: 'ball', x: 25, y: 200 },
+        { type: 'wall', x: 220, y: 478, w: 160, h: 186 },
+        { type: 'wall', x: 330, y: 527, w: 60, h: 88 },
+        { type: 'wall', x: 420, y: 478, w: 120, h: 186 },
+        { type: 'wall', x: 690, y: 520, w: 140, h: 100 },
+        { type: 'basket', x: 860, y: 570, w: 160, h: 90 }
+      ],
+      tools: { crate: 2, plank: 1 },
+      solution: [
+        { type: 'crate', x: 330, y: 450 },
+        { type: 'crate', x: 330, y: 390 },
+        { type: 'plank', x: 570, y: 440, angle: 15 }
+      ]
+    },
+    {
+      name: 'Trampoline Tower',
+      goal: 'The basket is way up high. Bounce up step by step!',
+      tip: 'Bounce onto the middle shelf first. Tilt the top trampoline so it throws the ball at the basket.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 120, y: 330, w: 260, h: 16, angle: 25 },
+        { type: 'ball', id: 'ball', x: 40, y: 270 },
+        { type: 'wall', x: 490, y: 380, w: 260, h: 16 },
+        { type: 'wall', x: 850, y: 268, w: 260, h: 16 },
+        { type: 'basket', x: 860, y: 260, w: 170, h: 70 }
+      ],
+      tools: { trampoline: 2 },
+      solution: [
+        { type: 'trampoline', x: 330, y: 510, angle: 0 },
+        { type: 'trampoline', x: 490, y: 350, angle: 15 }
+      ]
+    },
+    {
+      name: 'Spike Alley',
+      goal: 'Sneak the balloon under the spiky shelf to the star!',
+      tip: 'Keep the balloon low with a plank and fans.',
+      target: 'balloon',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'spikes', x: 320, y: 34, w: 640, h: 20, angle: 180 },
+        { type: 'wall', x: 570, y: 330, w: 300, h: 16 },
+        { type: 'spikes', x: 570, y: 348, w: 300, h: 20, angle: 180 },
+        { type: 'balloon', id: 'balloon', x: 120, y: 530 },
+        { type: 'goal', x: 840, y: 120, w: 300, h: 180 }
+      ],
+      tools: { fan: 2, plank: 1 },
+      solution: [
+        { type: 'fan', x: 70, y: 490, angle: 0 },
+        { type: 'fan', x: 350, y: 420, angle: 0 },
+        { type: 'plank', x: 610, y: 420, angle: 0 }
+      ]
+    },
+    {
+      name: 'Domino Express',
+      goal: 'Get the bowling ball across the gap to the dominoes!',
+      tip: 'A conveyor to start it, a plank to bridge the gap.',
+      target: 'ball',
+      parts: [
+        { type: 'bowling', id: 'bowl', x: 110, y: 90 },
+        { type: 'wall', x: 170, y: 330, w: 260, h: 16 },
+        { type: 'wall', x: 545, y: 330, w: 370, h: 16 },
+        { type: 'domino', x: 530, y: 282 },
+        { type: 'domino', x: 568, y: 282 },
+        { type: 'domino', x: 606, y: 282 },
+        { type: 'domino', x: 644, y: 282 },
+        { type: 'domino', x: 682, y: 282 },
+        { type: 'ball', id: 'ball', x: 721, y: 304 },
+        { type: 'basket', x: 790, y: 570, w: 150, h: 90 }
+      ],
+      tools: { conveyor: 1, plank: 1 },
+      solution: [
+        { type: 'conveyor', x: 150, y: 310, angle: 0, dir: 1 },
+        { type: 'plank', x: 330, y: 310, angle: 0 }
+      ]
+    },
+    {
+      name: 'Fan Switch',
+      goal: 'Press the button to switch on the fan!',
+      tip: 'Wake up the blue ball, bounce it over the wall onto the button.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 150, y: 180, w: 240, h: 16 },
+        { type: 'ball', id: 'blue', x: 90, y: 100 },
+        { type: 'wall', x: 470, y: 450, w: 24, h: 240 },
+        { type: 'button', id: 'btn', x: 640, y: 564, triggers: ['fan'] },
+        { type: 'wall', x: 545, y: 525, w: 140, h: 14, angle: 25 },
+        { type: 'wall', x: 735, y: 525, w: 140, h: 14, angle: -25 },
+        { type: 'wall', x: 805, y: 250, w: 270, h: 16 },
+        { type: 'wall', x: 820, y: 150, w: 360, h: 16 },
+        { type: 'fan', id: 'fan', x: 700, y: 217, angle: 0, on: false },
+        { type: 'ball', id: 'ball', x: 770, y: 224 },
+        { type: 'basket', x: 900, y: 570, w: 160, h: 90 }
+      ],
+      tools: { conveyor: 1, trampoline: 1 },
+      solution: [
+        { type: 'conveyor', x: 100, y: 160, angle: 0, dir: 1 },
+        { type: 'trampoline', x: 310, y: 520, angle: 15 }
+      ]
+    },
+    {
+      name: 'Grand Finale',
+      goal: 'The biggest machine of all! Get the ball to the star.',
+      tip: 'Conveyor, trampoline, button... then a fan to blow the ball up the hill.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 150, y: 160, w: 240, h: 16 },
+        { type: 'ball', id: 'ball', x: 100, y: 80 },
+        { type: 'wall', x: 400, y: 395, w: 24, h: 350 },
+        { type: 'button', id: 'btn', x: 560, y: 564, triggers: ['gate'] },
+        { type: 'wall', x: 701, y: 530, w: 190, h: 16, angle: -30 },
+        { type: 'wall', x: 890, y: 525, w: 220, h: 90 },
+        { type: 'gate', id: 'gate', x: 805, y: 422, w: 14, h: 96 },
+        { type: 'goal', x: 905, y: 430, w: 170, h: 100 }
+      ],
+      tools: { conveyor: 1, trampoline: 1, fan: 1 },
+      solution: [
+        { type: 'conveyor', x: 160, y: 140, angle: 0, dir: 1 },
+        { type: 'trampoline', x: 280, y: 190, angle: 15 },
+        { type: 'fan', x: 480, y: 540, angle: 0 }
       ]
     }
+
   ];
 });

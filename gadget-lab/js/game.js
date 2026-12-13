@@ -5,6 +5,21 @@
   var W = C.W, H = C.H, GROUND = C.GROUND;
   var SNAP = 10;
 
+  // Free Build: every part, as many as you like, nothing to win.
+  var SANDBOX = {
+    name: 'Free Build', sandbox: true, target: null, parts: [], solution: [],
+    goal: 'Build any machine you like, then press GO!',
+    tip: 'Buttons open every gate and switch fans on and off. Tap a fan to turn it on or off yourself.',
+    tools: {}
+  };
+  ['plank', 'trampoline', 'conveyor', 'fan', 'ball', 'bowling', 'balloon', 'crate', 'domino',
+    'wall', 'basket', 'button', 'gate', 'seesaw', 'spikes'].forEach(function (k) { SANDBOX.tools[k] = Infinity; });
+  var WORLDS = [
+    { start: 0, name: 'World 1 \u00B7 Getting Started' },
+    { start: 11, name: 'World 2 \u00B7 Tricky Machines' },
+    { start: 21, name: 'World 3 \u00B7 Inventor Challenges' }
+  ];
+
   // ---------- state ----------
   var levelIndex = 0, level = null, placed = [], sim = null;
   var mode = 'build';           // build | play | won
@@ -89,16 +104,24 @@
 
   // ---------- level setup ----------
   function loadLevel(i) {
-    levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i));
-    level = LEVELS[levelIndex];
-    placed = [];
+    var sandbox = i === 'sandbox';
+    if (sandbox) {
+      levelIndex = -1;
+      level = SANDBOX;
+      placed = (progress.sandbox || []).map(function (s) { var c = Object.assign({}, s); c.uid = uid++; return c; });
+    } else {
+      levelIndex = Math.max(0, Math.min(LEVELS.length - 1, +i || 0));
+      level = LEVELS[levelIndex];
+      placed = [];
+    }
     selected = null;
     drag = null;
     hintStep = 0;
     particles = [];
     mode = 'build';
-    progress.last = levelIndex; saveProgress();
-    $('lvlNum').textContent = 'Level ' + (levelIndex + 1);
+    progress.last = sandbox ? 'sandbox' : levelIndex; saveProgress();
+    $('lvlNum').textContent = sandbox ? '\uD83C\uDFA8 Free Build' : 'Level ' + (levelIndex + 1);
+    $('lvlName').hidden = sandbox;
     $('lvlName').textContent = level.name;
     $('goalText').textContent = level.goal;
     rebuild();
@@ -110,6 +133,12 @@
 
   function rebuild() {
     sim = new C.Sim(level, placed);
+    if (level.sandbox && mode === 'build') {
+      progress.sandbox = placed.map(function (s) {
+        var c = {}; for (var k in s) if (k !== 'uid') c[k] = s[k]; return c;
+      });
+      saveProgress();
+    }
   }
 
   function itemFor(spec) {
@@ -119,6 +148,7 @@
   }
 
   function remaining(type) {
+    if (level.sandbox) return Infinity;
     var n = level.tools[type] || 0;
     for (var i = 0; i < placed.length; i++) if (placed[i].type === type) n--;
     return n;
@@ -152,7 +182,7 @@
     var cards = document.querySelectorAll('.tool');
     for (var i = 0; i < cards.length; i++) {
       var n = remaining(cards[i].dataset.type);
-      cards[i].querySelector('.count').textContent = n;
+      cards[i].querySelector('.count').textContent = n === Infinity ? '\u221E' : n;
       cards[i].classList.toggle('used-up', n <= 0);
     }
   }
@@ -161,11 +191,17 @@
     var s = new C.Sim({ parts: [], tools: {} }, [{ type: type, x: 500, y: 300, angle: type === 'plank' || type === 'conveyor' ? -12 : 0, dir: 1 }]);
     var item = s.items[s.items.length - 1];
     var g = cv.getContext('2d');
-    var b = item.bodies[0].bounds;
+    var b = { min: { x: 1e9, y: 1e9 }, max: { x: -1e9, y: -1e9 } };
+    item.bodies.forEach(function (bd) {
+      b.min.x = Math.min(b.min.x, bd.bounds.min.x); b.min.y = Math.min(b.min.y, bd.bounds.min.y);
+      b.max.x = Math.max(b.max.x, bd.bounds.max.x); b.max.y = Math.max(b.max.y, bd.bounds.max.y);
+    });
     var w = b.max.x - b.min.x, h = b.max.y - b.min.y;
     if (type === 'balloon') h += 40;
+    if (type === 'seesaw') h += 50;
     var k = Math.min((cv.width - 16) / w, (cv.height - 16) / h, 1.6);
-    g.setTransform(k, 0, 0, k, cv.width / 2 - 500 * k, cv.height / 2 - (type === 'balloon' ? 280 : 300) * k);
+    var cy = (b.min.y + b.max.y) / 2 + (type === 'balloon' ? 20 : type === 'seesaw' ? 22 : 0);
+    g.setTransform(k, 0, 0, k, cv.width / 2 - (b.min.x + b.max.x) / 2 * k, cv.height / 2 - cy * k);
     drawItem(g, item, { icon: true });
   }
 
@@ -220,6 +256,8 @@
         }
         if (best) return best;
       }
+      var r = it.goalRect;
+      if (r && p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) return placed[i];
     }
     return null;
   }
@@ -321,6 +359,7 @@
     bar.querySelector('[data-act=left]').hidden = !info.rotate;
     bar.querySelector('[data-act=right]').hidden = !info.rotate;
     bar.querySelector('[data-act=flip]').hidden = !info.flip;
+    bar.querySelector('[data-act=power]').hidden = !(selected.type === 'fan' && level.sandbox);
     var b = it.bodies[0].bounds;
     var cr = canvas.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     var border = (cr.width - canvas.clientWidth) / 2;
@@ -349,14 +388,15 @@
       select(null); rebuild(); updateToolbox(); updateButtons(); sfx('turn');
       return;
     }
-    var before = { angle: spec.angle, dir: spec.dir };
+    var before = { angle: spec.angle, dir: spec.dir, on: spec.on };
     if (act === 'left' && info.rotate) spec.angle = normAngle(spec.angle - info.rotate);
     else if (act === 'right' && info.rotate) spec.angle = normAngle(spec.angle + info.rotate);
     else if (act === 'flip' && info.flip) spec.dir = spec.dir === -1 ? 1 : -1;
+    else if (act === 'power' && spec.type === 'fan') spec.on = spec.on === false;
     else return;
     rebuild();
     if (sim.isBlocked(itemFor(spec))) {
-      spec.angle = before.angle; spec.dir = before.dir; rebuild();
+      spec.angle = before.angle; spec.dir = before.dir; spec.on = before.on; rebuild();
       sfx('nope'); showToast('No room to turn it here!');
     } else {
       sfx('turn');
@@ -398,12 +438,20 @@
   }
 
   $('btnGo').addEventListener('click', go);
+  var clearArmed = 0;
   $('btnClear').addEventListener('click', function () {
     if (mode !== 'build') return;
+    if (level.sandbox && placed.length > 3 && Date.now() - clearArmed > 2500) {
+      clearArmed = Date.now();
+      showToast('Tap Clear again to remove everything.', 2500);
+      return;
+    }
+    clearArmed = 0;
     placed = []; select(null); rebuild(); updateToolbox(); updateButtons(); sfx('turn');
   });
   $('btnHint').addEventListener('click', function () {
     if (mode !== 'build') go();
+    if (level.sandbox) { showToast('\uD83D\uDCA1 ' + level.tip, 5000); return; }
     hintStep++;
     var sol = level.solution || [];
     if (hintStep === 1 || !sol.length) {
@@ -444,7 +492,21 @@
     if (mode !== 'build') { mode = 'build'; rebuild(); updateButtons(); }
     var grid = $('levelGrid');
     grid.innerHTML = '';
+    var free = document.createElement('button');
+    free.className = 'freeBtn';
+    free.innerHTML = '<span class="big">\uD83C\uDFA8</span><span><b>Free Build</b><br>Make your own crazy machine with every part!</span>';
+    free.addEventListener('click', function () { ac(); $('menu').hidden = true; loadLevel('sandbox'); });
+    grid.appendChild(free);
     LEVELS.forEach(function (lv, i) {
+      WORLDS.forEach(function (w) {
+        if (w.start !== i) return;
+        var hd = document.createElement('h3');
+        hd.className = 'worldHead';
+        var done = 0, end = WORLDS.filter(function (x) { return x.start > i; }).map(function (x) { return x.start; })[0] || LEVELS.length;
+        for (var k = i; k < end; k++) if (solved(k)) done++;
+        hd.innerHTML = w.name + ' <span>' + done + ' / ' + (end - i) + ' \u2B50</span>';
+        grid.appendChild(hd);
+      });
       var b = document.createElement('button');
       b.className = 'lvlBtn' + (solved(i) ? ' done' : '');
       b.innerHTML = '<span class="n">' + (i + 1) + '</span><span>' + lv.name + '</span>' + (solved(i) ? '<span class="star">⭐</span>' : '');
@@ -528,7 +590,7 @@
       var steps = 0;
       while (acc >= C.STEP_MS && steps < 6) { sim.step(); handleFx(); acc -= C.STEP_MS; steps++; }
       if (steps === 6) acc = 0;
-      if (mode === 'play' && !nudged) {
+      if (mode === 'play' && !nudged && !level.sandbox) {
         if (sim.state === 'lost') { nudged = true; showToast(sim.message + ' Press Stop and try again!', 4000); }
         else if ((sim.idleFrames > 150 && sim.frame > 120) || sim.frame > 60 * 30) {
           nudged = true; showToast('Almost! Press Stop and change your machine.', 4000);
@@ -551,7 +613,7 @@
     var items = sim.items;
     var i;
     // goals and wind first, so parts sit on top
-    for (i = 0; i < items.length; i++) if (items[i].goalRect) drawGoal(ctx, items[i]);
+    for (i = 0; i < items.length; i++) if (items[i].goalRect && !level.sandbox) drawGoal(ctx, items[i]);
     for (i = 0; i < items.length; i++) if (items[i].type === 'fan') drawWind(ctx, items[i]);
     if (drag && drag.item && drag.item.type === 'fan' && drag.onBoard) drawWind(ctx, drag.item, true);
     for (i = 0; i < items.length; i++) {
@@ -670,7 +732,7 @@
     switch (item.type) {
       case 'wall':
         local(g, b, function () {
-          var w = s.w, h = s.h;
+          var w = s.w || C.SIZES.wall.w, h = s.h || C.SIZES.wall.h;
           g.fillStyle = '#7d8aa3';
           rr(g, -w / 2, -h / 2, w, h, Math.min(6, h / 2, w / 2)); g.fill();
           g.fillStyle = 'rgba(255,255,255,0.25)';
@@ -770,14 +832,14 @@
         break;
       case 'spikes':
         local(g, b, function () {
-          var w = s.w, h = s.h || 20, down = s.y < 300;
+          // Spikes point "up" in their own frame; turn the part to aim them.
+          var w = s.w || C.SIZES.spikes.w, h = s.h || C.SIZES.spikes.h;
           g.fillStyle = '#5b6478';
-          g.fillRect(-w / 2, down ? -h / 2 : h / 2 - 6, w, 6);
+          g.fillRect(-w / 2, h / 2 - 6, w, 6);
           g.fillStyle = '#d7dde8'; g.strokeStyle = '#5b6478'; g.lineWidth = 1.5;
           for (var x = -w / 2; x < w / 2 - 1; x += 20) {
             g.beginPath();
-            if (down) { g.moveTo(x, -h / 2 + 6); g.lineTo(x + 10, h / 2 + 4); g.lineTo(x + 20, -h / 2 + 6); }
-            else { g.moveTo(x, h / 2 - 6); g.lineTo(x + 10, -h / 2 - 4); g.lineTo(x + 20, h / 2 - 6); }
+            g.moveTo(x, h / 2 - 6); g.lineTo(x + 10, -h / 2 - 4); g.lineTo(x + 20, h / 2 - 6);
             g.closePath(); g.fill(); g.stroke();
           }
         });
@@ -815,7 +877,7 @@
       case 'gate':
         if (item.open) break;
         local(g, b, function () {
-          var w = s.w, h = s.h;
+          var w = s.w || C.SIZES.gate.w, h = s.h || C.SIZES.gate.h;
           g.save();
           rr(g, -w / 2, -h / 2, w, h, 3); g.clip();
           g.fillStyle = '#ffd23f'; g.fillRect(-w / 2, -h / 2, w, h);
@@ -832,7 +894,8 @@
         sz = C.SIZES.seesaw;
         var px = s.x, py = s.y;
         g.fillStyle = '#7d8aa3'; g.strokeStyle = '#4e5a72'; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(px, py); g.lineTo(px - 22, GROUND); g.lineTo(px + 22, GROUND); g.closePath(); g.fill(); g.stroke();
+        var legH = Math.max(20, Math.min(GROUND - py, 46));
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px - 22, py + legH); g.lineTo(px + 22, py + legH); g.closePath(); g.fill(); g.stroke();
         local(g, b, function () {
           var w = s.w || sz.w, h = sz.h;
           g.fillStyle = '#5cc8ff';
@@ -881,7 +944,9 @@
     }
   }
 
-  function isTarget(item) { return sim && sim.target === item; }
+  function isTarget(item) {
+    return sim && (sim.target === item || (level.sandbox && (item.type === 'ball' || item.type === 'balloon')));
+  }
 
   function drawBall(g, b, r, c1, c2, face) {
     local(g, b, function () {
@@ -992,9 +1057,17 @@
   function drawTargetMarker(g, item) {
     if (item.popped) return;
     var p = item.bodies[0].position;
-    var y = p.y - 50 - Math.abs(Math.sin(t * 3)) * 10;
+    var bob = Math.abs(Math.sin(t * 3)) * 10;
     g.fillStyle = '#23314d';
-    g.beginPath(); g.moveTo(p.x - 10, y - 8); g.lineTo(p.x + 10, y - 8); g.lineTo(p.x, y + 6); g.closePath(); g.fill();
+    g.beginPath();
+    if (p.y > 80) { // arrow above, pointing down
+      var y = p.y - 50 - bob;
+      g.moveTo(p.x - 10, y - 8); g.lineTo(p.x + 10, y - 8); g.lineTo(p.x, y + 6);
+    } else {        // too close to the top: arrow below, pointing up
+      var y2 = p.y + 50 + bob;
+      g.moveTo(p.x - 10, y2 + 8); g.lineTo(p.x + 10, y2 + 8); g.lineTo(p.x, y2 - 6);
+    }
+    g.closePath(); g.fill();
   }
 
   function drawParticles(g) {
@@ -1014,10 +1087,14 @@
   }
 
   // ---------- start ----------
+  // A mouse wheel scrolls the toolbox sideways (handy in Free Build).
+  $('toolbox').addEventListener('wheel', function (e) {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('toolbox').scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   $('btnSound').innerHTML = soundOn ? '&#128266;' : '&#128263;';
-  loadLevel(progress.last || 0);
+  loadLevel(progress.last === 'sandbox' ? 'sandbox' : (progress.last || 0));
   resize();
   openMenu();
   requestAnimationFrame(frame);

@@ -31,3 +31,18 @@ if (process.argv.includes('--robust')) {
     console.log(`  ${i + 1}. ${lv.name}: ${wins}/${total} nudged versions still win`);
   });
 }
+// Micro-jitter: browsers do floating-point maths very slightly differently, so a
+// stored solution must still win when each part moves by just 1px.
+if (process.argv.includes('--jitter')) {
+  LEVELS.forEach((lv, i) => {
+    let wins = 0, total = 0;
+    lv.solution.forEach((p, k) => {
+      [[1,0],[-1,0],[0,1],[0,-1],[2,0],[0,2]].forEach(([dx,dy]) => {
+        const sol = lv.solution.map((q, j) => j === k ? Object.assign({}, q, { x: q.x + dx, y: q.y + dy }) : q);
+        total++; if (Core.runHeadless(lv, sol, 25).won) wins++;
+      });
+    });
+    const flag = wins < total ? '  <-- fragile' : '';
+    console.log(`  ${i + 1}. ${lv.name}: ${wins}/${total} jittered versions win${flag}`);
+  });
+}

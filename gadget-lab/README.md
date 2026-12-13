@@ -18,7 +18,17 @@ Made for about age 10 and up. It works with a mouse or a touchscreen, so phones 
 
 Keyboard: `Space` = GO/Stop, `Q`/`E` = turn, `F` = flip conveyor, `Delete` = remove.
 
-## The puzzles
+## 🎨 Free Build
+
+Pick **Free Build** at the top of the level menu to make your own crazy machine.
+Every part is there and you can use as many as you like: planks, trampolines, conveyors,
+fans, balls, bowling balls, balloons, crates, dominoes, blocks, baskets, buttons, gates,
+seesaws and spikes. In Free Build a button opens **every** gate and switches **every** fan,
+and you can tap a fan to turn it on or off. Your machine is saved in the browser automatically.
+
+## The puzzles (31)
+
+**World 1 · Getting Started**
 
 | # | Level | You learn about |
 |---|-------|-----------------|
@@ -33,6 +43,36 @@ Keyboard: `Space` = GO/Stop, `Q`/`E` = turn, `F` = flip conveyor, `Delete` = rem
 | 9 | Button Breeze | a button that switches on a fan |
 | 10 | Mind the Gap | building a bridge with crates |
 | 11 | The Big Machine | everything together! |
+
+**World 2 · Tricky Machines**
+
+| # | Level | The trick |
+|---|-------|-----------|
+| 12 | Zig Zag | right, then back left under a shelf |
+| 13 | Bounce House | two trampolines, two walls |
+| 14 | Up the Belt | conveyors can go uphill |
+| 15 | Fan Push | fans push balls too |
+| 16 | Balloon Maze | two fans, opposite ways |
+| 17 | Bowling Strike | knock a crate into the basket |
+| 18 | Ceiling Button | a balloon presses a button on the ceiling |
+| 19 | Gatekeeper | a button opens a gate |
+| 20 | Long Jump | bounce across a gap |
+| 21 | Heavy Helper | drop your own bowling ball on a seesaw |
+
+**World 3 · Inventor Challenges**
+
+| # | Level | The trick |
+|---|-------|-----------|
+| 22 | Belt and Boing | conveyor + trampoline |
+| 23 | Balloon Rescue | steer a balloon past spikes to a button |
+| 24 | Domino Button | dominoes press a button |
+| 25 | Conveyor Loop | two belts going opposite ways |
+| 26 | Bridge Builder | crates and a plank slide |
+| 27 | Trampoline Tower | bounce up step by step |
+| 28 | Spike Alley | sneak a balloon under spikes |
+| 29 | Domino Express | conveyor + bridge + dominoes |
+| 30 | Fan Switch | a bouncing ball switches on a fan |
+| 31 | Grand Finale | the biggest machine of all |
 
 Progress is saved in the browser, and solved levels get a ⭐.
 
@@ -60,7 +100,10 @@ It is published with GitHub Pages as part of this site, at https://badrian404.gi
 npm install
 npm test               # check all levels
 node tools/check.js --robust   # also nudge each solution by 10px to see how forgiving it is
+node tools/check.js --jitter   # make sure solutions survive tiny floating-point differences
 node tools/search.js 0 plank   # brute-force search for spots where one part solves level 1
+node tools/solve.js 12 1000    # random-search a level using the regions in tools/hints.js
+node tools/pick.js 12          # pick a forgiving stored solution for a level
 ```
 
 ### Make your own level
