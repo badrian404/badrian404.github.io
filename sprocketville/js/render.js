@@ -182,11 +182,7 @@ function drawRubble(g, px, py, x, y) {
 }
 
 function drawStruct(g, w, x, y) {
-  if (!W.inb(x, y)) {
-    const ti = tileInfo(w, x, y);
-    if (!ti.water && hash3(x, y, 77) < 0.6) drawTree(g, (x + M) * T + 8, (y + M) * T + 15, (hash3(x, y, 78) * 255) | 0);
-    return;
-  }
+  if (!W.inb(x, y)) return; // outside the city limits: plain scenery, nothing to bulldoze
   const i = y * MW + x, t = w.type[i];
   const px = (x + M) * T, py = (y + M) * T;
   const wet = w.water[i] === 1;
@@ -257,6 +253,17 @@ export function draw(dt) {
   const gx0 = Math.max(-M * T, Math.floor(x0)), gy0 = Math.max(-M * T, Math.floor(y0));
   const gx1 = Math.min((MW + M) * T, Math.ceil(x1)), gy1 = Math.min((MH + M) * T, Math.ceil(y1));
   if (gx1 > gx0 && gy1 > gy0) ctx.drawImage(ground, gx0 + M * T, gy0 + M * T, gx1 - gx0, gy1 - gy0, gx0, gy0, gx1 - gx0, gy1 - gy0);
+  // shade everything outside the city limits and draw a hazard-striped border
+  {
+    const mw = MW * T, mh = MH * T;
+    ctx.fillStyle = 'rgba(18,28,24,0.5)';
+    if (x0 < 0) ctx.fillRect(x0, y0, -x0, y1 - y0);
+    if (x1 > mw) ctx.fillRect(mw, y0, x1 - mw, y1 - y0);
+    if (y0 < 0) ctx.fillRect(Math.max(0, x0), y0, Math.min(mw, x1) - Math.max(0, x0), -y0);
+    if (y1 > mh) ctx.fillRect(Math.max(0, x0), mh, Math.min(mw, x1) - Math.max(0, x0), y1 - mh);
+    for (let k = 0; k < mw; k += 4) { ctx.fillStyle = (k >> 2) & 1 ? '#f2c230' : '#2b2b30'; ctx.fillRect(k, -1, 4, 1); ctx.fillRect(k, mh, 4, 1); }
+    for (let k = 0; k < mh; k += 4) { ctx.fillStyle = (k >> 2) & 1 ? '#f2c230' : '#2b2b30'; ctx.fillRect(-1, k, 1, 4); ctx.fillRect(mw, k, 1, 4); }
+  }
   const t = G.aTime;
   const tx0 = Math.max(-M, Math.floor(x0 / T)), ty0 = Math.max(-M, Math.floor(y0 / T)), tx1 = Math.min(MW + M - 1, Math.floor(x1 / T)), ty1 = Math.min(MH + M - 1, Math.floor(y1 + 24) / T | 0);
 

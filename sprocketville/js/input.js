@@ -122,6 +122,7 @@ export function initInput(cv, h) {
       if (!poke(wx, wy)) hooks.onInspect && hooks.onInspect(tx, ty);
     } else if (mode === 'stroke' && !cancel) {
       const pl = W.plan(G.w, G.tool, st.x0, st.y0, st.x1, st.y1);
+      if (!W.inb(st.x0, st.y0) && !W.inb(st.x1, st.y1)) { SFX.error(); hooks.toast && hooks.toast("That's outside the city limits - build inside the striped border!"); }
       const r = W.applyPlan(G.w, pl);
       if (!r.ok && r.why === 'money') { SFX.error(); hooks.toast && hooks.toast("Not enough money! Wait for tax day or build something cheaper."); }
       else if (!r.ok && BLD[G.tool]) { SFX.error(); hooks.toast && hooks.toast("Can't build there - it needs clear, dry land."); }

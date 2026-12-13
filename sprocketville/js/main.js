@@ -48,8 +48,16 @@ const api = {
   hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } },
   saveName() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)).name || ''; } catch (e) { return ''; } },
   save() { if (!G.started) return; try { localStorage.setItem(SAVE_KEY, W.serialize(G.w)); } catch (e) {} },
+  // a brand-new random map behind the title screen (the one 'New city' will use)
+  shuffleMap() {
+    G.previewSeed = (Math.random() * 1e9) | 0;
+    const w = W.newWorld(G.previewSeed, 'Sprocketville');
+    setWorld(w); focusCity(w); G.cam.z = Math.max(1, defaultZoom() * 0.55); clampCam();
+  },
   newGame(name) {
-    const w = W.newWorld((Math.random() * 1e9) | 0, name);
+    const seed = G.previewSeed != null ? G.previewSeed : (Math.random() * 1e9) | 0;
+    G.previewSeed = null;
+    const w = W.newWorld(seed, name);
     setWorld(w); focusCity(w);
     G.started = true; G.speed = 1; G.dayT = 0.3;
     setTool('road');
@@ -82,7 +90,7 @@ function boot() {
   // A living background map behind the title screen.
   let bg = null;
   if (api.hasSave()) { try { bg = W.deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) { bg = null; } }
-  if (!bg) bg = W.newWorld((Math.random() * 1e9) | 0, 'Sprocketville');
+  if (!bg) { G.previewSeed = (Math.random() * 1e9) | 0; bg = W.newWorld(G.previewSeed, 'Sprocketville'); }
   setWorld(bg); focusCity(bg);
   G.cam.z = defaultZoom() * 0.8; clampCam();
   openTitle(api, api.hasSave());
