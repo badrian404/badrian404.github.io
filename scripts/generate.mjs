@@ -146,6 +146,8 @@ ${cards}
       <a href="https://github.com/${escapeHtml(OWNER)}">github.com/${escapeHtml(OWNER)}</a>
     </footer>
   </main>
+  <script data-goatcounter="https://badrian404.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
 `;
