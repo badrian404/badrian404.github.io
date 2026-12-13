@@ -1,0 +1,16 @@
+{
+  "name": "gadget-lab",
+  "version": "1.0.0",
+  "description": "A kid-friendly physics puzzle game inspired by The Incredible Machine",
+  "main": "js/core.js",
+  "scripts": {
+    "test": "node tools/check.js",
+    "start": "python3 -m http.server 8000"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "matter-js": "^0.19.0"
+  },
+  "private": true
+}

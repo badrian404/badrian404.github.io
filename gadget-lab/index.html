@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gadget Lab - build crazy machines!</title>
+  <meta name="description" content="A physics puzzle game: drag planks, trampolines, fans and conveyor belts to get the ball into the basket.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <button id="btnLevels" class="chip" title="Pick a level">&#9776; Levels</button>
+      <div id="title"><span id="lvlNum">Level 1</span><span id="lvlName"></span></div>
+      <button id="btnHint" class="chip" title="Get a hint">&#128161; Hint</button>
+      <button id="btnSound" class="chip icon" title="Sound on/off">&#128266;</button>
+    </header>
+    <div id="goalBar"><span class="goalIcon">&#127919;</span><span id="goalText"></span></div>
+
+    <main id="stage">
+      <canvas id="board" aria-label="Game board"></canvas>
+      <div id="partBar" hidden>
+        <button data-act="left" title="Turn left (Q)">&#10226;</button>
+        <button data-act="right" title="Turn right (E)">&#10227;</button>
+        <button data-act="flip" title="Change direction (F)">&#8644;</button>
+        <button data-act="remove" class="danger" title="Put back (Delete)">&#128465;</button>
+      </div>
+      <div id="toast" hidden></div>
+      <div id="rotateTip" hidden>&#128260; Turn your device sideways for a bigger board!</div>
+    </main>
+
+    <footer>
+      <div id="toolbox"></div>
+      <div id="controls">
+        <button id="btnClear" class="ctl" title="Put all parts back">&#129529; Clear</button>
+        <button id="btnGo" class="go">&#9654; GO!</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1><span class="logo-gear">&#9881;&#65039;</span> Gadget Lab</h1>
+      <p class="sub">Build crazy machines and solve the puzzles!</p>
+      <ol class="howto">
+        <li><b>Drag</b> parts from the toolbox onto the board.</li>
+        <li><b>Tap</b> a part to turn it or put it back.</li>
+        <li>Press <b>GO!</b> and watch your machine work.</li>
+      </ol>
+      <div id="levelGrid"></div>
+    </div>
+  </div>
+
+  <div id="win" class="overlay" hidden>
+    <div class="panel winPanel">
+      <div class="bigStar">&#11088;</div>
+      <h2 id="winTitle">You did it!</h2>
+      <p id="winText"></p>
+      <div class="row">
+        <button id="btnReplay" class="ctl">&#8634; Play again</button>
+        <button id="btnNext" class="go">Next level &#9654;</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/matter.min.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
