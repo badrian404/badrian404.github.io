@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Voxfall: the block game you play by talking</title>
+  <meta name="description" content="A cyberpunk falling-block game controlled by your voice. Say “flat eight” or “spin four” and the block goes there. Works on Mac, Windows and Android." />
+  <meta name="theme-color" content="#0b0620" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Voxfall" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preload" href="fonts/tektur-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="view" aria-hidden="true"></canvas>
+
+  <main id="app" data-screen="title">
+    <aside id="left">
+      <button class="panel hold" id="holdBtn"><span class="lab">Hold</span><canvas id="holdCv"></canvas></button>
+      <div class="panel perks">
+        <div class="lab"><span>Perks</span><span class="charge" role="img" aria-label="Charge towards the next perk"><i id="charge"></i></span></div>
+        <div id="perks"></div>
+      </div>
+      <div class="panel cheat" id="cheat"></div>
+    </aside>
+
+    <div id="well"><div id="coach" hidden><p id="coachText"></p><button id="coachSkip">Skip warm-up</button></div></div>
+
+    <aside id="right">
+      <div class="panel score"><span class="lab">Score</span><b id="score">0</b></div>
+      <div class="panel next"><span class="lab">Next</span><canvas id="n0"></canvas><canvas id="n1"></canvas><canvas id="n2"></canvas></div>
+      <div class="panel stats">
+        <div><span class="lab">Level</span><b id="level">1</b></div>
+        <div><span class="lab">Lines</span><b id="lines">0</b></div>
+        <div><span class="lab">Flow</span><b id="flow">0</b></div>
+        <p id="district"></p>
+      </div>
+    </aside>
+
+    <footer id="strip">
+      <button id="mic" aria-pressed="false" aria-label="Microphone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7" /><path class="off" d="M4 4l16 16" /></svg>
+      </button>
+      <div id="heardBox"><canvas id="scope" aria-hidden="true"></canvas><p id="heard" role="status"></p></div>
+      <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg></button>
+    </footer>
+  </main>
+
+  <section id="title" class="screen">
+    <div class="pitch">
+      <h1>Voxfall</h1>
+      <p class="lead">Say where the block goes, and it goes there.</p>
+      <div class="acts">
+        <button class="big" id="goVoice">Play with voice</button>
+        <button class="alt" id="goKeys">Play with keys or touch</button>
+      </div>
+      <p class="fine" id="packNote">The first time, voice play downloads a 28 MB voice pack. Your speech is then understood on this device and never sent anywhere.</p>
+      <p class="fine"><button class="link" data-open="help">How to play</button><button class="link" data-open="settings">Settings</button><span id="best"></span></p>
+    </div>
+  </section>
+
+  <section id="loading" class="screen center" hidden>
+    <div class="box"><h2 id="loadHead"></h2><p id="loadText"></p><div class="bar"><i id="loadBar"></i></div><button class="alt" id="loadKeys">Play with keys while it loads</button></div>
+  </section>
+
+  <section id="paused" class="screen center" hidden>
+    <div class="box"><h2>Paused</h2>
+      <button class="big" id="resume">Resume</button>
+      <button class="alt" id="restart">Start over</button>
+      <button class="alt" data-open="help">How to play</button>
+      <button class="alt" data-open="settings">Settings</button>
+      <button class="alt" id="full">Full screen</button>
+      <button class="alt" id="quit">Leave game</button>
+    </div>
+  </section>
+
+  <section id="over" class="screen center" hidden>
+    <div class="box"><h2 id="overHead"></h2><p class="final" id="finalScore"></p><p id="overText"></p>
+      <button class="big" id="again">Play again</button><button class="alt" id="toTitle">Back to title</button>
+    </div>
+  </section>
+
+  <dialog id="help" aria-labelledby="helpH"><div class="sheet">
+    <h2 id="helpH" tabindex="-1" autofocus>How to play</h2>
+    <p>Fill a whole line to clear it. Tell each block how to turn and which column its left edge goes in, all in one breath.</p>
+    <table>
+      <tr><th>“Spin four” or “flip seven”</th><td>Turn once, go to that column, drop</td></tr>
+      <tr><th>“Flat eight”</th><td>Lie it down. If it can lie two ways, it picks the one that fits best</td></tr>
+      <tr><th>“Tall two”</th><td>Stand it up, same idea</td></tr>
+      <tr><th>“Six”</th><td>Keep the turn, just move</td></tr>
+      <tr><th>“Double three”, “back three”</th><td>Turn twice, or turn the other way</td></tr>
+      <tr><th>“Other”</th><td>Turn it upside down</td></tr>
+      <tr><th>“Left”, “right two”</th><td>Nudge it</td></tr>
+      <tr><th>“Flat eight drop”</th><td>Skip the pause and slam it down</td></tr>
+      <tr><th>“Spin four next flat eight”</th><td>Call this block and the one after it</td></tr>
+      <tr><th>“Wait”, “hold”, “pause”</th><td>Hover for five seconds, swap the block out, stop the game</td></tr>
+    </table>
+    <h3>Changed your mind?</h3>
+    <p>After each call a white bar shrinks under the block. Say a new column before it runs out. Once the block is falling fast, your words go to the next one.</p>
+    <h3>Pace</h3>
+    <p>The fall slows while you speak, and the speed is set by how quickly you usually call. Each level leaves you a little less room. Calling blocks right in one breath builds flow, which multiplies your bonus.</p>
+    <h3>Perks</h3>
+    <p>Clearing lines charges the perk bar, and a gold chip gives you one on the spot. You can carry three. Say the name to use it.</p>
+    <table id="perkTable"></table>
+    <h3>Keys and touch</h3>
+    <table>
+      <tr><th>Keys</th><td>Arrows move and turn, Z turns back, Space slams, C holds, Q W E use perks, M mic, P pauses</td></tr>
+      <tr><th>Touch</th><td>Drag to move, tap to turn, drag down to speed up, flick down to slam. Tap Hold or a perk to use it</td></tr>
+    </table>
+    <button class="big" data-close>Got it</button>
+  </div></dialog>
+
+  <dialog id="settings" aria-labelledby="setH"><form class="sheet" method="dialog">
+    <h2 id="setH" tabindex="-1" autofocus>Settings</h2>
+    <fieldset><legend>Pace</legend>
+      <label><input type="radio" name="pace" value="chill" /><span>Chill</span></label><label><input type="radio" name="pace" value="street" /><span>Street</span></label><label><input type="radio" name="pace" value="overclock" /><span>Overclock</span></label></fieldset>
+    <fieldset><legend>After you call a column</legend>
+      <label><input type="radio" name="after" value="drop" /><span>Drop it</span></label><label><input type="radio" name="after" value="hover" /><span>Hover until “drop”</span></label></fieldset>
+    <fieldset><legend>Effects</legend>
+      <label><input type="radio" name="fxmode" value="full" /><span>Full</span></label><label><input type="radio" name="fxmode" value="calm" /><span>Calm, no shake or flashes</span></label></fieldset>
+    <fieldset id="engineSet"><legend>Voice recognition</legend>
+      <label><input type="radio" name="engine" value="device" /><span>On this device</span></label><label><input type="radio" name="engine" value="browser" /><span>Browser dictation</span></label>
+      <p class="fine">Browser dictation needs no download, but it is slower and your browser may send audio to its maker.</p></fieldset>
+    <label class="range">Music<input type="range" name="music" min="0" max="1" step="0.05" /></label>
+    <label class="range">Sound effects<input type="range" name="fx" min="0" max="1" step="0.05" /></label>
+    <button class="big" value="ok">Done</button>
+  </form></dialog>
+
+  <p id="live" class="sr" aria-live="polite"></p>
+  <noscript>Voxfall needs JavaScript turned on.</noscript>
+  <script type="module" src="js/main.js"></script>
+  <script data-goatcounter="https://badrian404.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
