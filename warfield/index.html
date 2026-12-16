@@ -355,7 +355,11 @@ kbd{background:#f3f4f7;border-color:#d6dae3;color:#2b3242}
 /* =====================================================================
    WORLD + TERRAIN  (top-down: an 8px cell grid with heights, on a clean white field)
    ===================================================================== */
-const W=1280,H=720,CS=8,GW=W/CS,GH=H/CS,N=GW*GH;
+/* the battlefield takes the shape of the screen: wider on wide screens, taller on tall ones,
+   so it always fills the view with no empty bars. The built-in maps sit in the middle. */
+const BOOT_AR=(()=>{const st=document.getElementById('stage');const r=st&&st.getBoundingClientRect();const w=(r&&r.width)||innerWidth||1280,h=(r&&r.height)||innerHeight||720;return w/Math.max(1,h);})();
+const W=Math.round(Math.min(2560,Math.max(1280,720*BOOT_AR))/16)*16,H=Math.round(Math.min(2880,Math.max(720,1280/BOOT_AR))/16)*16,CS=8,GW=W/CS,GH=H/CS,N=GW*GH;
+const MOX=(GW-160)>>1,MOY=(GH-90)>>1;   // where the 160x90-cell map designs sit inside a bigger field
 const GRASS=0,STONE=1,WOOD=2,WATER=3,ICE=4,LAVA=5,SAND=6,TREE=7,BRIDGE=8,OBSID=9,DIRT=10;
 const HILL=100,FLAT=101;             // terrain tools that change height instead of material
 const LZ=8,VZ=.6,STEP=9,G=900;       // LZ: height of one hill level; VZ: how much height lifts things on screen
@@ -438,12 +442,12 @@ function matColor(m){return MCOL[m]||'#cccccc';}
    MAPS
    ===================================================================== */
 function clearMap(){mat.fill(GRASS);hgt.fill(0);fire.fill(0);markAll();}
-function C(cx,cy,m,h){cx|=0;cy|=0;if(cx<0||cy<0||cx>=GW||cy>=GH)return;const i=cy*GW+cx;if(m!=null)mat[i]=m;if(h!=null)hgt[i]=h;}
+function C(cx,cy,m,h){cx=(cx|0)+MOX;cy=(cy|0)+MOY;if(cx<0||cy<0||cx>=GW||cy>=GH)return;const i=cy*GW+cx;if(m!=null)mat[i]=m;if(h!=null)hgt[i]=h;}
 function rectC(x0,y0,x1,y1,m,h){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)C(x,y,m,h);}
 function disc(cx,cy,r,m,h,sq=1){for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r*sq);x<=cx+r*sq;x++){if(Math.hypot((x-cx)/sq,y-cy)<=r)C(x,y,m,h);}}
-function hill(cx,cy,r,maxH){for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){const d=Math.hypot(x-cx,y-cy)/r;if(d>1||x<0||y<0||x>=GW||y>=GH)continue;const h=Math.min(maxH,Math.ceil(maxH*(1-d)*1.15-.1));const i=y*GW+x;if(h>hgt[i])hgt[i]=h;}}
+function hill(cx,cy,r,maxH){cx+=MOX;cy+=MOY;for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){const d=Math.hypot(x-cx,y-cy)/r;if(d>1||x<0||y<0||x>=GW||y>=GH)continue;const h=Math.min(maxH,Math.ceil(maxH*(1-d)*1.15-.1));const i=y*GW+x;if(h>hgt[i])hgt[i]=h;}}
 function lineC(x0,y0,x1,y1,m,w=1,h){const n=Math.ceil(Math.hypot(x1-x0,y1-y0)*2)+1;for(let k=0;k<=n;k++){const x=lerp(x0,x1,k/n),y=lerp(y0,y1,k/n);for(let a=0;a<w;a++)for(let b=0;b<w;b++)C(x+a-(w>>1),y+b-(w>>1),m,h);}}
-function forest(cx,cy,r,dens,R){for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){const d=Math.hypot(x-cx,y-cy)/r;if(d>1||x<0||y<0||x>=GW||y>=GH)continue;const i=y*GW+x;if(mat[i]===GRASS&&R()<dens*(1-d*.6)&&(x+y*3)%2===0)mat[i]=TREE;}}
+function forest(cx,cy,r,dens,R){cx+=MOX;cy+=MOY;for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){const d=Math.hypot(x-cx,y-cy)/r;if(d>1||x<0||y<0||x>=GW||y>=GH)continue;const i=y*GW+x;if(mat[i]===GRASS&&R()<dens*(1-d*.6)&&(x+y*3)%2===0)mat[i]=TREE;}}
 function seeded(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const MAPS=[
   {name:'Open Field',build(R){
@@ -461,7 +465,7 @@ const MAPS=[
     lineC(32,22,32,34,WOOD,1);lineC(32,56,32,68,WOOD,1);lineC(24,41,24,49,WOOD,1);
     forest(10,10,8,.5,R);forest(12,82,8,.5,R);forest(70,84,6,.4,R);forest(70,6,6,.4,R);}},
   {name:'River Crossing',build(R){
-    for(let y=0;y<GH;y++){const cx=80+Math.sin(y*.09)*6;for(let x=Math.floor(cx-4);x<=cx+4;x++)C(x,y,WATER,0);C(cx-5,y,SAND);C(cx+5,y,SAND);}
+    for(let y=-MOY;y<GH-MOY;y++){const cx=80+Math.sin(y*.09)*6;for(let x=Math.floor(cx-4);x<=cx+4;x++)C(x,y,WATER,0);C(cx-5,y,SAND);C(cx+5,y,SAND);}
     for(const by of [18,68]){const cx=80+Math.sin(by*.09)*6;rectC(Math.floor(cx-6),by,Math.ceil(cx+6),by+3,BRIDGE,0);}
     for(let y=42;y<48;y++){const cx=80+Math.sin(y*.09)*6;for(let x=Math.floor(cx-4);x<=cx+4;x++)C(x,y,SAND,0);}
     hill(38,45,12,2);hill(122,45,12,2);
@@ -475,16 +479,16 @@ const MAPS=[
   {name:'Volcano',build(R){
     hill(80,45,22,3);disc(80,45,4.5,LAVA,3);
     lineC(80,45,42,80,LAVA,2);lineC(80,45,122,10,LAVA,2);lineC(80,45,130,74,LAVA,1);
-    for(let k=0;k<22;k++){const x=R()*GW|0,y=R()*GH|0;if(mat[y*GW+x]===GRASS)disc(x,y,1+R()*1.5,OBSID);}
+    for(let k=0;k<22*N/14400;k++){const x=(R()*GW|0)-MOX,y=(R()*GH|0)-MOY;if(mat[(y+MOY)*GW+x+MOX]===GRASS)disc(x,y,1+R()*1.5,OBSID);}
     forest(14,14,7,.35,R);forest(146,80,7,.35,R);}},
   {name:'Desert Ruins',build(R){
     hill(40,30,11,2);hill(120,60,11,2);hill(80,45,7,1);
     for(let k=0;k<9;k++){const x=30+R()*100|0,y=10+R()*70|0,l=3+R()*7|0;if(R()<.5)rectC(x,y,x+l,y,STONE);else rectC(x,y,x,y+l,STONE);}
-    for(let k=0;k<10;k++)disc(R()*GW,R()*GH,2+R()*4,SAND);
+    for(let k=0;k<10*N/14400;k++)disc(R()*GW-MOX,R()*GH-MOY,2+R()*4,SAND);
     disc(24,76,3.5,WATER,0,1.3);forest(24,76,6,.6,R);disc(136,14,3.5,WATER,0,1.3);forest(136,14,6,.6,R);}},
   {name:'Deep Forest',build(R){
-    for(let k=0;k<24;k++)forest(R()*GW,R()*GH,5+R()*8,.7,R);
-    for(let x=0;x<GW;x++)for(let y=40;y<50;y++)if(mat[y*GW+x]===TREE)mat[y*GW+x]=GRASS;
+    for(let k=0;k<24*N/14400;k++)forest(R()*GW-MOX,R()*GH-MOY,5+R()*8,.7,R);
+    for(let x=0;x<GW;x++)for(let y=40+MOY;y<50+MOY;y++)if(mat[y*GW+x]===TREE)mat[y*GW+x]=GRASS;
     hill(80,20,9,2);hill(80,72,9,2);disc(80,45,3.5,WATER,0,1.4);}},
   {name:'Blank Field',build(){}}
 ];
@@ -2703,7 +2707,7 @@ function randomBattle(start){
       const back=T.ranged||T.healer,cy=H*(.15+.7*(k+.5)/picks.length)+rand(-40,40);
       for(let i=0;i<cnt;i++){
         let x,y,tries=0;
-        do{const fr=back?rand(.03,.13):rand(.12,.24);x=(t===0?fr:1-fr)*W;y=clamp(cy+rand(-70,70),20,H-10);tries++;}while(!okSpot(T,x,y)&&tries<30);
+        do{const fr=back?rand(.03,.13):rand(.12,.24);const span=Math.min(W,1500);x=(W-span)/2+(t===0?fr:1-fr)*span;y=clamp(cy+rand(-70,70),20,H-10);tries++;}while(!okSpot(T,x,y)&&tries<30);
         spawnUnit(id,t,x,y,true);
       }
     });
@@ -2715,7 +2719,11 @@ function randomBattle(start){
 }
 function loadMap(i,clearUnits){
   mapIdx=i;sel.value=i;const M=MAPS[i];
-  clearMap();M.build(seeded(i*977+13));markAll();
+  clearMap();const R=seeded(i*977+13);M.build(R);
+  if(M.name!=='Blank Field'&&M.name!=='Deep Forest'){const R2=seeded(i*31+5);
+    if(MOX>8)for(const sx of[-1,1])for(let k=0;k<2;k++)forest(sx<0?-MOX*R2()*.8:160+MOX*R2()*.8,(k+.3+R2()*.4)*GH/2-MOY,3+R2()*3,.55,R2);
+    if(MOY>8)for(const sy of[-1,1])for(let k=0;k<3;k++)forest((k+.3+R2()*.4)*GW/3-MOX,sy<0?-MOY*R2()*.8:90+MOY*R2()*.8,3+R2()*3,.55,R2);}
+  markAll();
   if(clearUnits){clearEntities();battle=false;running=true;winShown=false;snap=null;hideBanner();}
   else{for(const u of units){const e=elevAt(u.x,u.y);if(!u.T.fly)u.z=e;}}
   if(tab==='terrain')buildPalette();
@@ -2773,7 +2781,7 @@ function sfx(n){
    ===================================================================== */
 function resize(){
   const st=$('stage').getBoundingClientRect();
-  const fit0=Math.max(.1,Math.min(st.width/W,st.height/H)),fit=SET.view==='fill'?Math.min(Math.max(st.width/W,st.height/H),fit0*1.25):fit0,cssW=Math.max(1,Math.floor(W*fit)),cssH=Math.max(1,Math.floor(H*fit));
+  const fa=st.width/W,fb=st.height/H,fit0=Math.max(.1,Math.max(fa,fb)/Math.min(fa,fb)<1.04?Math.max(fa,fb):Math.min(fa,fb)),fit=SET.view==='fill'?Math.min(Math.max(st.width/W,st.height/H),fit0*1.25):fit0,cssW=Math.max(1,Math.floor(W*fit)),cssH=Math.max(1,Math.floor(H*fit));
   scl=cssW/W;
   const dev=window.devicePixelRatio||1;
   dpr=SET.sharp==='sharp'?Math.min(dev,3):SET.sharp==='fast'?Math.min(dev,1):Math.min([dev>2?Math.min(dev,3):2,1.5,1,.75][quality]||2,dev);
@@ -2782,6 +2790,11 @@ function resize(){
   placeFps();
 }
 addEventListener('resize',resize);
+function shapeCheck(){const r=$('stage').getBoundingClientRect(),ar=r.width/Math.max(1,r.height);
+  const w2=Math.round(Math.min(2560,Math.max(1280,720*ar))/16)*16,h2=Math.round(Math.min(2880,Math.max(720,1280/ar))/16)*16;
+  if(Math.abs(w2-W)<48&&Math.abs(h2-H)<48)return;
+  if(!units.length)location.reload();else toast('Screen shape changed. Reload the page to make the battlefield fill it.');}
+addEventListener('orientationchange',()=>setTimeout(shapeCheck,500));
 // keep the frame counter clear of the floating top bar
 function placeFps(){const f=$('fps'),h=document.querySelector('header.bar');if(!f||!h)return;
   const b=h.getBoundingClientRect(),a=f.getBoundingClientRect(),w=a.width||200;
@@ -2856,7 +2869,7 @@ loadMap(0,true);
 buildPalette();resize();setDrawer(drawerOpen);
 requestAnimationFrame(t=>{lastT=t;rt=0;requestAnimationFrame(frame);});
 // expose a tiny hook for automated testing
-window.__wf={cam,zoomAt,resetZoom,GEN,SKILL,picked,issue,quickSel,setGenMode,tapSelect,boxSelect,navDir,get lastClash(){return lastClash;},setSel:v=>{selMode=v;updCmdBar();},get units(){return units;},get parts(){return parts;},get projs(){return projs;},spawn:(id,t,x,y)=>spawnUnit(id,t,x,y,true),fight:()=>{if(!battle)toggleFight();},random:randomBattle,map:loadMap,paint:(x,y,m,b)=>{const o=brush;brush=b||o;strokeMark.fill(0);paintTerrain(x,y,m);brush=o;},mat,hgt,fire,GW,GH,CS,VZ,elevAt,M:{GRASS,STONE,WOOD,WATER,ICE,LAVA,SAND,TREE,BRIDGE,OBSID,DIRT,HILL,FLAT},get fps(){return fpsShown;},SET,maxUnits,setRenderer:m=>setRenderer(m),get rmode(){return RMODE;},get quality(){return quality;},setSpeed:s=>speed=s,get battle(){return battle;},
+window.__wf={W,H,cam,zoomAt,resetZoom,GEN,SKILL,picked,issue,quickSel,setGenMode,tapSelect,boxSelect,navDir,get lastClash(){return lastClash;},setSel:v=>{selMode=v;updCmdBar();},get units(){return units;},get parts(){return parts;},get projs(){return projs;},spawn:(id,t,x,y)=>spawnUnit(id,t,x,y,true),fight:()=>{if(!battle)toggleFight();},random:randomBattle,map:loadMap,paint:(x,y,m,b)=>{const o=brush;brush=b||o;strokeMark.fill(0);paintTerrain(x,y,m);brush=o;},mat,hgt,fire,GW,GH,CS,VZ,elevAt,M:{GRASS,STONE,WOOD,WATER,ICE,LAVA,SAND,TREE,BRIDGE,OBSID,DIRT,HILL,FLAT},get fps(){return fpsShown;},SET,maxUnits,setRenderer:m=>setRenderer(m),get rmode(){return RMODE;},get quality(){return quality;},setSpeed:s=>speed=s,get battle(){return battle;},
   sim:sec=>{const n=Math.round(sec*60);for(let i=0;i<n;i++)simStep(1/60);},stats:STATS,setBattle:b=>{battle=b;},setRunning:r=>{running=r;},clear:()=>{clearEntities();},
   TYPES,ORDER,drawRig,TEAM,setTime:t=>{time=t;},hitH};
 })();
