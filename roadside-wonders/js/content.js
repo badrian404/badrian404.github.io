@@ -110,6 +110,14 @@ window.CONTENT = {
     ["Starlight Trail", 1, "Stars don't really twinkle. Their light gets jiggled around by the moving air above us. Out in space, astronauts see them shine perfectly steady.", "trail"],
     ["Firefly Glow", 1, "A firefly makes light by mixing chemicals in its belly, and wastes almost none of the energy as heat. An old-fashioned light bulb wastes about 90% of its energy that way.", "trail"]
   ],
+  // Hints shown while something is hiding. Animals and gear: one each, in the same order as above.
+  clues: {
+    animals: ["Somebody with a big bushy orange tail...", "Somebody who looks like a tiny burglar...", "Somebody who hears everything in the dark...", "Somebody you shouldn't hug too hard...", "Somebody green with very surprising eyes...", "Somebody in a tuxedo, carrying a pebble...", "Somebody who jumps for joy...", "Somebody who gives directions by dancing...", "Somebody fluffy who thinks it's scary...", "Somebody who keeps a rock under one arm...", "Somebody with three hearts...", "Somebody who is never in a hurry...", "Somebody that everyone likes to sit on...", "Somebody with a map inside her...", "Somebody who can hear with her feet...", "Somebody with a ten-foot tooth...", "Somebody who can grow a new leg...", "Somebody who wears her tail as a scarf..."],
+    gear: ["Something a dragon would miss...", "Something bluer than blue...", "Something soft and very, very quiet...", "Something pointy and magical...", "Something fit for a king or queen...", "Something that spins on your head...", "Something Santa's team would wear...", "Something you don't want to see at the beach...", "Something that goes 3, 2, 1...", "Something with seven colors...", "Something to make a wish on...", "Something that glows in a jar..."],
+    science: ["Something from a laboratory...", "Something that would amaze a scientist...", "Something that answers a big WHY..."],
+    math: ["Something that adds up...", "Something a number detective would love...", "Something with a pattern inside..."],
+    art: ["Something a painter would treasure...", "Something made with imagination...", "Something that belongs in a museum..."]
+  },
   ranks: [[0, "Backseat Scout"], [5, "Trail Spotter"], [12, "Gem Hunter"], [24, "Wonder Ranger"], [42, "Road Legend"], [60, "Grand Explorer"]],
   // miles driven in total, and what that distance is like
   miles: [

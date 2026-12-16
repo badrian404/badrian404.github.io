@@ -1,8 +1,9 @@
 # Roadside Wonders
 
 A treasure hunt for passengers. The page follows the car with GPS, draws the streets around it as
-a toy world (using OpenStreetMap data), and hides animals and treasures along the road. Drive past
-one to catch it and read its science, math or art fact, or an animal's short story.
+a toy world (using OpenStreetMap data), and hides animals and treasures along the road. A hint pops
+up, and it only counts if someone spots the right bush on the map and taps it in time. Each find has
+a science, math or art fact, and animals bring a short story.
 
 Live at **https://badrian404.github.io/roadside-wonders/**
 
@@ -13,7 +14,9 @@ Live at **https://badrian404.github.io/roadside-wonders/**
   three animals that run along behind it. Change them in the garage.
 - Trips, miles and the collection are saved in that browser only (`localStorage`). The game never
   uploads the car's position, but map pieces for the area are fetched from OpenFreeMap.
-- Going faster does not earn more finds, and nothing new appears while parked.
+- Hunts and milestones come at random, after 2 to 5 minutes of driving each (25 to 60 seconds in practice).
+  Change `WAIT` in `js/game.js`. Going faster does not earn more finds, and nothing new appears while parked.
+- When you change a script or the stylesheet, raise the `?v=` number in `index.html` so cars load the new one.
 
 | File | What it holds |
 | --- | --- |

@@ -137,7 +137,10 @@ window.ART = (() => {
     { back: L(100, 172, 118, 30, "#b6ff3a", 'class="under" opacity=".75"'), pic: ["0 0 100 100", P("M30 26h40v8q12 6 12 20v30q0 10-10 10H28q-10 0-10-10V54q0-14 12-20z", "#bfe9ff") + P("M28 12h44v16H28z", "#a86a3a") + C(50, 62, 22, "#f4ff8a", 'opacity=".75"') + L(50, 56, 7, 10, K) + L(50, 68, 8, 10, "#d6ff2e") + M(L(38, 54, 10, 5, "#fff", 'transform="rotate(30 38 54)" opacity=".9"')) + C(30, 44, 3, "#e8ff5a") + C(68, 82, 3.4, "#e8ff5a")] }
   ];
 
-  const svg = id => { if (id[0] == "g") { const [box, art] = gear[+id.slice(1)].pic; return `<svg width="100" height="100" viewBox="${box}">${art}</svg>`; } const k = { s: "science", m: "math", r: "art", a: "animals" }[id[0]], i = +id.slice(1); return k == "animals" ? animals[i] : gem(k, i, CONTENT[k][i][1]); };
+  // hiding places: an empty bush, and the same bush with somebody peeking out
+  const bush = P("M10 78Q-2 60 14 50 12 30 32 30 40 12 56 20 76 14 80 34 98 40 92 58 100 74 86 84 50 94 14 84z", "#2f8f45") + P("M16 66Q10 54 22 50 22 36 36 38 44 22 56 30 70 26 72 40 84 46 78 58 60 50 50 58 34 50 28 62z", "#58bd5c") + S("M30 70q6-6 12 0M60 72q6-6 12 0M44 80q6-5 12 0", "#1f6e35", 3) + C(26, 60, 4, "#ff5f7a") + C(74, 48, 4, "#ff5f7a") + C(48, 36, 3.6, "#ff5f7a") + C(82, 72, 3.6, "#ff5f7a");
+  const peek = bush + L(50, 60, 23, 13, "#123f22") + C(41, 60, 8, "#fff") + C(59, 60, 8, "#fff") + C(42.5, 61, 4.4, K) + C(60.5, 61, 4.4, K) + C(44, 59, 1.5, "#fff") + C(62, 59, 1.5, "#fff");
+  const svg = id => { if (id[0] == "b") return id == "b1" ? peek : bush; if (id[0] == "g") { const [box, art] = gear[+id.slice(1)].pic; return `<svg width="100" height="100" viewBox="${box}">${art}</svg>`; } const k = { s: "science", m: "math", r: "art", a: "animals" }[id[0]], i = +id.slice(1); return k == "animals" ? animals[i] : gem(k, i, CONTENT[k][i][1]); };
 
   // bake an SVG into a sticker with a white edge (much faster to move around than live filters)
   const cache = {};

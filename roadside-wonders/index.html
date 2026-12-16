@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&family=Titan+One&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="menu">
 <div id="map"></div>
@@ -60,14 +60,14 @@
 <main id="menu">
   <div class="board sign green">
     <h1>Roadside Wonders</h1>
-    <p>Animals and treasures are hiding along the road. Drive past one to catch it, then find out its secret. Dress up the car with what you find, and let the animals run along behind you.</p>
+    <p>Animals and treasures are hiding along the road. When a hint pops up, spot the right bush on the map and tap it before we drive past. Dress up the car with what you find, and let the animals run along behind you.</p>
     <div class="garage">
       <div><span id="lPaint">Our car's color</span><div class="paints" role="radiogroup" aria-labelledby="lPaint"></div></div>
       <label for="plateIn">License plate<input id="plateIn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="GO FIND"></label>
     </div>
     <div class="row"><button id="goReal" class="sign yellow">Start our real drive</button><button id="goPlay" class="sign">Practice drive</button></div>
     <p id="menuMsg" class="note">Real drives follow your car with GPS. The practice drive is a pretend island you can play anywhere.</p>
-    <p class="note safe"><b>For passengers only.</b> The driver watches the road. Everything is caught automatically, and nothing rewards going faster.</p>
+    <p class="note safe"><b>For passengers only.</b> The driver watches the road while everyone else hunts. Nothing rewards going faster.</p>
   </div>
 </main>
 
@@ -78,9 +78,9 @@
 </section>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="js/content.js"></script>
-<script src="js/art.js"></script>
-<script src="js/island.js"></script>
-<script src="js/game.js"></script>
+<script src="js/content.js?v=4"></script>
+<script src="js/art.js?v=4"></script>
+<script src="js/island.js?v=4"></script>
+<script src="js/game.js?v=4"></script>
 </body>
 </html>
