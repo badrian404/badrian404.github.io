@@ -59,6 +59,7 @@ header.bar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index
 .icon{width:30px;height:30px;border-radius:9px;border:1px solid var(--chipB);background:var(--chip);display:grid;place-items:center;font-size:14px;font-weight:900}
 .icon svg{width:16px;height:16px}
 #rendBtn{font:900 10px/1 Nunito,sans-serif;letter-spacing:.04em;color:#9cc4ff;width:auto;padding:0 7px}#rendBtn.cpu{color:#ffd66b}
+#rangeBtn{font:900 10px/1 Nunito,sans-serif;letter-spacing:.04em;color:var(--muted);width:auto;padding:0 7px}#rangeBtn.on{color:#b7791f;border-color:rgba(224,162,31,.5)}
 #fpsBtn{font:900 10px/1 Nunito,sans-serif;letter-spacing:.04em;color:var(--muted);width:auto;padding:0 7px}#fpsBtn.on{color:#9dffa8;border-color:rgba(80,200,120,.45)}
 .fps{position:fixed;left:10px;top:10px;z-index:4;transition:top .3s;font:800 12px/1.25 Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:5px 8px;border-radius:9px;background:rgba(10,12,20,.55);border:1px solid rgba(255,255,255,.1);color:#9dffa8;cursor:pointer;max-width:320px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .fps.mid{color:#ffd66b}.fps.low{color:#ff7a6b}.fps.hide{display:none}
@@ -280,6 +281,7 @@ kbd{background:#f3f4f7;border-color:#d6dae3;color:#2b3242}
     <div class="right">
       <div class="seg" id="speedSeg" title="Battle speed"><button data-s="0.5">½×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="3">3×</button></div>
       <button class="icon" id="rendBtn" title="Draw with the graphics card (GPU) or the processor (CPU) — G">GPU</button>
+      <button class="icon" id="rangeBtn" title="Show how far every archer, gunner, mage and catapult can shoot — V">RANGE</button>
       <button class="icon on" id="fpsBtn" title="Frame counter — F">FPS</button>
       <button class="icon" id="soundBtn" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="sw1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="sw2" d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
       <button class="icon" id="setBtn" title="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -336,7 +338,7 @@ kbd{background:#f3f4f7;border-color:#d6dae3;color:#2b3242}
       <div class="step"><div class="num">3</div><div><b>Pick your generals</b><span>In the Command tab, give each side a general: run by the AI or by you, as a Sergeant, Captain or Warlord. Better generals take high ground and cover, route around lava, flank and focus their fire. When you command, tap <b>Select</b>, drag a box or tap your troops (double-tap picks every troop of that kind), then <b>Move</b>, <b>Attack</b> or <b>Hold ground</b>. Tap an enemy to attack it.</span></div></div>
       <div class="step"><div class="num">4</div><div><b>Fight!</b><span>Press Fight and watch. You can keep painting reinforcements in the middle of the battle. Pinch with two fingers (or scroll the mouse wheel) to zoom in on the action and drag two fingers to look around; the + and − buttons on the right do the same.</span></div></div>
     </div>
-    <p class="keys"><kbd>Space</kbd> fight / pause &nbsp; <kbd>T</kbd> switch team &nbsp; <kbd>R</kbd> random battle &nbsp; <kbd>H</kbd> hide tools &nbsp; <kbd>U</kbd> show controls &nbsp; <kbd>F</kbd> frame counter &nbsp; <kbd>G</kbd> GPU / CPU drawing &nbsp; <kbd>S</kbd> select / paint &nbsp; <kbd>M</kbd> move <kbd>A</kbd> attack <kbd>D</kbd> hold <kbd>X</kbd> free &nbsp; <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom &nbsp; middle-drag or arrows to pan when zoomed &nbsp; Right-click, <kbd>Shift</kbd>-drag or the Remove tool to erase</p>
+    <p class="keys"><kbd>Space</kbd> fight / pause &nbsp; <kbd>T</kbd> switch team &nbsp; <kbd>R</kbd> random battle &nbsp; <kbd>H</kbd> hide tools &nbsp; <kbd>U</kbd> show controls &nbsp; <kbd>F</kbd> frame counter &nbsp; <kbd>V</kbd> range rings &nbsp; <kbd>G</kbd> GPU / CPU drawing &nbsp; <kbd>S</kbd> select / paint &nbsp; <kbd>M</kbd> move <kbd>A</kbd> attack <kbd>D</kbd> hold <kbd>X</kbd> free &nbsp; <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom &nbsp; middle-drag or arrows to pan when zoomed &nbsp; Right-click, <kbd>Shift</kbd>-drag or the Remove tool to erase</p>
     <div class="row" style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn gold" id="helpGo">Start drawing</button>
       <button class="btn" id="helpRand">🎲 Watch a random battle</button>
@@ -1694,6 +1696,7 @@ function render(rdt){
   c.fillStyle='rgba(30,40,60,.16)';c.beginPath();
   for(const p of projs){if(p.k==='flame')continue;const gz=elevAt(p.x,p.y),gy=p.y-gz*VZ,r=p.k==='boulder'?5:p.k==='bomb'?3.5:2;c.moveTo(p.x+r,gy);c.ellipse(p.x,gy,r,r*.5,0,0,Math.PI*2);}
   c.fill();
+  drawRanges(c);
   // ground troops and the fallen, back to front, with wall and tree rows slotted in between
   const list=[];
   for(const co of corpses)list.push(co);
@@ -2406,6 +2409,7 @@ function endPaint(e){
 }
 cv.addEventListener('pointerup',endPaint);cv.addEventListener('pointercancel',endPaint);
 cv.addEventListener('pointerleave',()=>{mouse.in=false;});
+cv.addEventListener('pointermove',e=>{lastPtr=e.pointerType;},{passive:true});cv.addEventListener('pointerdown',e=>{lastPtr=e.pointerType;},{passive:true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 // mouse wheel / trackpad: pinch or wheel zooms at the cursor, two-finger scroll pans
 cv.addEventListener('wheel',e=>{
@@ -2418,6 +2422,36 @@ cv.addEventListener('wheel',e=>{
 },{passive:false});
 }
 const ghost={T:null,team:0,x:0,y:0,vx:0,vy:0,grounded:true,atkT:-1,phase:0,face:1,id:7,flap:1.3,spawn:1,skin:'#f2c9a3',climbing:false,dead:false,aim:0,aiming:0,chargeT:0,breath:0,frozen:0};
+/* range rings: how far a ranged troop can hit a target standing on level ground.
+   Standing higher adds reach; the dashed inner ring is its reach on flat ground. */
+let showRanges=false,lastPtr='mouse';try{showRanges=localStorage.getItem('wf-ranges')==='1';}catch(e){}
+function reachOf(u){const T=u.T;if(T.breath)return T.range+30;if(!T.ranged)return 0;return T.range+Math.max(0,u.z)*1.5;}
+function drawRanges(c){
+  const hov=mouse.in&&lastPtr!=='touch'&&!painting?unitAt(mouse):null;
+  if(showRanges){
+    for(let tm=0;tm<2;tm++){
+      c.beginPath();let any=false;
+      for(const u of units){if(u.dead||u.team!==tm||u===hov||picked.has(u))continue;const r=reachOf(u);if(!r)continue;c.moveTo(u.x+r,u.y);c.arc(u.x,u.y,r,0,Math.PI*2);any=true;}
+      if(any){c.lineWidth=1;c.strokeStyle=TEAM[tm].sh+'.24)';c.stroke();}
+    }
+  }
+  const strong=[];if(hov&&reachOf(hov))strong.push(hov);for(const u of picked)if(!u.dead&&u!==hov&&reachOf(u))strong.push(u);
+  for(const u of strong.slice(0,40))rangeRing(c,u.x,u.y,u.T,reachOf(u),u.team,u===hov?fy(u)-u.T.h-12:0);
+}
+function rangeRing(c,x,y,T,r,tm,ly){
+  const base=T.breath?r:T.range;
+  c.save();
+  c.fillStyle=TEAM[tm].sh+'.06)';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  c.lineWidth=1.6;c.strokeStyle=TEAM[tm].sh+'.75)';c.stroke();
+  if(r>base+3){c.setLineDash([5,5]);c.lineWidth=1;c.strokeStyle=TEAM[tm].sh+'.45)';c.beginPath();c.arc(x,y,base,0,Math.PI*2);c.stroke();c.setLineDash([]);}
+  if(ly){
+    const t=T.name+' · range '+Math.round(r)+(r>base+3?' (+'+Math.round(r-base)+' from height)':'');
+    c.font='800 11px Nunito,sans-serif';c.textAlign='center';ly=Math.max(12,ly);
+    c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.9)';c.strokeText(t,x,ly);c.fillStyle=TEAM[tm].main;c.fillText(t,x,ly);
+  }
+  c.restore();
+}
+function setRanges(on){showRanges=on;$('rangeBtn').classList.toggle('on',on);try{localStorage.setItem('wf-ranges',on?'1':'0');}catch(e){}}
 function drawCursor(c){
   if(!mouse.in||selActive())return;
   const er=erasing||tool.kind==='erase'||(painting&&erasing);
@@ -2429,6 +2463,7 @@ function drawCursor(c){
   }else{
     const T=TYPES[tool.id];ghost.T=T;ghost.team=team;ghost.face=team===0?1:-1;ghost.skin=T.look.skin||'#f2c9a3';
     if(brush>2){c.setLineDash([4,4]);c.lineWidth=1.2;c.strokeStyle=TEAM[team].main;c.beginPath();c.ellipse(mouse.x,mouse.y+T.h*.4,(brush-1)*9+T.w*.5,(brush-1)*9+T.w*.3,0,0,Math.PI*2);c.stroke();}
+    if(T.ranged||T.breath){const gy=mouse.y+T.h*.4,e=elevAt(mouse.x,gy+elevAt(mouse.x,gy)*VZ);rangeRing(c,mouse.x,gy,T,T.breath?T.range+30:T.range+e*1.5,team,mouse.y-T.h*.7-10);}
     c.globalAlpha=.55;c.translate(mouse.x,mouse.y+T.h*.4);c.scale(ghost.face,1);drawRig(c,ghost,TEAM[team]);
   }
   c.restore();
@@ -2607,6 +2642,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='t'||e.key==='T')setTeam(1-team);
   else if(e.key==='r'||e.key==='R')randomBattle(false);
   else if(e.key==='f'||e.key==='F')setFps(!showFps);
+  else if(e.key==='v'||e.key==='V')setRanges(!showRanges);
   else if(e.key==='h'||e.key==='H')setDrawer(!drawerOpen);
   else if(e.key==='u'||e.key==='U')showUI();
   else if(e.key==='g'||e.key==='G')setRenderer(RMODE==='gpu'?'cpu':'gpu');
@@ -2796,6 +2832,7 @@ function updateToolsTab(){const c=$('tabCv');if(!c)return;
 makeCanvases();
 function setFps(on){showFps=on;syncSettings();$('fps').classList.toggle('hide',!on);$('fpsBtn').classList.toggle('on',on);try{localStorage.setItem('wf-fps',on?'1':'0');}catch(e){}}
 $('fpsBtn').onclick=()=>setFps(!showFps);
+$('rangeBtn').onclick=()=>setRanges(!showRanges);setRanges(showRanges);
 function updZoomUI(){const b=$('zoomBar');if(!b)return;$('zVal').textContent=(Math.round(cam.z*10)/10)+'×';b.classList.toggle('zoomed',cam.z>1);}
 function zoomStep(f){zoomAt(f,cam.x,cam.y);}
 $('zIn').onclick=()=>zoomStep(1.4);$('zOut').onclick=()=>zoomStep(1/1.4);$('zVal').onclick=resetZoom;updZoomUI();
