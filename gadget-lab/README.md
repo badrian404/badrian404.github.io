@@ -21,12 +21,13 @@ Keyboard: `Space` = GO/Stop, `Q`/`E` = turn, `F` = flip conveyor, `Delete` = rem
 ## 🎨 Free Build
 
 Pick **Free Build** at the top of the level menu to make your own crazy machine.
-Every part is there and you can use as many as you like: planks, trampolines, conveyors,
-fans, balls, bowling balls, balloons, crates, dominoes, blocks, baskets, buttons, gates,
-seesaws and spikes. In Free Build a button opens **every** gate and switches **every** fan,
-and you can tap a fan to turn it on or off. Your machine is saved in the browser automatically.
+Every part is there and you can use as many as you like, sorted into groups (Moving, Balls & things,
+Switches, Light & Power): planks, trampolines, conveyors, fans, six kinds of balls, balloons, crates,
+dominoes, blocks, baskets, buttons, gates, seesaws, spikes, lamps, magnifiers, solar panels, batteries,
+light bulbs, motors and electric cars. In Free Build a button opens **every** gate and switches **every**
+fan and lamp, and you can tap a fan to turn it on or off. Your machine is saved in the browser automatically.
 
-## The puzzles (31)
+## The puzzles (41)
 
 **World 1 · Getting Started**
 
@@ -74,7 +75,36 @@ and you can tap a fan to turn it on or off. Your machine is saved in the browser
 | 30 | Fan Switch | a bouncing ball switches on a fan |
 | 31 | Grand Finale | the biggest machine of all |
 
+**World 4 · Light & Power ⚡**
+
+| # | Level | The trick |
+|---|-------|-----------|
+| 32 | Lights On! | solar panels turn lamp light into electricity |
+| 33 | Focus! | a magnifier makes light strong enough for a far panel |
+| 34 | Burn the Rope | focused light is hot enough to burn a rope |
+| 35 | Electric Car | power a car so it pushes the ball |
+| 36 | Bouncy Castle | the super-bouncy ball |
+| 37 | Beach Day | big, light beach balls fly in the wind |
+| 38 | Lamp Switch | a heavy steel ball presses the lamp's button |
+| 39 | Motor Whack | place and aim an electric motor |
+| 40 | Steel Drop | burn a rope so a steel ball launches a basketball |
+| 41 | Power Plant | light, fire, buttons, lamps and a car all together |
+
 Progress is saved in the browser, and solved levels get a ⭐.
+
+## How light and electricity work
+
+- A **lamp** shines a beam. The light gets weaker the further it goes.
+- A **solar panel** makes electricity when it gets bright light. Far from the lamp it is too dim
+  (a little yellow meter shows how close it is).
+- A **magnifier** squeezes the beam into a tiny, very bright **hot spot**. The hot spot powers far-away
+  solar panels, **burns ropes** and **pops balloons**.
+- Electricity from any lit solar panel (or a **battery**) powers every **light bulb**, **motor** and
+  **electric car**. Wires glow when the power is on.
+- Buttons can switch lamps on and off.
+
+New balls: **beach ball** (big and light, wind blows it far), **bouncy ball** (tiny and super bouncy),
+**steel ball** (small but very heavy) and **basketball** (medium bounce).
 
 ## Run it
 
@@ -98,7 +128,7 @@ It is published with GitHub Pages as part of this site, at https://badrian404.gi
 
 ```bash
 npm install
-npm test               # check all levels
+npm test               # check all levels + the light/electricity gadgets
 node tools/check.js --robust   # also nudge each solution by 10px to see how forgiving it is
 node tools/check.js --jitter   # make sure solutions survive tiny floating-point differences
 node tools/search.js 0 plank   # brute-force search for spots where one part solves level 1

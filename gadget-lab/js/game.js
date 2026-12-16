@@ -9,15 +9,26 @@
   var SANDBOX = {
     name: 'Free Build', sandbox: true, target: null, parts: [], solution: [],
     goal: 'Build any machine you like, then press GO!',
-    tip: 'Buttons open every gate and switch fans on and off. Tap a fan to turn it on or off yourself.',
+    tip: 'Buttons open gates and switch fans and lamps. Solar panels in bright light (or a battery) power every bulb, motor and car!',
     tools: {}
   };
   ['plank', 'trampoline', 'conveyor', 'fan', 'ball', 'bowling', 'balloon', 'crate', 'domino',
-    'wall', 'basket', 'button', 'gate', 'seesaw', 'spikes'].forEach(function (k) { SANDBOX.tools[k] = Infinity; });
+    'wall', 'basket', 'button', 'gate', 'seesaw', 'spikes',
+    'lamp', 'lens', 'solar', 'battery', 'bulb', 'motor', 'car',
+    'beachball', 'bouncy', 'steel', 'basketball'].forEach(function (k) { SANDBOX.tools[k] = Infinity; });
+  var CATEGORIES = [
+    { name: 'All', types: null },
+    { name: 'Moving', types: ['plank', 'trampoline', 'conveyor', 'fan', 'seesaw', 'wall', 'basket'] },
+    { name: 'Balls & things', types: ['ball', 'bowling', 'beachball', 'bouncy', 'steel', 'basketball', 'balloon', 'crate', 'domino'] },
+    { name: 'Switches', types: ['button', 'gate', 'spikes'] },
+    { name: '\u26A1 Light & Power', types: ['lamp', 'lens', 'solar', 'battery', 'bulb', 'motor', 'car'] }
+  ];
+  var toolCat = 0;
   var WORLDS = [
     { start: 0, name: 'World 1 \u00B7 Getting Started' },
     { start: 11, name: 'World 2 \u00B7 Tricky Machines' },
-    { start: 21, name: 'World 3 \u00B7 Inventor Challenges' }
+    { start: 21, name: 'World 3 \u00B7 Inventor Challenges' },
+    { start: 31, name: 'World 4 \u00B7 Light & Power \u26A1' }
   ];
 
   // ---------- state ----------
@@ -91,6 +102,9 @@
       noise(0.06, 0.15 * p + 0.05, 500 + 900 * p);
     },
     pop: function () { noise(0.2, 0.5, 2500); },
+    burn: function () { noise(0.35, 0.35, 3500); noise(0.25, 0.2, 900); },
+    powerOn: function () { tone(300, 0.25, 'sawtooth', 0.06, 900); tone(1200, 0.15, 'sine', 0.12, null, 0.2); },
+    powerOff: function () { tone(700, 0.25, 'sawtooth', 0.05, 200); },
     click: function () { tone(900, 0.05, 'square', 0.12); tone(1300, 0.06, 'square', 0.1, null, 0.05); },
     gate: function () { tone(500, 0.3, 'sawtooth', 0.08, 150); },
     whoosh: function () { noise(0.5, 0.25, 700); },
@@ -159,6 +173,20 @@
     var box = $('toolbox');
     box.innerHTML = '';
     var types = Object.keys(level.tools);
+    var cats = $('toolCats');
+    cats.hidden = !level.sandbox;
+    if (level.sandbox) {
+      cats.innerHTML = '';
+      CATEGORIES.forEach(function (c, i) {
+        var b = document.createElement('button');
+        b.textContent = c.name;
+        b.className = i === toolCat ? 'on' : '';
+        b.addEventListener('click', function () { toolCat = i; buildToolbox(); box.scrollLeft = 0; });
+        cats.appendChild(b);
+      });
+      var only = CATEGORIES[toolCat].types;
+      if (only) types = types.filter(function (k) { return only.indexOf(k) >= 0; });
+    }
     if (!types.length) { box.innerHTML = '<span class="empty">No parts needed!</span>'; return; }
     types.forEach(function (type) {
       var el = document.createElement('div');
@@ -188,7 +216,8 @@
   }
 
   function drawIcon(cv, type) {
-    var s = new C.Sim({ parts: [], tools: {} }, [{ type: type, x: 500, y: 300, angle: type === 'plank' || type === 'conveyor' ? -12 : 0, dir: 1 }]);
+    var iconAngle = { plank: -12, conveyor: -12, lens: 0, solar: -12, motor: -30 }[type] || 0;
+    var s = new C.Sim({ parts: [], tools: {} }, [{ type: type, x: 500, y: 300, angle: iconAngle, dir: 1, on: true }]);
     var item = s.items[s.items.length - 1];
     var g = cv.getContext('2d');
     var b = { min: { x: 1e9, y: 1e9 }, max: { x: -1e9, y: -1e9 } };
@@ -234,7 +263,7 @@
     if (remaining(type) <= 0) { sfx('nope'); showToast('No more ' + C.PARTS[type].name.toLowerCase() + 's left!'); return; }
     e.preventDefault();
     ac();
-    var spec = { type: type, x: -1000, y: -1000, angle: 0, dir: 1, uid: uid++ };
+    var spec = { type: type, x: -1000, y: -1000, angle: type === 'lens' ? 90 : 0, dir: 1, uid: uid++ };
     drag = { spec: spec, fromToolbox: true, offX: 0, offY: e.pointerType === 'touch' ? -60 / Math.max(scale, 0.2) : 0, valid: false, onBoard: false };
     select(null);
     sfx('pick');
@@ -540,6 +569,9 @@
       else if (f.type === 'gate') { sfx('gate'); burst(f.x, f.y, 14, ['#ffd23f', '#333'], 3); }
       else if (f.type === 'whoosh') sfx('whoosh');
       else if (f.type === 'win') win(f);
+      else if (f.type === 'burn') { sfx('burn'); burst(f.x, f.y, 16, ['#ff9f1c', '#ffcf3f', '#ff5a5f', '#555'], 3); }
+      else if (f.type === 'powerOn') sfx('powerOn');
+      else if (f.type === 'powerOff') sfx('powerOff');
     }
     fx.length = 0;
   }
@@ -615,6 +647,8 @@
     // goals and wind first, so parts sit on top
     for (i = 0; i < items.length; i++) if (items[i].goalRect && !level.sandbox) drawGoal(ctx, items[i]);
     for (i = 0; i < items.length; i++) if (items[i].type === 'fan') drawWind(ctx, items[i]);
+    drawWires(ctx);
+    drawBeams(ctx);
     if (drag && drag.item && drag.item.type === 'fan' && drag.onBoard) drawWind(ctx, drag.item, true);
     for (i = 0; i < items.length; i++) {
       var it = items[i];
@@ -926,7 +960,8 @@
         });
         break;
       case 'ball':
-        drawBall(g, b, 18, isTarget(item) ? '#ff5a5f' : '#4d8dff', isTarget(item) ? '#c1272d' : '#2050b3', isTarget(item));
+        drawBall(g, b, 18, isTarget(item) ? '#ff5a5f' : '#4d8dff', isTarget(item) ? '#c1272d' : '#2050b3', false);
+        if (isTarget(item)) drawFace(g, b, 18);
         break;
       case 'bowling':
         local(g, b, function () {
@@ -941,11 +976,261 @@
         if (item.popped) break;
         drawBalloon(g, b, isTarget(item));
         break;
+      case 'beachball':
+        local(g, b, function () {
+          var cols = ['#ff5a5f', '#fff', '#ffcf3f', '#fff', '#4d8dff', '#fff'];
+          for (var k = 0; k < 6; k++) {
+            g.fillStyle = cols[k];
+            g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 30, k * Math.PI / 3, (k + 1) * Math.PI / 3); g.closePath(); g.fill();
+          }
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+          g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 30, 0, 7); g.stroke();
+        });
+        if (isTarget(item)) drawFace(g, b, 30);
+        break;
+      case 'bouncy':
+        drawBall(g, b, 12, '#a6ff4d', '#2fbf71', false);
+        local(g, b, function () {
+          g.strokeStyle = '#ffcf3f'; g.lineWidth = 2;
+          g.beginPath(); g.arc(0, 0, 8, 0.3, 2.6); g.stroke();
+        });
+        if (isTarget(item)) drawFace(g, b, 12);
+        break;
+      case 'steel':
+        drawBall(g, b, 16, '#f4f6fa', '#6b7385', false);
+        if (isTarget(item)) drawFace(g, b, 16);
+        break;
+      case 'basketball':
+        drawBall(g, b, 22, '#ffa24d', '#d9600f', false);
+        local(g, b, function () {
+          g.strokeStyle = '#4a2a10'; g.lineWidth = 1.8;
+          g.beginPath(); g.moveTo(-22, 0); g.lineTo(22, 0); g.moveTo(0, -22); g.lineTo(0, 22); g.stroke();
+          g.beginPath(); g.arc(-26, 0, 18, -0.9, 0.9); g.stroke();
+          g.beginPath(); g.arc(26, 0, 18, Math.PI - 0.9, Math.PI + 0.9); g.stroke();
+        });
+        if (isTarget(item)) drawFace(g, b, 22);
+        break;
+      case 'lamp':
+        local(g, b, function () {
+          // spotlight pointing along +x
+          g.fillStyle = '#5b6478';
+          g.beginPath(); g.moveTo(-23, -10); g.lineTo(10, -17); g.lineTo(10, 17); g.lineTo(-23, 10); g.closePath(); g.fill();
+          g.strokeStyle = '#23314d'; g.lineWidth = 2.5; g.stroke();
+          g.fillStyle = item.on ? '#fff6b0' : '#9aa6b8';
+          rr(g, 8, -17, 14, 34, 5); g.fill(); g.stroke();
+          if (item.on) {
+            var glow = g.createRadialGradient(18, 0, 2, 18, 0, 30);
+            glow.addColorStop(0, 'rgba(255,240,150,0.9)'); glow.addColorStop(1, 'rgba(255,240,150,0)');
+            g.fillStyle = glow; g.beginPath(); g.arc(18, 0, 30, 0, 7); g.fill();
+          }
+          g.fillStyle = '#ffcf3f'; g.beginPath(); g.arc(-12, 0, 4, 0, 7); g.fill();
+        });
+        break;
+      case 'lens':
+        local(g, b, function () {
+          // a magnifying glass seen from the side: a thin glass lens with a handle
+          g.fillStyle = '#7a4a1e';
+          rr(g, 40, -4, 34, 8, 4); g.fill();
+          var lg = g.createLinearGradient(0, -9, 0, 9);
+          lg.addColorStop(0, 'rgba(190,235,255,0.9)'); lg.addColorStop(1, 'rgba(110,190,235,0.9)');
+          g.fillStyle = lg;
+          g.beginPath(); g.ellipse(0, 0, 42, 9, 0, 0, 7); g.fill();
+          g.strokeStyle = '#2b5f7a'; g.lineWidth = 3; g.stroke();
+          g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(-28, -3); g.lineTo(-8, -5); g.stroke();
+        });
+        break;
+      case 'solar':
+        sz = C.SIZES.solar;
+        local(g, b, function () {
+          var w = sz.w, h = sz.h, lit = item.light >= C.PANEL_NEED;
+          g.fillStyle = lit ? '#3a6dff' : '#1f3b8a';
+          rr(g, -w / 2, -h / 2, w, h, 3); g.fill();
+          g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1;
+          for (var x = -w / 2 + 12; x < w / 2; x += 12) { g.beginPath(); g.moveTo(x, -h / 2); g.lineTo(x, h / 2); g.stroke(); }
+          g.beginPath(); g.moveTo(-w / 2, 0); g.lineTo(w / 2, 0); g.stroke();
+          g.strokeStyle = '#c7ccd6'; g.lineWidth = 2.5; rr(g, -w / 2, -h / 2, w, h, 3); g.stroke();
+          if (item.light > 0.02 && !lit) { // some light, but not enough: show a meter
+            g.fillStyle = 'rgba(255,207,63,0.85)';
+            g.fillRect(-w / 2 + 3, h / 2 + 3, (w - 6) * Math.min(1, item.light / C.PANEL_NEED), 4);
+          }
+          if (lit) {
+            g.fillStyle = 'rgba(255,255,200,' + (0.25 + 0.2 * Math.sin(t * 8)) + ')';
+            rr(g, -w / 2, -h / 2, w, h, 3); g.fill();
+          }
+        });
+        break;
+      case 'bulb': {
+        var bp = b.position, on = item.powered;
+        if (on) {
+          var halo = g.createRadialGradient(bp.x, bp.y, 4, bp.x, bp.y, 70);
+          halo.addColorStop(0, 'rgba(255,240,140,0.85)'); halo.addColorStop(1, 'rgba(255,240,140,0)');
+          g.fillStyle = halo; g.beginPath(); g.arc(bp.x, bp.y, 70, 0, 7); g.fill();
+        }
+        g.fillStyle = '#9aa6b8'; g.fillRect(bp.x - 8, bp.y + 12, 16, 12);
+        g.strokeStyle = '#5b6478'; g.lineWidth = 1.5;
+        for (var yy = bp.y + 15; yy < bp.y + 24; yy += 4) { g.beginPath(); g.moveTo(bp.x - 8, yy); g.lineTo(bp.x + 8, yy); g.stroke(); }
+        g.fillStyle = on ? '#fff3a0' : 'rgba(230,240,250,0.9)';
+        g.beginPath(); g.arc(bp.x, bp.y, 16, 0, 7); g.fill();
+        g.strokeStyle = '#5b6478'; g.lineWidth = 2; g.stroke();
+        g.strokeStyle = on ? '#ff9f1c' : '#8a8a8a'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(bp.x - 5, bp.y + 12); g.lineTo(bp.x - 5, bp.y); g.lineTo(bp.x - 2, bp.y - 4); g.lineTo(bp.x + 1, bp.y); g.lineTo(bp.x + 4, bp.y - 4); g.lineTo(bp.x + 5, bp.y + 12); g.stroke();
+        break;
+      }
+      case 'battery':
+        sz = C.SIZES.battery;
+        local(g, b, function () {
+          var w = sz.w, h = sz.h;
+          g.fillStyle = '#23314d'; rr(g, -w / 2, -h / 2, w * 0.4, h, 5); g.fill();
+          g.fillStyle = '#2fbf71'; rr(g, -w / 2 + w * 0.35, -h / 2, w * 0.65 - 4, h, 5); g.fill();
+          g.fillStyle = '#c7ccd6'; g.fillRect(w / 2 - 5, -5, 5, 10);
+          g.fillStyle = '#fff'; g.font = 'bold 16px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText('+', 8, 1);
+          g.fillStyle = '#ffcf3f'; g.font = '14px sans-serif'; g.fillText('\u26A1', -13, 1);
+        });
+        break;
+      case 'motor': {
+        var arm = item.arm, hub = b.position, armLen = C.SIZES.motor.arm;
+        local(g, arm, function () {
+          g.fillStyle = '#ff5a5f';
+          rr(g, -armLen / 2, -6, armLen, 12, 6); g.fill();
+          g.strokeStyle = '#a3243b'; g.lineWidth = 2; rr(g, -armLen / 2, -6, armLen, 12, 6); g.stroke();
+        });
+        g.fillStyle = sim.powered ? '#4cc9f0' : '#7d8aa3';
+        g.beginPath(); g.arc(hub.x, hub.y, 18, 0, 7); g.fill();
+        g.strokeStyle = '#23314d'; g.lineWidth = 2.5; g.stroke();
+        g.fillStyle = '#23314d'; g.beginPath(); g.arc(hub.x, hub.y, 5, 0, 7); g.fill();
+        // direction arrow
+        g.strokeStyle = '#fff'; g.lineWidth = 2;
+        var d0 = item.dir > 0 ? 0.6 : 2.5;
+        g.beginPath(); g.arc(hub.x, hub.y, 11, d0, d0 + 2); g.stroke();
+        break;
+      }
+      case 'car': {
+        var ch = item.bodies[0];
+        item.wheels.forEach(function (wh) {
+          local(g, wh, function () {
+            g.fillStyle = '#23314d'; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill();
+            g.fillStyle = '#c7ccd6'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+            g.strokeStyle = '#23314d'; g.lineWidth = 2; g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.stroke();
+          });
+        });
+        local(g, ch, function () {
+          var dir = item.dir;
+          g.save(); g.scale(dir, 1);
+          g.fillStyle = '#2fbf71';
+          rr(g, -42, -11, 84, 22, 6); g.fill();
+          g.beginPath(); g.moveTo(-26, -11); g.lineTo(-18, -26); g.lineTo(14, -26); g.lineTo(24, -11); g.closePath(); g.fill();
+          g.fillStyle = '#bfe9ff';
+          g.beginPath(); g.moveTo(-20, -12); g.lineTo(-15, -22); g.lineTo(10, -22); g.lineTo(18, -12); g.closePath(); g.fill();
+          g.fillStyle = sim.powered ? '#ffcf3f' : '#fff6b0';
+          g.beginPath(); g.arc(38, -3, 4, 0, 7); g.fill();
+          g.strokeStyle = '#1f8f52'; g.lineWidth = 2; rr(g, -42, -11, 84, 22, 6); g.stroke();
+          g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText('\u26A1', -2, 1);
+          g.restore();
+        });
+        break;
+      }
+      case 'rope': {
+        if (item.burnt || !item.constraint) break;
+        var hb = item.held.bodies[0], pb = item.constraint.pointB;
+        var tx = hb.position.x + pb.x, ty = hb.position.y + pb.y;
+        g.strokeStyle = '#a0703c'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(tx, ty); g.stroke();
+        g.strokeStyle = 'rgba(80,50,20,0.5)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+        g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+        g.fillStyle = '#5b6478'; g.beginPath(); g.arc(s.x, s.y, 6, 0, 7); g.fill();
+        break;
+      }
     }
   }
 
+  function drawFace(g, b, r) {
+    var p = b.position, v = b.velocity, k = r / 18;
+    var lx = Math.max(-2, Math.min(2, v.x)) * k, ly = Math.max(-2, Math.min(2, v.y)) * k;
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(p.x - 6 * k, p.y - 2 * k, 5 * k, 0, 7); g.arc(p.x + 6 * k, p.y - 2 * k, 5 * k, 0, 7); g.fill();
+    g.fillStyle = '#23314d';
+    g.beginPath(); g.arc(p.x - 6 * k + lx, p.y - 2 * k + ly, 2.4 * k, 0, 7); g.arc(p.x + 6 * k + lx, p.y - 2 * k + ly, 2.4 * k, 0, 7); g.fill();
+    g.strokeStyle = '#23314d'; g.lineWidth = 1.8;
+    g.beginPath();
+    if (mode === 'won') g.arc(p.x, p.y + 5 * k, 5 * k, 0.1, Math.PI - 0.1); else g.arc(p.x, p.y + 6 * k, 3 * k, 0.2, Math.PI - 0.2);
+    g.stroke();
+  }
+
+  // Light beams: they fade with distance, and a magnifier squeezes them to a hot spot.
+  function drawBeams(g) {
+    var beams = sim.beams || [];
+    g.save();
+    beams.forEach(function (bm) {
+      bm.segs.forEach(function (sg) {
+        var dx = sg.b.x - sg.a.x, dy = sg.b.y - sg.a.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        var wAt = function (dist, p) { // half width of the beam at distance `dist` from the lamp
+          if (sg.focused && bm.focus) {
+            var fx = p.x - bm.focus.x, fy = p.y - bm.focus.y;
+            return Math.max(2, Math.min(22, Math.sqrt(fx * fx + fy * fy) * 0.16));
+          }
+          return 12 + dist * 0.02;
+        };
+        var steps = sg.focused ? 8 : 1;
+        for (var k = 0; k < steps; k++) {
+          var u0 = k / steps, u1 = (k + 1) / steps;
+          var p0 = { x: sg.a.x + dx * u0, y: sg.a.y + dy * u0 }, p1 = { x: sg.a.x + dx * u1, y: sg.a.y + dy * u1 };
+          var d0 = sg.from + len * u0, d1 = sg.from + len * u1;
+          var w0 = wAt(d0, p0), w1 = wAt(d1, p1);
+          var a0 = Math.max(0, 1 - d0 / C.LIGHT_RANGE), a1 = Math.max(0, 1 - d1 / C.LIGHT_RANGE);
+          var grd = g.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+          var boost = sg.focused ? 1.4 : 1;
+          grd.addColorStop(0, 'rgba(255,214,60,' + (0.55 * a0 * boost) + ')');
+          grd.addColorStop(1, 'rgba(255,214,60,' + (0.55 * a1 * boost) + ')');
+          g.fillStyle = grd;
+          g.beginPath();
+          g.moveTo(p0.x + nx * w0, p0.y + ny * w0); g.lineTo(p1.x + nx * w1, p1.y + ny * w1);
+          g.lineTo(p1.x - nx * w1, p1.y - ny * w1); g.lineTo(p0.x - nx * w0, p0.y - ny * w0);
+          g.closePath(); g.fill();
+        }
+      });
+      if (bm.hot) {
+        var r = 16 + Math.sin(t * 20) * 3;
+        var hg = g.createRadialGradient(bm.hot.x, bm.hot.y, 1, bm.hot.x, bm.hot.y, r);
+        hg.addColorStop(0, 'rgba(255,255,255,1)'); hg.addColorStop(0.4, 'rgba(255,200,60,0.9)'); hg.addColorStop(1, 'rgba(255,120,0,0)');
+        g.fillStyle = hg; g.beginPath(); g.arc(bm.hot.x, bm.hot.y, r, 0, 7); g.fill();
+      }
+    });
+    g.restore();
+  }
+
+  // Wires from every electric thing to the nearest power source.
+  function drawWires(g) {
+    var sources = [], users = [];
+    sim.items.forEach(function (it) {
+      if (it.type === 'solar' || it.type === 'battery') sources.push(it);
+      if (it.type === 'bulb' || it.type === 'motor' || it.type === 'car') users.push(it);
+    });
+    if (!sources.length || !users.length) return;
+    g.save();
+    g.lineWidth = 3; g.lineCap = 'round';
+    users.forEach(function (u) {
+      var up = u.bodies[0].position, best = null, bd = 1e9;
+      sources.forEach(function (sItem) {
+        var sp = sItem.bodies[0].position, d = Math.abs(sp.x - up.x) + Math.abs(sp.y - up.y);
+        if (d < bd) { bd = d; best = sp; }
+      });
+      g.strokeStyle = sim.powered ? 'rgba(255,190,40,0.9)' : 'rgba(60,70,90,0.45)';
+      g.setLineDash(sim.powered ? [8, 6] : [4, 6]);
+      g.lineDashOffset = sim.powered ? -t * 40 : 0;
+      var midY = Math.max(best.y, up.y) + 20;
+      g.beginPath(); g.moveTo(best.x, best.y);
+      g.bezierCurveTo(best.x, midY, up.x, midY, up.x, up.y);
+      g.stroke();
+    });
+    g.restore();
+  }
+
   function isTarget(item) {
-    return sim && (sim.target === item || (level.sandbox && (item.type === 'ball' || item.type === 'balloon')));
+    return sim && (sim.target === item || (level.sandbox && (item.type === 'ball' || item.type === 'balloon' || item.type === 'beachball' || item.type === 'basketball')));
   }
 
   function drawBall(g, b, r, c1, c2, face) {
@@ -957,18 +1242,6 @@
       g.fillStyle = 'rgba(255,255,255,0.6)';
       g.beginPath(); g.ellipse(-r / 3, -r / 2.4, r / 4, r / 6, -0.5, 0, 7); g.fill();
     });
-    if (face) { // eyes stay upright so the ball looks around
-      var p = b.position, v = b.velocity;
-      var lx = Math.max(-2, Math.min(2, v.x)), ly = Math.max(-2, Math.min(2, v.y));
-      g.fillStyle = '#fff';
-      g.beginPath(); g.arc(p.x - 6, p.y - 2, 5, 0, 7); g.arc(p.x + 6, p.y - 2, 5, 0, 7); g.fill();
-      g.fillStyle = '#23314d';
-      g.beginPath(); g.arc(p.x - 6 + lx, p.y - 2 + ly, 2.4, 0, 7); g.arc(p.x + 6 + lx, p.y - 2 + ly, 2.4, 0, 7); g.fill();
-      g.strokeStyle = '#23314d'; g.lineWidth = 1.8;
-      g.beginPath();
-      if (mode === 'won') g.arc(p.x, p.y + 5, 5, 0.1, Math.PI - 0.1); else g.arc(p.x, p.y + 6, 3, 0.2, Math.PI - 0.2);
-      g.stroke();
-    }
   }
 
   function drawBalloon(g, b, target) {

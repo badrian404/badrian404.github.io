@@ -37,7 +37,30 @@
     button:     { name: 'Button',     rotate: 90, icon: 'button' },
     gate:       { name: 'Gate',       rotate: 15, icon: 'gate' },
     seesaw:     { name: 'Seesaw',     rotate: 15, icon: 'seesaw' },
-    spikes:     { name: 'Spikes',     rotate: 90, icon: 'spikes' }
+    spikes:     { name: 'Spikes',     rotate: 90, icon: 'spikes' },
+    // Light & electricity
+    lamp:       { name: 'Lamp',       rotate: 15, icon: 'lamp' },
+    lens:       { name: 'Magnifier',  rotate: 15, icon: 'lens' },
+    solar:      { name: 'Solar Panel', rotate: 15, icon: 'solar' },
+    bulb:       { name: 'Light Bulb', rotate: 0,  icon: 'bulb' },
+    battery:    { name: 'Battery',    rotate: 0,  icon: 'battery' },
+    motor:      { name: 'Motor',      rotate: 15, flip: true, icon: 'motor' },
+    car:        { name: 'Electric Car', rotate: 0, flip: true, icon: 'car' },
+    // More balls
+    beachball:  { name: 'Beach Ball', rotate: 0,  icon: 'beachball' },
+    bouncy:     { name: 'Bouncy Ball', rotate: 0, icon: 'bouncy' },
+    steel:      { name: 'Steel Ball', rotate: 0,  icon: 'steel' },
+    basketball: { name: 'Basketball', rotate: 0,  icon: 'basketball' }
+  };
+
+  // Radius, weight and bounciness of every kind of ball.
+  var BALLS = {
+    ball:       { r: 18, density: 0.001,   friction: 0.05, frictionAir: 0.001,  restitution: 0.5 },
+    bowling:    { r: 24, density: 0.006,   friction: 0.08, frictionAir: 0.0005, restitution: 0.05 },
+    beachball:  { r: 30, density: 0.00025, friction: 0.1,  frictionAir: 0.015,  restitution: 0.75 },
+    bouncy:     { r: 12, density: 0.0015,  friction: 0.05, frictionAir: 0.001,  restitution: 0.95 },
+    steel:      { r: 16, density: 0.012,   friction: 0.05, frictionAir: 0.0005, restitution: 0.1 },
+    basketball: { r: 22, density: 0.0012,  friction: 0.08, frictionAir: 0.002,  restitution: 0.72 }
   };
 
   var SIZES = {
@@ -52,8 +75,22 @@
     wall: { w: 120, h: 20 },
     gate: { w: 120, h: 14 },
     spikes: { w: 120, h: 20 },
-    basket: { w: 130, h: 90 }
+    basket: { w: 130, h: 90 },
+    lamp: { w: 46, h: 34 },
+    lens: { w: 84, h: 12 },
+    solar: { w: 96, h: 14 },
+    bulb: { r: 16 },
+    battery: { w: 48, h: 28 },
+    motor: { r: 18, arm: 140 },
+    car: { w: 84, h: 22, wheel: 13 }
   };
+
+  var LIGHT_RANGE = 700;   // how far a lamp shines
+  var LENS_FOCUS = 140;    // a magnifier focuses light this far behind it
+  var HOT_RADIUS = 36;     // how close to the focus point counts as "hot"
+  var PANEL_NEED = 0.5;    // light a solar panel needs to make electricity
+  var MOTOR_SPEED = 0.1;   // radians per step
+  var CAR_SPEED = 0.25;    // wheel spin per step
 
   var TRAMPOLINE_BOUNCE = 15.5;   // px per step pushed off a trampoline
   var CONVEYOR_SPEED = 4.5;       // px per step along the belt
@@ -83,6 +120,8 @@
     this.pendingPresses = [];
     this.pendingSoft = [];
     this.pendingBelt = [];
+    this.beams = [];
+    this.powered = false;
 
     var walls = level.walls || {};
     var stat = { isStatic: true, friction: 0.4, restitution: 0.1 };
@@ -94,12 +133,16 @@
     for (i = 0; i < level.parts.length; i++) this.add(level.parts[i], true);
     for (i = 0; i < (placed || []).length; i++) this.add(placed[i], false);
 
+    // Ropes are tied to other parts, so they are made last.
+    for (i = 0; i < this.items.length; i++) if (this.items[i].type === 'rope') this._tieRope(this.items[i]);
+
     this.target = this.byId(level.target);
     this.goal = null;
     for (i = 0; i < this.items.length; i++) {
       if (this.items[i].goalRect) { this.goal = this.items[i]; break; }
     }
     this._hookEvents();
+    this.updateLight(false);
   }
 
   Sim.prototype.addRaw = function (body, meta) {
@@ -195,13 +238,69 @@
         b = Bodies.rectangle(x, y, s.w, s.h, { density: 0.0015, friction: 0.5, restitution: 0.05, angle: a });
         item.bodies.push(b);
         break;
-      case 'ball':
-        b = Bodies.circle(x, y, 18, { density: 0.001, friction: 0.05, frictionAir: 0.001, restitution: 0.5 });
+      case 'ball': case 'bowling': case 'beachball': case 'bouncy': case 'steel': case 'basketball': {
+        var bt = BALLS[t];
+        b = Bodies.circle(x, y, bt.r, { density: bt.density, friction: bt.friction, frictionAir: bt.frictionAir, restitution: bt.restitution });
+        item.radius = bt.r;
         item.bodies.push(b);
         break;
-      case 'bowling':
-        b = Bodies.circle(x, y, 24, { density: 0.006, friction: 0.08, frictionAir: 0.0005, restitution: 0.05 });
+      }
+      case 'lamp':
+        s = SIZES.lamp;
+        b = Bodies.rectangle(x, y, s.w, s.h, stat);
+        item.on = spec.on !== false;
         item.bodies.push(b);
+        break;
+      case 'lens':
+        s = SIZES.lens;
+        // Light goes through it and so do balls: it is a "sensor" body.
+        b = Bodies.rectangle(x, y, s.w, s.h, { isStatic: true, isSensor: true, angle: rad(spec.angle === undefined ? 90 : spec.angle) });
+        item.bodies.push(b);
+        break;
+      case 'solar':
+        s = SIZES.solar;
+        b = Bodies.rectangle(x, y, s.w, s.h, stat);
+        item.light = 0;
+        item.bodies.push(b);
+        break;
+      case 'bulb':
+        b = Bodies.circle(x, y, SIZES.bulb.r, { isStatic: true, friction: 0.5 });
+        item.powered = false;
+        item.bodies.push(b);
+        break;
+      case 'battery':
+        s = SIZES.battery;
+        b = Bodies.rectangle(x, y, s.w, s.h, stat);
+        item.bodies.push(b);
+        break;
+      case 'motor': {
+        s = SIZES.motor;
+        var mg = Body.nextGroup(true);
+        b = Bodies.circle(x, y, s.r, { isStatic: true, collisionFilter: { group: mg } });
+        var arm = Bodies.rectangle(x, y, s.arm, 12, { density: 0.02, friction: 0.5, restitution: 0.3, angle: a, collisionFilter: { group: mg } });
+        item.bodies.push(b, arm);
+        item.arm = arm;
+        item.holdAngle = a;
+        item.dir = spec.dir === -1 ? -1 : 1;
+        item.constraints.push(Constraint.create({ bodyA: arm, pointB: { x: x, y: y }, stiffness: 1, length: 0 }));
+        break;
+      }
+      case 'car': {
+        s = SIZES.car;
+        var cg = Body.nextGroup(true);
+        var wo = { collisionFilter: { group: cg }, friction: 0.9, density: 0.002, restitution: 0.1 };
+        b = Bodies.rectangle(x, y, s.w, s.h, { collisionFilter: { group: cg }, density: 0.002, friction: 0.4, chamfer: { radius: 6 } });
+        var w1 = Bodies.circle(x - 27, y + 13, s.wheel, wo), w2 = Bodies.circle(x + 27, y + 13, s.wheel, wo);
+        item.bodies.push(b, w1, w2);
+        item.wheels = [w1, w2];
+        item.dir = spec.dir === -1 ? -1 : 1;
+        item.constraints.push(Constraint.create({ bodyA: b, pointA: { x: -27, y: 13 }, bodyB: w1, stiffness: 1, length: 0 }));
+        item.constraints.push(Constraint.create({ bodyA: b, pointA: { x: 27, y: 13 }, bodyB: w2, stiffness: 1, length: 0 }));
+        break;
+      }
+      case 'rope':
+        // Tied up later in _tieRope (needs the thing it holds).
+        item.burnt = false;
         break;
       case 'balloon':
         b = Bodies.circle(x, y, 24, { density: 0.0005, friction: 0, frictionStatic: 0, frictionAir: 0.035, restitution: 0.3 });
@@ -219,10 +318,25 @@
     return item;
   };
 
+  Sim.prototype._tieRope = function (rope) {
+    var held = this.byId(rope.spec.holds);
+    if (!held || !held.bodies.length) return;
+    var hb = held.bodies[0];
+    var top = { x: 0, y: -(held.radius || (hb.bounds.max.y - hb.bounds.min.y) / 2) };
+    var ax = rope.spec.x, ay = rope.spec.y;
+    var len = Math.sqrt(Math.pow(hb.position.x + top.x - ax, 2) + Math.pow(hb.position.y + top.y - ay, 2));
+    rope.held = held;
+    rope.constraint = Constraint.create({ pointA: { x: ax, y: ay }, bodyB: hb, pointB: top, length: len, stiffness: 0.9, damping: 0.05 });
+    Composite.add(this.world, rope.constraint);
+  };
+
   Sim.prototype.dynamicBodies = function () {
     var out = [];
     var all = Composite.allBodies(this.world);
-    for (var i = 0; i < all.length; i++) if (!all[i].isStatic && all[i].gadget.type !== 'seesaw') out.push(all[i]);
+    for (var i = 0; i < all.length; i++) {
+      var t = all[i].gadget.type;
+      if (!all[i].isStatic && t !== 'seesaw' && t !== 'motor') out.push(all[i]);
+    }
     return out;
   };
 
@@ -244,6 +358,17 @@
   };
 
   Sim.prototype._applyForces = function () {
+    // Electric things run when the power is on.
+    for (var m = 0; m < this.items.length; m++) {
+      var it = this.items[m];
+      if (it.type === 'motor') {
+        if (this.powered) { Body.setAngularVelocity(it.arm, it.dir * MOTOR_SPEED); it.holdAngle = it.arm.angle; }
+        else { Body.setAngle(it.arm, it.holdAngle); Body.setAngularVelocity(it.arm, 0); }
+      } else if (it.type === 'car' && this.powered) {
+        Body.setAngularVelocity(it.wheels[0], it.dir * CAR_SPEED);
+        Body.setAngularVelocity(it.wheels[1], it.dir * CAR_SPEED);
+      }
+    }
     var bodies = this.dynamicBodies();
     var g = this.engine.gravity;
     for (var i = 0; i < bodies.length; i++) {
@@ -320,7 +445,7 @@
     Composite.remove(this.world, b);
     if (this.target === balloonItem && this.state === 'running') {
       this.state = 'lost';
-      this.message = 'Pop! The balloon hit the spikes.';
+      this.message = balloonItem.burntPop ? 'Pop! The hot light burst the balloon.' : 'Pop! The balloon hit the spikes.';
     }
   };
 
@@ -333,7 +458,8 @@
       var rx = body.position.x - tr.position.x, ry = body.position.y - tr.position.y;
       if (rx * n.x + ry * n.y < 0) { n.x = -n.x; n.y = -n.y; }
       var v = body.velocity, vn = v.x * n.x + v.y * n.y;
-      var target = TRAMPOLINE_BOUNCE * (body.gadget.type === 'bowling' ? 0.6 : 1);
+      var bt = body.gadget.type;
+      var target = TRAMPOLINE_BOUNCE * (bt === 'bowling' ? 0.6 : bt === 'steel' ? 0.7 : 1);
       if (vn < target) {
         Body.setVelocity(body, { x: v.x + n.x * (target - vn), y: v.y + n.y * (target - vn) });
         this.fx.push({ type: 'boing', x: body.position.x, y: body.position.y });
@@ -362,7 +488,7 @@
       var targets = btn.spec.triggers || null, list = [];
       for (j = 0; j < this.items.length; j++) {
         var cand = this.items[j];
-        if (targets ? targets.indexOf(cand.spec.id) >= 0 : (cand.type === 'gate' || cand.type === 'fan')) list.push(cand);
+        if (targets ? targets.indexOf(cand.spec.id) >= 0 : (cand.type === 'gate' || cand.type === 'fan' || cand.type === 'lamp')) list.push(cand);
       }
       for (j = 0; j < list.length; j++) {
         var tItem = list[j];
@@ -374,10 +500,123 @@
         } else if (tItem.type === 'fan') {
           tItem.on = !tItem.on;
           this.fx.push({ type: 'whoosh', x: tItem.spec.x, y: tItem.spec.y });
+        } else if (tItem.type === 'lamp') {
+          tItem.on = !tItem.on;
+          this.fx.push({ type: 'click', x: tItem.spec.x, y: tItem.spec.y });
         }
       }
     }
     this.pendingPresses.length = 0;
+  };
+
+  // ---------- light & electricity ----------
+  // Where does a ray from `o` going `d` first hit something? Returns {t, body, lens}.
+  Sim.prototype._ray = function (o, d, maxT, skipItem, usedLens) {
+    var best = null, all = Composite.allBodies(this.world);
+    for (var i = 0; i < all.length; i++) {
+      var body = all[i], g = body.gadget;
+      if (g === skipItem || g === usedLens) continue;
+      var isLens = g.type === 'lens';
+      if (body.isSensor && !isLens) continue;
+      var v = body.vertices;
+      for (var k = 0; k < v.length; k++) {
+        var p1 = v[k], p2 = v[(k + 1) % v.length];
+        var ex = p2.x - p1.x, ey = p2.y - p1.y;
+        var den = d.x * ey - d.y * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        var wx = p1.x - o.x, wy = p1.y - o.y;
+        var tt = (wx * ey - wy * ex) / den;
+        var u = (wx * d.y - wy * d.x) / den;
+        if (tt > 0.5 && tt <= maxT && u >= 0 && u <= 1 && (!best || tt < best.t)) best = { t: tt, body: body, lens: isLens };
+      }
+    }
+    return best;
+  };
+
+  function distToSeg(p, a, b) {
+    var dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+    var u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+    var qx = a.x + u * dx - p.x, qy = a.y + u * dy - p.y;
+    return Math.sqrt(qx * qx + qy * qy);
+  }
+
+  // Trace every lamp's beam, light up solar panels, burn ropes, then switch power.
+  Sim.prototype.updateLight = function (live) {
+    var i, it, beams = [];
+    for (i = 0; i < this.items.length; i++) if (this.items[i].type === 'solar') this.items[i].light = 0;
+    for (i = 0; i < this.items.length; i++) {
+      var lamp = this.items[i];
+      if (lamp.type !== 'lamp' || !lamp.on) continue;
+      var lb = lamp.bodies[0], a = lb.angle;
+      var d = { x: Math.cos(a), y: Math.sin(a) };
+      var start = { x: lb.position.x + d.x * 26, y: lb.position.y + d.y * 26 };
+      var beam = { segs: [], focus: null, hot: null, hit: null, lamp: lamp };
+      var traveled = 0, remaining = LIGHT_RANGE, usedLens = null, focusAt = 0;
+      for (var pass = 0; pass < 3; pass++) {
+        var hit = this._ray(start, d, remaining, lamp, usedLens);
+        if (hit && hit.lens && !usedLens) {
+          var P = { x: start.x + d.x * hit.t, y: start.y + d.y * hit.t };
+          beam.segs.push({ a: start, b: P, from: traveled, to: traveled + hit.t, focused: false });
+          traveled += hit.t; remaining -= hit.t;
+          usedLens = hit.body.gadget;
+          beam.lensPoint = P;
+          beam.focus = { x: P.x + d.x * LENS_FOCUS, y: P.y + d.y * LENS_FOCUS };
+          focusAt = traveled + LENS_FOCUS;
+          start = P;
+          continue;
+        }
+        if (hit && hit.lens) { // a second lens: just shine through it
+          usedLens = usedLens || hit.body.gadget;
+        }
+        var len = hit && !hit.lens ? hit.t : remaining;
+        var end = { x: start.x + d.x * len, y: start.y + d.y * len };
+        beam.segs.push({ a: start, b: end, from: traveled, to: traveled + len, focused: !!beam.focus });
+        traveled += len;
+        if (hit && !hit.lens) {
+          var intensity = Math.max(0, 1 - traveled / LIGHT_RANGE);
+          var hot = false;
+          if (beam.focus) {
+            var fdx = end.x - beam.focus.x, fdy = end.y - beam.focus.y;
+            if (Math.sqrt(fdx * fdx + fdy * fdy) < HOT_RADIUS) { hot = true; intensity = 2; }
+          }
+          beam.hit = { body: hit.body, point: end, intensity: intensity, hot: hot };
+          if (hot) beam.hot = end;
+        }
+        if (beam.focus && !beam.hot && traveled >= focusAt) beam.hot = beam.focus; // focus point in open air
+        break;
+      }
+      beams.push(beam);
+
+      if (beam.hit) {
+        var hg = beam.hit.body.gadget;
+        if (hg.type === 'solar') hg.light = Math.max(hg.light, beam.hit.intensity);
+        if (live && beam.hit.hot && hg.type === 'balloon') { hg.burntPop = true; this._pop(hg); }
+      }
+      if (live && beam.hot) {
+        for (var r = 0; r < this.items.length; r++) {
+          var rope = this.items[r];
+          if (rope.type !== 'rope' || rope.burnt || !rope.constraint) continue;
+          var hb = rope.held.bodies[0], pb = rope.constraint.pointB;
+          var tip = { x: hb.position.x + pb.x, y: hb.position.y + pb.y };
+          if (distToSeg(beam.hot, { x: rope.spec.x, y: rope.spec.y }, tip) < 18) {
+            rope.burnt = true;
+            Composite.remove(this.world, rope.constraint);
+            this.fx.push({ type: 'burn', x: beam.hot.x, y: beam.hot.y });
+          }
+        }
+      }
+    }
+    this.beams = beams;
+
+    // Power: any battery, or any solar panel with enough light.
+    var power = false;
+    for (i = 0; i < this.items.length; i++) {
+      it = this.items[i];
+      if (it.type === 'battery' || (it.type === 'solar' && it.light >= PANEL_NEED)) { power = true; break; }
+    }
+    if (live && power !== this.powered) this.fx.push({ type: power ? 'powerOn' : 'powerOff' });
+    this.powered = power;
+    for (i = 0; i < this.items.length; i++) if (this.items[i].type === 'bulb') this.items[i].powered = power;
   };
 
   Sim.prototype.start = function () { this.state = 'running'; };
@@ -386,15 +625,24 @@
     if (this.state === 'build') return;
     Engine.update(this.engine, STEP_MS);
     this.frame++;
+    this.updateLight(this.state === 'running');
     if (this.state !== 'running') return;
 
     // Goal check: the target must stay inside the goal for half a second.
     var t = this.target, g = this.goal;
-    if (t && g && !t.popped) {
+    if (t && t.type === 'bulb') {
+      // Light-bulb goal: keep it lit for half a second.
+      this.goalFrames = t.powered ? this.goalFrames + 1 : 0;
+      if (this.goalFrames >= 30) {
+        this.state = 'won';
+        this.fx.push({ type: 'win', x: t.spec.x, y: t.spec.y });
+      }
+    } else if (t && g && !t.popped) {
       var p = t.bodies[0].position, r = g.goalRect;
       if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) this.goalFrames++;
       else this.goalFrames = 0;
-      if (this.goalFrames >= 30) {
+      // A goal marked "touch" only needs to be reached once (for things flying past it).
+      if (this.goalFrames >= (g.spec.touch ? 1 : 30)) {
         this.state = 'won';
         this.fx.push({ type: 'win', x: p.x, y: p.y });
       }
@@ -440,7 +688,8 @@
 
   return {
     W: W, H: H, GROUND: GROUND, PARTS: PARTS, SIZES: SIZES, STEP_MS: STEP_MS,
-    WIND_LENGTH: WIND_LENGTH, WIND_WIDTH: WIND_WIDTH,
+    WIND_LENGTH: WIND_LENGTH, WIND_WIDTH: WIND_WIDTH, BALLS: BALLS,
+    LIGHT_RANGE: LIGHT_RANGE, LENS_FOCUS: LENS_FOCUS, PANEL_NEED: PANEL_NEED,
     Sim: Sim, runHeadless: runHeadless, Matter: Matter
   };
 });

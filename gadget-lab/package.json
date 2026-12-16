@@ -4,7 +4,7 @@
   "description": "A kid-friendly physics puzzle game inspired by The Incredible Machine",
   "main": "js/core.js",
   "scripts": {
-    "test": "node tools/check.js",
+    "test": "node tools/check.js && node tools/mechanics.js",
     "start": "python3 -m http.server 8000"
   },
   "author": "",

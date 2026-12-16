@@ -567,6 +567,162 @@
         { type: 'trampoline', x: 280, y: 190, angle: 15 },
         { type: 'fan', x: 480, y: 540, angle: 0 }
       ]
+    },
+    {
+      name: 'Lights On!',
+      goal: 'Light up the bulb! Solar panels turn light into electricity.',
+      tip: 'Put the solar panel in the lamp’s beam, close to the lamp.',
+      target: 'bulb',
+      parts: [
+        { type: 'lamp', x: 80, y: 300, angle: 0 },
+        { type: 'wall', x: 470, y: 300, w: 24, h: 220 },
+        { type: 'wall', x: 820, y: 200, w: 140, h: 16 },
+        { type: 'bulb', id: 'bulb', x: 820, y: 168 }
+      ],
+      tools: { solar: 1 },
+      solution: [{ type: 'solar', x: 420, y: 330, angle: 60 }]
+    },
+    {
+      name: 'Focus!',
+      goal: 'The solar panel is too far from the lamp. Make the light stronger!',
+      tip: 'A magnifier squeezes light into a bright spot. Put the spot on the panel.',
+      target: 'bulb',
+      parts: [
+        { type: 'lamp', x: 80, y: 300, angle: 0 },
+        { type: 'solar', x: 720, y: 300, angle: 90 },
+        { type: 'wall', x: 860, y: 200, w: 120, h: 16 },
+        { type: 'bulb', id: 'bulb', x: 860, y: 168 }
+      ],
+      tools: { lens: 1 },
+      solution: [{ type: 'lens', x: 560, y: 290, angle: 75 }]
+    },
+    {
+      name: 'Burn the Rope',
+      goal: 'The ball is hanging on a rope. Burn the rope to drop it!',
+      tip: 'Plain light is not hot enough. Focus the beam right on the rope.',
+      target: 'ball',
+      parts: [
+        { type: 'lamp', x: 70, y: 150, angle: 0 },
+        { type: 'ball', id: 'ball', x: 600, y: 300 },
+        { type: 'rope', x: 600, y: 30, holds: 'ball' },
+        { type: 'wall', x: 660, y: 400, w: 200, h: 16, angle: 20 },
+        { type: 'basket', x: 870, y: 570, w: 170, h: 90 }
+      ],
+      tools: { lens: 1 },
+      solution: [{ type: 'lens', x: 470, y: 140, angle: 90 }]
+    },
+    {
+      name: 'Electric Car',
+      goal: 'Power up the car so it pushes the ball into the basket!',
+      tip: 'The car runs on electricity. Catch the lamp’s light with a solar panel.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 300, y: 450, w: 600, h: 240 },
+        { type: 'car', x: 120, y: 304 },
+        { type: 'ball', id: 'ball', x: 520, y: 312 },
+        { type: 'lamp', x: 950, y: 120, angle: 180 },
+        { type: 'basket', x: 720, y: 570, w: 160, h: 90 }
+      ],
+      tools: { solar: 1 },
+      solution: [{ type: 'solar', x: 660, y: 110, angle: 90 }]
+    },
+    {
+      name: 'Bouncy Castle',
+      goal: 'This little ball is SUPER bouncy. Bounce it into the high basket!',
+      tip: 'A tilted plank changes which way the ball bounces.',
+      target: 'b',
+      parts: [
+        { type: 'bouncy', id: 'b', x: 100, y: 60 },
+        { type: 'wall', x: 790, y: 440, w: 300, h: 16 },
+        { type: 'basket', x: 800, y: 432, w: 170, h: 70 }
+      ],
+      tools: { plank: 1 },
+      solution: [{ type: 'plank', x: 100, y: 160, angle: 45 }]
+    },
+    {
+      name: 'Beach Day',
+      goal: 'Beach balls are big and light. Blow it all the way to the basket!',
+      tip: 'A fan behind the beach ball sends it flying.',
+      target: 'b',
+      parts: [
+        { type: 'wall', x: 130, y: 250, w: 260, h: 16 },
+        { type: 'beachball', id: 'b', x: 160, y: 212 },
+        { type: 'wall', x: 480, y: 450, w: 24, h: 240 },
+        { type: 'basket', x: 820, y: 570, w: 180, h: 90 }
+      ],
+      tools: { fan: 1 },
+      solution: [{ type: 'fan', x: 90, y: 210, angle: 0 }]
+    },
+    {
+      name: 'Lamp Switch',
+      goal: 'The lamp is off! Switch it on to light the bulb.',
+      tip: 'Roll the heavy steel ball onto the red button.',
+      target: 'bulb',
+      parts: [
+        { type: 'lamp', id: 'lamp', x: 80, y: 250, angle: 0, on: false },
+        { type: 'solar', x: 330, y: 250, angle: 90 },
+        { type: 'wall', x: 620, y: 150, w: 120, h: 16 },
+        { type: 'bulb', id: 'bulb', x: 620, y: 118 },
+        { type: 'steel', id: 's', x: 200, y: 40 },
+        { type: 'button', id: 'btn', x: 640, y: 564, triggers: ['lamp'] }
+      ],
+      tools: { plank: 1 },
+      solution: [{ type: 'plank', x: 210, y: 360, angle: 45 }]
+    },
+    {
+      name: 'Motor Whack',
+      goal: 'Use an electric motor to whack the ball over the wall!',
+      tip: 'Put the motor where the ball stops. Tap it to change which way it spins.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 120, y: 330, w: 260, h: 16, angle: 25 },
+        { type: 'ball', id: 'ball', x: 40, y: 270 },
+        { type: 'lamp', x: 60, y: 90, angle: 0 },
+        { type: 'solar', x: 250, y: 90, angle: 90 },
+        { type: 'wall', x: 500, y: 450, w: 24, h: 240 },
+        { type: 'basket', x: 790, y: 570, w: 180, h: 90 }
+      ],
+      tools: { motor: 1 },
+      solution: [{ type: 'motor', x: 330, y: 420, angle: 15, dir: 1 }]
+    },
+    {
+      name: 'Steel Drop',
+      goal: 'Drop the steel ball on the seesaw to launch the basketball up to the star!',
+      tip: 'Burn the rope with focused light. The steel ball must land on the high end.',
+      target: 'bb',
+      parts: [
+        { type: 'lamp', x: 70, y: 100, angle: 0 },
+        { type: 'steel', id: 's', x: 600, y: 160 },
+        { type: 'rope', x: 600, y: 30, holds: 's' },
+        { type: 'seesaw', id: 'saw', x: 500, y: 522, angle: -20 },
+        { type: 'wall', x: 370, y: 555, w: 12, h: 30 },
+        { type: 'basketball', id: 'bb', x: 412, y: 512 },
+        { type: 'goal', x: 410, y: 230, w: 200, h: 150, touch: true }
+      ],
+      tools: { lens: 1 },
+      solution: [{ type: 'lens', x: 470, y: 100, angle: 105 }]
+    },
+    {
+      name: 'Power Plant',
+      goal: 'The biggest power machine! Get the red ball into the basket.',
+      tip: 'Burn the rope, the steel ball hits the button, the second lamp turns on... catch its light!',
+      target: 'ball',
+      parts: [
+        { type: 'lamp', x: 70, y: 100, angle: 0 },
+        { type: 'steel', id: 's', x: 560, y: 160 },
+        { type: 'rope', x: 560, y: 30, holds: 's' },
+        { type: 'button', id: 'btn', x: 560, y: 564, triggers: ['lampB'] },
+        { type: 'lamp', id: 'lampB', x: 950, y: 300, angle: 180, on: false },
+        { type: 'wall', x: 190, y: 500, w: 380, h: 140 },
+        { type: 'car', x: 80, y: 404 },
+        { type: 'ball', id: 'ball', x: 330, y: 412 },
+        { type: 'basket', x: 460, y: 570, w: 120, h: 90 }
+      ],
+      tools: { lens: 1, solar: 1 },
+      solution: [
+        { type: 'lens', x: 430, y: 110, angle: 90 },
+        { type: 'solar', x: 720, y: 280, angle: 45 }
+      ]
     }
 
   ];
