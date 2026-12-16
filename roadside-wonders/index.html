@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadside Wonders</title>
+<meta name="description" content="A treasure hunt for passengers. Your real drive becomes a toy-world map full of animals, gems and secret facts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 94L10 40 28 14h44l18 26z' fill='%231fb6d9'/%3E%3Cpath d='M28 14h44l-8 26H36z' fill='%23b9f1ff'/%3E%3Cpath d='M64 40h26L50 94z' fill='%230b7fa0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&family=Titan+One&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<div id="map"></div>
+<div id="car"></div>
+<canvas id="fx"></canvas>
+
+<header class="hud">
+  <div class="sign brown" id="rank"><b id="rankName">Backseat Scout</b><span class="bar"><i id="rankBar"></i></span><small id="rankNext"></small></div>
+  <div class="tools">
+    <button id="bBook" class="sign blue"><svg viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></svg><span>Collection</span><b id="bookN">0</b></button>
+    <button id="bVoice" class="sign blue ico" hidden aria-pressed="false" aria-label="Read finds aloud"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H11l-5 4v-4H4zM8 8.5h8M8 12h5"/></svg></button>
+    <button id="bSound" class="sign blue ico" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9q2 3 0 6M18.5 6.5q4 5.5 0 11"/></svg></button>
+    <button id="bMenu" class="sign blue ico" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4z"/></svg></button>
+  </div>
+</header>
+
+<div id="radar" class="hud" hidden><i></i><div><b id="radWhat"></b><span id="radWhere"></span></div></div>
+<div id="toast" class="sign" role="status"></div>
+
+<section id="dash" class="hud">
+  <div class="limit"><small>Speed</small><b id="sSpeed">0</b><small>mph</small></div>
+  <dl class="sign green">
+    <div><dt>This trip</dt><dd><b id="sMiles">0.0</b> mi</dd></div>
+    <div><dt>Average</dt><dd><b id="sAvg">0</b> mph</dd></div>
+    <div><dt>Treasures</dt><dd><b id="sTre">0</b></dd></div>
+    <div><dt>Animals</dt><dd><b id="sAni">0</b></dd></div>
+  </dl>
+</section>
+
+<div id="turns" class="hud" hidden>
+  <button id="tL" class="sign green" aria-label="Turn left next"><svg viewBox="0 0 24 24"><path d="M18 20V11q0-3-3-3H5M9.5 3.5L5 8l4.5 4.5"/></svg></button>
+  <button id="tR" class="sign green" aria-label="Turn right next"><svg viewBox="0 0 24 24"><path d="M6 20V11q0-3 3-3h10M14.5 3.5L19 8l-4.5 4.5"/></svg></button>
+</div>
+
+<article id="card" hidden aria-live="polite">
+  <div class="hero"><div class="rays"></div><img id="cImg" alt=""><span id="cTag"></span></div>
+  <div class="txt">
+    <h2 id="cName"></h2><p id="cKind"></p>
+    <p id="cFact"></p>
+    <div id="cStoryBox"><h3 id="cStoryH"></h3><p id="cStory"></p></div>
+  </div>
+  <div class="row"><button id="cClose" class="sign green">Keep exploring</button><button id="cRead" class="sign blue" hidden>Read it to me</button></div>
+  <i id="cTimer"></i>
+</article>
+
+<main id="menu">
+  <div class="board sign green">
+    <h1>Roadside Wonders</h1>
+    <p>Animals and treasures are hiding along the road. Drive past one to catch it, then open it to find out its secret.</p>
+    <div class="garage">
+      <div><span id="lPaint">Our car's color</span><div id="paints" role="radiogroup" aria-labelledby="lPaint"></div></div>
+      <label for="plateIn">License plate<input id="plateIn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="GO FIND"></label>
+    </div>
+    <div class="row"><button id="goReal" class="sign yellow">Start our real drive</button><button id="goPlay" class="sign">Practice drive</button></div>
+    <p id="menuMsg" class="note">Real drives follow your car with GPS. The practice drive is a pretend island you can play anywhere.</p>
+    <p class="note safe"><b>For passengers only.</b> The driver watches the road. Everything is caught automatically, and nothing rewards going faster.</p>
+  </div>
+</main>
+
+<section id="book" hidden aria-label="Collection">
+  <header><h2>Our collection</h2><button id="bkClose" class="sign green">Back to the road</button></header>
+  <nav id="tabs" role="tablist"></nav>
+  <div id="pane"></div>
+</section>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/content.js"></script>
+<script src="js/art.js"></script>
+<script src="js/island.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
