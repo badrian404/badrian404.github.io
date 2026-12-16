@@ -14,6 +14,8 @@ Live at **https://badrian404.github.io/roadside-wonders/**
   three animals that run along behind it. Change them in the garage.
 - Trips, miles and the collection are saved in that browser only (`localStorage`). The game never
   uploads the car's position, but map pieces for the area are fetched from OpenFreeMap.
+- **Reset all achievements**, at the bottom of the Trip log, clears finds, ranks, miles and gear for both real and
+  practice drives. Paint, plate and sound settings stay.
 - Hunts and milestones come at random, after 2 to 5 minutes of driving each (25 to 60 seconds in practice).
   Change `WAIT` in `js/game.js`. Going faster does not earn more finds, and nothing new appears while parked.
 - When you change a script or the stylesheet, raise the `?v=` number in `index.html` so cars load the new one.
