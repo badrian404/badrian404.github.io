@@ -1,5 +1,7 @@
 @font-face { font-family: Tektur; src: url(fonts/tektur-latin-wght-normal.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: Saira; src: url(fonts/saira-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Tektur; src: url(fonts/tektur-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 400 900; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB; }
+@font-face { font-family: Saira; src: url(fonts/saira-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB; }
 :root {
   color-scheme: dark;
   --ink: #080418; --glass: #0a0520d9; --text: #f6f1ff; --soft: #c5b9e6;
@@ -69,8 +71,15 @@ h1, h2, h3, b { font-family: Tektur, sans-serif; }
 .big, .alt { min-height: 52px; padding: 10px 22px; font-weight: 700; font-size: 18px; }
 .big { background: var(--a); color: #18041a; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); } .big:hover { background: #ff62a6; }
 .alt { background: #150b33e6; box-shadow: inset 0 0 0 2px #6d57b0; } .alt:hover { box-shadow: inset 0 0 0 2px var(--b); }
-.link { color: var(--b); text-decoration: underline; text-underline-offset: 4px; min-height: 44px; margin-right: 20px; }
+.link { color: var(--b); text-decoration: underline; text-underline-offset: 4px; min-height: 44px; }
 .bar { height: 12px; background: #ffffff24; margin-bottom: 10px; } .bar i { display: block; height: 100%; width: 0; background: var(--gold); }
+
+/* the one rule worth a picture: the number is the block's left edge */
+.box.wide { width: min(470px, 100%); } .box .rule, .rule { color: var(--text); font-size: 18px; } #loadLesson { display: grid; gap: 8px; margin-bottom: 4px; }
+.lesson { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .lesson figure { margin: 0; padding: 10px; background: #150b33; text-align: center; } .lesson canvas { display: block; width: 100%; height: 150px; margin: 6px 0; }
+.lesson figcaption { font: 800 clamp(15px, 4.5vw, 21px)/1.2 Tektur, sans-serif; white-space: nowrap; color: var(--gold); } .lesson small { color: var(--soft); font-size: 15px; }
+ul { margin: 0 0 12px; padding-left: 20px; color: var(--soft); } li { margin: 0 0 6px; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
 
 #title { display: grid; align-items: center; background: linear-gradient(90deg, #080418f2 0%, #080418d9 34%, #08041800 60%); padding: 24px clamp(20px, 6vw, 110px); pointer-events: none; }
 #title button { pointer-events: auto; }

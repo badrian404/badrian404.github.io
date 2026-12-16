@@ -1,9 +1,9 @@
 // Microphone → words. Two engines behind one face:
 //  device:  a small recogniser that runs on this machine and only knows the game's words (default)
 //  browser: the browser's own dictation, where it exists (Chrome, Edge, Safari)
-import { grammar } from './commander.js';
+import { WORDS, grammar } from './lang.js';
 
-const MODEL = new URL('../voice/model-en-v1.tar.gz', import.meta.url).href;
+const model = (lang) => new URL('../voice/' + WORDS[lang].model, import.meta.url).href;
 const WORKER = new URL('../voice/vosk-worker.js', import.meta.url).href;
 const WORKLET = new URL('../voice/mic-worklet.js', import.meta.url).href;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -24,7 +24,11 @@ export class Voice {
     this.behind = 0;
     this.lagged = false;
     this.ready = null;
+    this.lang = 'en';
   }
+
+  // The recogniser knows one language at a time. A running mic has to be started again by the caller.
+  setLang(lang) { if (lang !== this.lang) { this.lang = lang; this.dropDevice(); } }
 
   set(state, info = {}) { this.state = state; this.onState(state, info); }
   get on() { return this.state === 'on'; }
@@ -109,7 +113,7 @@ export class Voice {
         else if (m.event === 'load') {
           if (!m.result) return rej(new Error('load'));
           this.set('loading', { pct: 1 });
-          w.postMessage({ action: 'create', recognizerId: 'v', sampleRate: rate, grammar: JSON.stringify(grammar()) });
+          w.postMessage({ action: 'create', recognizerId: 'v', sampleRate: rate, grammar: JSON.stringify(grammar(this.lang)) });
           // A moment of silence proves the recogniser is built and warm before anyone speaks to it.
           this.warm = () => { this.warm = null; this.recReady = true; res(); };
           this.behind = 1;
@@ -125,7 +129,7 @@ export class Voice {
         }
       };
       w.postMessage({ action: 'set', key: 'logLevel', value: -2 });
-      w.postMessage({ action: 'load', modelUrl: MODEL });
+      w.postMessage({ action: 'load', modelUrl: model(this.lang) });
     }));
   }
   dropDevice() { this.worker?.terminate(); this.worker = null; this.ready = null; this.recReady = false; }
@@ -134,7 +138,7 @@ export class Voice {
     const android = /Android/i.test(navigator.userAgent);
     if (android) { this.stream?.getTracks().forEach((t) => t.stop()); this.stream = null; } // only one listener may hold the mic there
     const r = (this.rec = new SR());
-    r.lang = 'en-US'; r.interimResults = true; r.continuous = !android; r.maxAlternatives = 1;
+    r.lang = WORDS[this.lang].tag; r.interimResults = true; r.continuous = !android; r.maxAlternatives = 1;
     let lastFinal = '', lastAt = 0, quick = 0, began = 0;
     r.onstart = () => { began = Date.now(); };
     r.onresult = (e) => {

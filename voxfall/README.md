@@ -10,18 +10,26 @@ the browser menu and then opens offline. Keys and touch work too.
 
 ## What you can say
 
-| Say | What happens |
-| --- | --- |
-| "Spin four", "flip seven" | Turn once, go to that column, drop |
-| "Flat eight", "tall two" | Lie down or stand up, whichever way fits best there |
-| "Six" | Move without turning |
-| "Double three", "back three" | Turn twice, or turn the other way |
-| "Other" | Turn upside down |
-| "Left", "right two" | Nudge |
-| "Flat eight drop" (or "slam") | Skip the pause and slam down |
-| "Spin four next flat eight" | Call this block and the one after it |
-| "Wait", "hold", "pause", "resume", "again" | Hover, swap out, stop, go on, replay |
-| "Buster", "laser four", "bomb", "freeze", "morph" | Use a perk |
+The number is always the column for the block's **left edge**. Say "three" and the left-most part of the block
+lands in column 3; the rest reaches to the right. Near the right wall the block slides in until it fits.
+
+The game opens in the browser's language (English or Polish) and listens for that language. Change it on the
+title screen or in Settings.
+
+| English | Polski | What happens |
+| --- | --- | --- |
+| "Flip four" | „Obróć cztery” | Turn once, left edge on 4, drop |
+| "Flat eight" | „Płasko osiem” | Lie down, whichever way fits best there |
+| "Tall two" | „Pion dwa” | Stand up |
+| "Six" | „Sześć” | Move without turning |
+| "Double three", "back three" | „Podwójnie trzy”, „wstecz trzy” | Turn twice, or the other way |
+| "Other" | „Odwrotnie” | Turn upside down |
+| "Left", "right two" | „Lewo”, „prawo dwa” | Nudge |
+| "Flat eight drop" (or "slam") | „Płasko osiem spadaj” (or „zrzuć”) | Skip the pause and slam down |
+| "Flip four next flat eight" | „Obróć cztery potem płasko osiem” | Call this block and the one after it |
+| "Wait", "hold" | „Czekaj”, „zachowaj” | Hover, swap out |
+| "Pause", "resume", "again" | „Pauza”, „graj”, „jeszcze” | Stop, go on, replay |
+| "Buster", "laser four", "bomb", "freeze", "morph" | „Taran”, „laser cztery”, „bomba”, „lód”, „przemiana” | Use a perk |
 
 ## How the pace works
 
@@ -34,13 +42,14 @@ the browser menu and then opens offline. Keys and touch work too.
 
 Speech is recognised on the device by [Vosk](https://alphacephei.com/vosk/), limited to the game's own words.
 That is why it is quick, ignores chatter, and works in browsers with no speech recognition of their own. The
-voice pack (28 MB) is downloaded on first use and kept by the browser. "Browser dictation" in Settings uses the
+voice pack (28 MB English, 31 MB Polish) is downloaded on first use and kept by the browser. "Browser dictation" in Settings uses the
 browser's recogniser instead, which may send audio to the browser's maker.
 
 ## Files
 
 - `js/game.js` rules, perks, scoring, pace (no DOM)
-- `js/commander.js` words to moves, and the word list
+- `js/commander.js` words to moves
+- `js/lang.js` every spoken word and every text, per language
 - `js/voice.js` microphone and recognisers
 - `js/render.js`, `js/sound.js` city, blocks, effects; synthesised music
 - `js/main.js` screens, keys, touch, warm-up
@@ -50,12 +59,13 @@ browser's recogniser instead, which may send audio to the browser's maker.
 To run it locally, serve the folder (`python3 -m http.server`) and open `http://localhost:8000/`. Browsers only
 allow the microphone on `https://` or `localhost`. When you change files, raise `CACHE` in `sw.js`.
 
-To add a word, put it in both `commander.js` (`grammar()` and the tables at the top) and the model: the bundled
-model's word list was cut down to the game's words, so a new one has to be added from the original
-`vosk-model-small-en-us-0.15`.
+To add a word or a language, edit `js/lang.js` and the matching model in `voice/`. The bundled models' word lists
+were cut down to the game's words, so a new word has to be added from the original Vosk model. Polish also lists
+everyday words under `noise`: the recogniser hears chatter as those, and the game ignores them. Check that none of
+them sounds like a command.
 
 ## Credits
 
-- Vosk small English model 0.15, Alpha Cephei, Apache 2.0. Language model and word list removed, pause lengths shortened.
+- Vosk small English model 0.15 and small Polish model 0.22, Alpha Cephei, Apache 2.0. Language model and word list removed, pause lengths shortened.
 - [vosk-browser](https://github.com/ccoreilly/vosk-browser) 0.0.8, Ciaran O'Reilly, Apache 2.0. Worker extracted and lightly modified (see the note at the top of the file).
 - Fonts: Tektur and Saira, SIL Open Font License 1.1.

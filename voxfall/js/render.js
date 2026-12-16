@@ -26,7 +26,8 @@ export class View {
     this.parts = []; this.rings = []; this.words = []; this.trails = []; this.beams = []; this.cars = []; this.drops = []; this.signs = [];
     this.tiles = new Map(); this.glows = new Map();
     this.shake = 0; this.glitch = 0; this.flare = 0; this.bolts = null; this.sweep = null; this.overT = -1;
-    this.district = 0; this.calm = false; this.q = 1; this.slowT = 0; this.t = 0; this.fade = 0;
+    this.district = 0; this.calm = false; this.txt = null; // effect captions, set by main
+    this.q = 1; this.slowT = 0; this.t = 0; this.fade = 0;
   }
 
   layout(W, H, well) {
@@ -250,11 +251,11 @@ export class View {
         }));
         const mid = e.rows.reduce((a, b) => a + b, 0) / e.rows.length + 0.5;
         this.rows = { rows: e.rows, cells: e.cells, bust, d: bust ? 0.62 : 0.42 };
-        if (bust) { this.kick(0.5); this.say('Line Buster', 5, mid - 1.6, '#ffe9a8', 1.25); }
+        if (bust) { this.kick(0.5); this.say(this.txt.perk.buster.name, 5, mid - 1.6, '#ffe9a8', 1.25); }
         else {
-          const name = ['', '', 'Double', 'Triple', 'Blackout'][e.n];
-          if (e.n > 1) this.say((e.b2b ? 'Back to back ' : '') + name, 5, mid - 1.4, e.n === 4 ? '#ffffff' : A[1], e.n === 4 ? 1.7 : 1.15, 1.4);
-          if (e.combo > 0) this.say(`Combo ${e.combo + 1}`, 5, mid - 3.2, A[0], 0.95);
+          const T = this.txt, name = T.fx.multi[e.n];
+          if (e.n > 1) this.say((e.b2b ? T.fx.b2b + ' ' : '') + name, 5, mid - 1.4, e.n === 4 ? '#ffffff' : A[1], e.n === 4 ? 1.7 : 1.15, 1.4);
+          if (e.combo > 0) this.say(`${T.fx.combo} ${e.combo + 1}`, 5, mid - 3.2, A[0], 0.95);
           this.say(`+${e.pts}`, 5, mid + 0.4, '#ffffff', 0.85);
           if (e.n > 1) this.ring(5, mid, A[1], 5 + e.n * 2);
           this.kick(0.1 + e.n * 0.12);
@@ -268,7 +269,7 @@ export class View {
         this.spark(e.x + 0.5, e.y + 0.5, '#ffd27a', 40, { v: 2.2, life: 1.2 });
         this.ring(e.x + 0.5, e.y + 0.5, '#ffd27a', 7); this.ring(e.x + 0.5, e.y + 0.5, '#ff6b3d', 11, 0.7); this.kick(0.8); this.glitch = 0.25;
         break;
-      case 'flow': if (e.n > 1) this.say(`Flow ${e.n}`, 5, 4.4, A[1], 0.8, 0.8); break;
+      case 'flow': if (e.n > 1) this.say(`${this.txt.fx.flow} ${e.n}`, 5, 4.4, A[1], 0.8, 0.8); break;
       case 'perk': this.ring(5, 12, '#ffe066', 9, 0.7); this.spark(5, 12, '#ffe066', 30, { v: 1.4, g: 4 }); break;
       case 'level': this.flare = Math.max(this.flare, 0.5); break;
       case 'useperk': if (e.id === 'morph') { this.glitch = 0.3; this.ring(game.leftCol() + 2, game.p.y + 1, COLOR.I, 5); } break;
@@ -327,7 +328,7 @@ export class View {
     if (this.shake > 0.005) { g.translate(R(-1, 1) * this.shake * s, R(-1, 1) * this.shake * s); this.shake *= Math.exp(-sec * 9); }
     this.well(g, game, ui, time);
     this.stack(g, game, sec);
-    if (game.p && this.overT < 0) this.active(g, game, time);
+    if (game.p && this.overT < 0) this.active(g, game, time, ui.guide);
     this.effects(g, game, sec, time);
     g.setTransform(1, 0, 0, 1, 0, 0);
 
@@ -422,7 +423,7 @@ export class View {
     g.fillRect(-k / 1.3, -k / 1.3, k * 1.54, k * 1.54); g.shadowBlur = 0; g.fillStyle = '#7a5200'; g.fillRect(-k * 0.35, -k * 0.35, k * 0.7, k * 0.7); g.restore();
   }
 
-  active(g, game, time) {
+  active(g, game, time, guide) {
     const p = game.p, s = this.s, sh = game.shape(), gy = game.ghostY(), c = COLOR[p.type];
     g.save(); g.beginPath(); g.rect(this.x0 - s, this.y0 - s * 0.6, s * (COLS + 2), s * (ROWS + 1)); g.clip();
     if (gy !== null && gy > p.y && game.state === 'play') { // landing spot
@@ -445,11 +446,42 @@ export class View {
       g.fillStyle = '#12060a'; g.beginPath(); g.arc(this.px(p.x + cx + 0.5), this.py(y + cy + 0.5), s * 0.3, 0, 7); g.fill();
       g.fillStyle = Math.sin(time * 14) > 0 ? '#ff3b4e' : '#ffd27a'; g.beginPath(); g.arc(this.px(p.x + cx + 0.5), this.py(y + cy + 0.5), s * 0.13, 0, 7); g.fill();
     }
+    if (guide && !p.committed) this.edge(g, this.px(p.x + sh.minX), this.py(y + Math.max(...sh.cells.filter((q) => q[0] === sh.minX).map((q) => q[1])) + 1), this.y0 + s * ROWS + s * 0.2, this.py(y + Math.min(...sh.cells.filter((q) => q[0] === sh.minX).map((q) => q[1]))), s);
     if (p.called && p.grace > 0 && !p.committed) { // how long you have to change your mind
       const w = sh.w * s * 0.8, x = this.px(p.x + sh.minX + sh.w / 2) - w / 2, yy = this.py(y + sh.maxY + 1) + s * 0.24;
       g.fillStyle = '#ffffff33'; g.fillRect(x, yy, w, s * 0.11); g.fillStyle = '#ffffff'; g.fillRect(x, yy, w * Math.min(1, p.grace / game.graceMs()), s * 0.11);
     }
     g.restore();
+  }
+
+  // Ties a block's left edge to the number you say.
+  edge(g, x, bottom, end, top, s) {
+    g.save(); g.lineCap = 'round'; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(2, s * 0.13);
+    g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom); g.stroke();
+    g.setLineDash([0, s * 0.34]); g.lineWidth = Math.max(2, s * 0.12); g.beginPath(); g.moveTo(x, bottom + s * 0.25); g.lineTo(x, end - s * 0.3); g.stroke(); g.setLineDash([]);
+    const cx = x + s * 0.5; g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx - s * 0.2, end - s * 0.5); g.lineTo(cx + s * 0.2, end - s * 0.5); g.lineTo(cx, end - s * 0.2); g.fill();
+    g.restore();
+  }
+  // Help picture: a block resting in a small well with its left edge on `col`.
+  lesson(el, type, rot, col) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
+    if (!w) return;
+    el.width = w; el.height = h;
+    const g = el.getContext('2d'), cols = 6, rows = 4.4, q = Math.min(w / (cols + 0.4), h / (rows + 1.25)), ox = (w - q * cols) / 2, oy = (h - q * (rows + 1.15)) / 2, sh = SHAPES[type][rot], c = COLOR[type];
+    g.fillStyle = '#05030f'; g.fillRect(ox, oy, q * cols, q * rows);
+    for (let x = 1; x < cols; x += 2) { g.fillStyle = '#ffffff0d'; g.fillRect(ox + x * q, oy, q, q * rows); }
+    g.fillStyle = alpha(c, 0.22); g.fillRect(ox + (col - 1) * q, oy, sh.w * q, q * rows);
+    g.fillStyle = '#ffffff55'; g.fillRect(ox - 2, oy + q * rows, q * cols + 4, Math.max(2, q * 0.06));
+    const has = (u, v) => sh.cells.some((k) => k[0] === u && k[1] === v), px = (x) => ox + (col - 1 + x - sh.minX) * q, py = (y) => oy + (rows - 1.2 - sh.maxY + y) * q, k = q / this.s;
+    for (const [cx, cy] of sh.cells) { const t = this.tile(type, (has(cx, cy - 1) ? 1 : 0) | (has(cx + 1, cy) ? 2 : 0) | (has(cx, cy + 1) ? 4 : 0) | (has(cx - 1, cy) ? 8 : 0)); g.drawImage(t, px(cx) - t.o * k, py(cy) - t.o * k, t.width * k, t.height * k); }
+    const ys = sh.cells.filter((z) => z[0] === sh.minX).map((z) => z[1]);
+    this.edge(g, px(sh.minX), py(Math.max(...ys) + 1), oy + q * (rows + 0.12), py(Math.min(...ys)), q);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let x = 0; x < cols; x++) {
+      const hot = x === col - 1, cx = ox + (x + 0.5) * q, cy = oy + q * (rows + 0.66);
+      if (hot) { g.fillStyle = c; g.beginPath(); g.roundRect(cx - q * 0.45, cy - q * 0.45, q * 0.9, q * 0.9, q * 0.2); g.fill(); }
+      g.font = `${hot ? 800 : 600} ${Math.round(q * 0.66)}px Tektur, sans-serif`; g.fillStyle = hot ? '#0a0618' : x > col - 1 && x < col - 1 + sh.w ? '#ffffff' : '#ffffff80'; g.fillText(x + 1, cx, cy + q * 0.04);
+    }
   }
 
   effects(g, game, sec, time) {

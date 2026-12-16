@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, SHAPES, COLS, H, TYPES } from '../js/game.js';
 import { Commander, tokenize } from '../js/commander.js';
+import { WORDS, TEXT, grammar, browserLang } from '../js/lang.js';
 import { bestMove, phraseFor } from '../js/bot.js';
 
 const rng = (s = 7) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -15,19 +16,19 @@ function setup(type = 'T', opts = {}) {
 }
 const full = (g, y, gap = -1) => { for (let x = 0; x < COLS; x++) g.board[y][x] = x === gap ? null : { t: 'L', m: 0, chip: false }; };
 
-test('"spin four" turns once, moves to column 4 and drops itself', () => {
+test('"flip four" turns once, moves to column 4 and drops itself', () => {
   const { g, c, run } = setup();
   const id = g.p.id;
-  c.feed('spin'); assert.equal(g.p.rot, 1);
-  c.feed('spin four'); assert.equal(g.p.rot, 1); assert.equal(g.leftCol(), 3);
-  c.feed('spin four', true);
+  c.feed('flip'); assert.equal(g.p.rot, 1);
+  c.feed('flip four'); assert.equal(g.p.rot, 1); assert.equal(g.leftCol(), 3);
+  c.feed('flip four', true);
   run(2500);
   assert.notEqual(g.p.id, id);
   assert.ok(g.board[H - 1][3] || g.board[H - 2][3]);
   assert.equal(g.flow, 1);
 });
 
-test('"flip seven" does the same for column 7', () => {
+test('"flip seven" works for another block', () => {
   const { g, c } = setup('J');
   c.feed('flip seven', true);
   assert.equal(g.p.rot, 1); assert.equal(g.leftCol(), 6);
@@ -60,7 +61,7 @@ test('flat picks the turn that leaves no gap', () => {
 
 test('a revised word replaces the first guess instead of adding to it', () => {
   const { g, c } = setup();
-  c.feed('spin five'); c.feed('spin nine', true);
+  c.feed('flip five'); c.feed('flip nine', true);
   assert.equal(g.p.rot, 1); assert.equal(g.leftCol(), 8); assert.equal(g.p.breath, true);
 });
 
@@ -137,9 +138,54 @@ test('laser burns the named column, bomb leaves a crater, morph makes a bar, fre
 });
 
 test('browser dictation spellings are understood', () => {
-  const say = (t) => tokenize(t).map((x) => x.v ?? x.k).join(' ');
-  assert.equal(say('Spin for'), 'cw 4'); assert.equal(say('flat ate.'), 'flat 8');
-  assert.equal(say('tall too'), 'tall 2'); assert.equal(say('spin4'), 'cw 4'); assert.equal(say('hello there'), '');
+  const say = (t, l = 'en') => tokenize(t, WORDS[l]).map((x) => x.v ?? x.k).join(' ');
+  assert.equal(say('Flip for'), 'flip 4'); assert.equal(say('flat ate.'), 'flat 8');
+  assert.equal(say('tall too'), 'tall 2'); assert.equal(say('flip4'), 'flip 4'); assert.equal(say('hello there'), '');
+  assert.equal(say('Obróć cztery', 'pl'), 'flip 4'); assert.equal(say('plasko osiem', 'pl'), 'flat 8'); assert.equal(say('PION 2', 'pl'), 'tall 2'); assert.equal(say('pięć', 'pl'), '5');
+});
+
+test('flip is the only turning word', () => {
+  for (const w of ['rotate', 'spin', 'turn', 'twist']) {
+    assert.deepEqual(tokenize(w), []);
+    for (const l of Object.keys(WORDS)) assert.ok(!grammar(l).join(' ').split(' ').includes(w));
+    assert.ok(!new RegExp(`“[^”]*\\b${w}\\b`, 'i').test(JSON.stringify(TEXT.en.guide)));
+  }
+});
+
+test('Polish plays the same game', () => {
+  for (const [en, pl] of [['flip four', 'obróć cztery'], ['flat eight', 'płasko osiem'], ['tall two', 'pion dwa'], ['double three', 'podwójnie trzy'], ['back three', 'wstecz trzy'], ['right two', 'prawo dwa'], ['six', 'sześć']]) {
+    const out = [['en', en], ['pl', pl]].map(([l, w]) => { const { g, c } = setup('J'); c.words = WORDS[l]; c.feed(w, true); return [g.p.rot, g.leftCol()]; });
+    assert.deepEqual(out[0], out[1], pl);
+  }
+  const { g, c } = setup('T'); c.words = WORDS.pl; const id = g.p.id; c.feed('płasko osiem spadaj', true); assert.equal(g.p.id, id + 1); c.feed('taran', true); assert.deepEqual(g.perks, []);
+});
+
+test('chatter around the game is ignored, full calls inside it are not', () => {
+  const t = setup('T'), { g, c, run } = t; c.words = WORDS.pl;
+  const start = [g.p.rot, g.leftCol()];
+  c.feed('trzy'); assert.equal(g.leftCol(), 2); run(700); assert.equal(g.p.committed, false);
+  c.feed('trzy może dzisiaj', true); assert.deepEqual([g.p.rot, g.leftCol()], start); assert.equal(g.p.called, false);
+  const id = g.p.id; c.feed('dobrze spadaj'); run(500); c.feed('dobrze spadaj', true); c.feed('taran proszę', true);
+  assert.equal(g.p.id, id); assert.deepEqual(g.perks, ['buster']);
+  c.feed('dobrze płasko osiem', true); assert.equal(g.leftCol(), 7);
+  c.feed('płasko na trzy', true); assert.equal(g.leftCol(), 2);
+  for (const l of Object.keys(WORDS)) for (const n of WORDS[l].noise || []) assert.ok(!WORDS[l].map.has(n) && tokenize(n, WORDS[l]).every((x) => x.k === 'noise'), n);
+});
+
+test('every language has every word and text, with no word meaning two things', () => {
+  const shape = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, shape(o[k])])) : Array.isArray(o) ? o.length : typeof o);
+  for (const l of Object.keys(WORDS)) {
+    assert.deepEqual(Object.keys(WORDS[l].say), Object.keys(WORDS.en.say));
+    const all = [...WORDS[l].nums, ...Object.values(WORDS[l].say)]; assert.equal(new Set(all).size, all.length);
+    for (const [k, w] of Object.entries(WORDS[l].say)) { const t = tokenize(w, WORDS[l])[0]; assert.equal(t.v ?? t.k, k); }
+    WORDS[l].nums.forEach((n, i) => assert.equal(tokenize(n, WORDS[l])[0].v, i + 1));
+    assert.deepEqual({ ...shape(TEXT[l]), guide: 0 }, { ...shape(TEXT.en), guide: 0 });
+    for (const p of Object.values(TEXT[l].perk)) assert.equal(tokenize(p.say, WORDS[l])[0].k, 'act');
+  }
+});
+
+test('the browser picks the language', () => {
+  assert.equal(browserLang(['pl-PL', 'en-US']), 'pl'); assert.equal(browserLang(['de-DE', 'pl']), 'pl'); assert.equal(browserLang(['en-GB', 'pl']), 'en'); assert.equal(browserLang(['fr']), 'en'); assert.equal(browserLang([]), 'en');
 });
 
 test('pace tightens with level and follows the speaker', () => {
@@ -161,7 +207,7 @@ test('200 games of spoken random and good play never break the board', () => {
         if (g.perks.length && r() < 0.1) c.feed(g.perks[0] + (r() < 0.5 ? ' four' : ''), true);
         if (!g.targetId()) continue;
         const m = bestMove(g);
-        const words = r() < 0.9 && m ? phraseFor(g, m) : ['spin two', 'flat ten', 'hold', 'left three', 'wait', 'tall nine drop'][Math.floor(r() * 6)];
+        const words = r() < 0.9 && m ? phraseFor(g, m) : ['flip two', 'flat ten', 'hold', 'left three', 'wait', 'tall nine drop'][Math.floor(r() * 6)];
         const parts = words.split(' ');
         if (parts.length > 1) c.feed(parts[0]);
         c.feed(words, true);

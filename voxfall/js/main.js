@@ -1,4 +1,5 @@
-import { Game, PERKS, MAX_PERKS, DISTRICTS, COLS, H } from './game.js';
+import { Game, MAX_PERKS, COLS, H } from './game.js';
+import { WORDS, TEXT, LANGS, browserLang } from './lang.js';
 import { Commander } from './commander.js';
 import { View, LOOK, COLOR } from './render.js';
 import { Sound } from './sound.js';
@@ -11,8 +12,10 @@ const store = {
   get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('voxfall.' + k) || '{}') }; } catch { return { ...d }; } },
   set(k, v) { try { localStorage.setItem('voxfall.' + k, JSON.stringify(v)); } catch {} },
 };
-const set = store.get('settings', { pace: 'street', after: 'drop', fxmode: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full', engine: canDevice ? 'device' : 'browser', music: 0.6, fx: 0.8 });
-const past = store.get('past', { best: 0, warmed: false, pack: false });
+const set = store.get('settings', { pace: 'street', after: 'drop', fxmode: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full', engine: canDevice ? 'device' : 'browser', music: 0.6, fx: 0.8, lang: '' });
+const past = store.get('past', { best: 0, warm: {}, packs: {} });
+if (past.pack) { past.packs.en = true; delete past.pack; } // saved by the first version
+let lang = WORDS[set.lang] ? set.lang : browserLang(), T = TEXT[lang]; // what you chose, else what your browser speaks
 
 const view = new View($('view'));
 const sound = new Sound();
@@ -23,40 +26,68 @@ const cmd = new Commander({
     said = toks.map((t) => t.w).join(' ');
     if (said) saidAt = performance.now();
   },
-  acted(a, ok) { if (ok === false) { sound.fxPlay('no'); if (PERKS[a.v] && game && !game.perks.includes(a.v)) tell(`No ${PERKS[a.v].name} to use yet`); } },
+  acted(a, ok) { if (ok === false) { sound.fxPlay('no'); if (T.perk[a.v] && game && !game.perks.includes(a.v)) tell(T.noPerk(T.perk[a.v].name)); } },
   pause() { if (mode === 'play') pause(); },
   resume() { if (mode === 'paused' && !document.querySelector('dialog[open]')) resume(); else if (mode === 'title' || mode === 'over') begin(); },
   again() { if (mode === 'over') begin(); },
 });
+const botCmd = new Commander({}), bot = { pid: 0, t: 0, words: '' };
 const voice = new Voice({ audio: () => sound.ctx(), onText: (t, fin) => { if (mode !== 'title' || voice.on) cmd.feed(t, fin); }, onState: voiceState });
 
+const num = (n) => n.toLocaleString(WORDS[lang].tag);
+
+// ------------------------------------------------------------------ language
+const pick = (key) => key.split('.').reduce((o, k) => o[k], T);
+function translate() {
+  document.documentElement.lang = lang; document.title = T.pageTitle;
+  cmd.words = botCmd.words = WORDS[lang]; voice.setLang(lang); view.txt = T;
+  document.querySelectorAll('[data-t]').forEach((e) => (e.textContent = pick(e.dataset.t)));
+  document.querySelectorAll('[data-tl]').forEach((e) => e.setAttribute('aria-label', pick(e.dataset.tl)));
+  const other = Object.keys(LANGS).find((l) => l !== lang);
+  $('langBtn').textContent = LANGS[other]; $('langBtn').lang = other; $('langBtn').onclick = () => speak(other);
+  guide(); packNote(); cheat(); drawPerks(); if (game) $('best').textContent = past.best ? T.best(num(past.best)) : '';
+}
+function speak(l) { // chosen by hand, so remember it
+  const was = voice.state !== 'off' && voice.state !== 'error';
+  if (was) voice.stop();
+  lang = set.lang = l; T = TEXT[l]; store.set('settings', set); form.elements.lang.value = l; said = ''; notice = null;
+  bot.words = bot.words && 'done'; cmd.reset(); botCmd.reset(); translate(); layout(); lessons();
+  if (coach) stage();
+  if (was) micOn();
+}
+// The help sheet is built from plain lists in lang.js
+function guide() {
+  const box = $('guide'); box.textContent = '';
+  const add = (tag, text, to = box) => { const e = document.createElement(tag); if (text) e.textContent = text; to.append(e); return e; };
+  const table = (rows) => { const t = add('tbody', '', add('table')); for (const [a, b] of rows) { const r = add('tr', '', t); add('th', a, r); add('td', b, r); } };
+  for (const [kind, x] of T.guide) {
+    if (kind === 'p') add('p', x); else if (kind === 'h') add('h3', x); else if (kind === 't') table(x);
+    else if (kind === 'l') { const u = add('ul'); x.forEach((i) => add('li', i, u)); }
+    else if (kind === 'perks') table(Object.values(T.perk).map((p) => [T.q(p.say[0].toUpperCase() + p.say.slice(1)), p.what]));
+    else if (kind === 'lesson') { add('p', T.rule).className = 'rule'; add('div').className = 'lesson'; }
+  }
+  document.querySelectorAll('.lesson').forEach((d) => { d.textContent = ''; T.lessons.forEach((w, i) => { const f = add('figure', '', d); add('figcaption', T.q(w), f); add('canvas', '', f).setAttribute('aria-hidden', 'true'); add('small', T.lessonNotes[i], f); }); });
+}
+function lessons() { if (view.s) document.querySelectorAll('.lesson').forEach((d) => d.querySelectorAll('canvas').forEach((c, i) => view.lesson(c, 'L', i, 3))); }
+
 // ------------------------------------------------------------------ voice status
-const TROUBLE = {
-  denied: 'The microphone is blocked. Allow it for this site in your browser, then tap the mic.',
-  nomic: 'No microphone found. Plug one in and tap the mic, or play with keys.',
-  mic: 'Another app may be using the microphone. Close it, then tap the mic.',
-  unsupported: 'This browser can’t listen. Use Chrome, Edge or Safari for voice.',
-  engine: 'Voice couldn’t start in this browser. Update it, or use Chrome, Edge or Safari.',
-  network: 'Browser dictation needs the internet. Reconnect and tap the mic.',
-  lost: 'The microphone stopped. Tap the mic to turn it back on.',
-};
 function voiceState(state, info) {
   $('mic').setAttribute('aria-pressed', String(state === 'on'));
-  if (state === 'asking') { $('loadHead').textContent = 'Allow the mic'; $('loadText').textContent = 'Your browser is asking to use the microphone. Choose Allow.'; $('loadBar').style.width = '0'; }
+  if (state === 'asking') { $('loadHead').textContent = T.allowHead; $('loadText').textContent = T.allowText; $('loadBar').style.width = '0'; }
   if (state === 'loading') {
     const p = Math.round(info.pct * 100);
-    $('loadHead').textContent = p < 100 ? 'Getting your voice pack' : 'Tuning in';
-    $('loadText').textContent = p < 100 ? (past.pack ? 'Almost there.' : `${p}% of 28 MB. You only need to do this once.`) : 'Teaching it the words. A few seconds.';
+    $('loadHead').textContent = p < 100 ? T.getHead : T.tuneHead;
+    $('loadText').textContent = p < 100 ? (past.packs[lang] ? T.getAgain : T.getText(p, WORDS[lang].mb)) : T.tuneText;
     $('loadBar').style.width = p + '%';
-    if (mode === 'play') tell(p < 100 ? `Voice pack ${p}%` : 'Voice is nearly ready', 4000);
+    if (mode === 'play') tell(p < 100 ? T.packPct(p) : T.packNearly, 4000);
   }
   if (state === 'on') {
-    if (info.engine === 'device' && !past.pack) { past.pack = true; store.set('past', past); packNote(); }
-    if (game && mode !== 'title') { game.voice = true; tell('Listening. Try “flat eight”'); }
+    if (info.engine === 'device' && !past.packs[lang]) { past.packs[lang] = true; store.set('past', past); packNote(); }
+    if (game && mode !== 'title') { game.voice = true; tell(T.listeningTry); }
     sound.setDuck(0.55); cheat(); drawPerks();
   }
   if (state === 'off' || state === 'error') { if (game && mode !== 'title') game.voice = false; sound.setDuck(1); cheat(); drawPerks(); }
-  if (state === 'error') tell(TROUBLE[info.code] || TROUBLE.lost, 12000, true);
+  if (state === 'error') tell(T.trouble[info.code] || T.trouble.lost, 12000, true);
 }
 function tell(text, ms = 3500, bad = false) { notice = { text, until: performance.now() + ms, bad }; }
 async function micOn() {
@@ -79,9 +110,8 @@ function demo() {
   game = new Game({ voice: true, pace: 'street', perks: [] });
   for (let y = H - 5; y < H; y++) for (let x = 0; x < COLS; x++) if (x !== 4 && Math.random() < 0.8) game.board[y][x] = { t: 'IOTSZJL'[(x * 3 + y * 5) % 7], m: 0, chip: false };
   botCmd.setGame(game); bot.pid = 0; view.clearFx(); theme(false); show('title');
-  $('best').textContent = past.best ? `Best ${past.best.toLocaleString('en-US')}` : '';
+  $('best').textContent = past.best ? T.best(num(past.best)) : '';
 }
-const botCmd = new Commander({}), bot = { pid: 0, t: 0, words: '', half: false };
 function runBot(dt) { // the title screen plays itself, out loud
   botCmd.tick(dt);
   if (!game.targetId()) return;
@@ -90,7 +120,7 @@ function runBot(dt) { // the title screen plays itself, out loud
   if (bot.t > 0 || bot.words === 'done') return;
   if (!bot.words) {
     const m = bestMove(game); if (!m) return;
-    bot.words = phraseFor(game, m);
+    bot.words = phraseFor(game, m, WORDS[lang]);
     const [a, b] = bot.words.split(' ');
     if (b) { botCmd.feed(a); bot.t = 300; return; }
   }
@@ -98,7 +128,7 @@ function runBot(dt) { // the title screen plays itself, out loud
 }
 
 function begin() {
-  if (voice.on && !past.warmed) return warmup();
+  if (voice.on && !past.warm[lang]) return warmup();
   coach = null; $('coach').hidden = true;
   game = new Game({ voice: voice.on, pace: set.pace, after: set.after });
   start();
@@ -106,7 +136,7 @@ function begin() {
 function start() {
   overAt = 0; cmd.setGame(game); view.clearFx(); theme(false); said = ''; notice = null;
   show('play'); drawPerks(); cheat();
-  tell(voice.on ? 'Say a turn and a column: “spin four”' : touch ? 'Drag to move, tap to turn, flick down to drop' : 'Arrows move and turn, Space drops', 7000);
+  tell(voice.on ? T.startVoice : touch ? T.startTouch : T.startKeys, 7000);
   sound.unlock(); sound.play(game.district, 1); awake(true);
 }
 function pause() { if (mode !== 'play') return; show('paused'); sound.halt(); awake(false); }
@@ -114,19 +144,22 @@ function resume() { if (mode !== 'paused') return; game.pace = set.pace; game.af
 function finish() {
   const g = game, record = g.score > past.best;
   if (record) { past.best = g.score; store.set('past', past); }
-  $('overHead').textContent = record ? 'New best' : 'Signal lost';
-  $('finalScore').textContent = g.score.toLocaleString('en-US');
-  $('overText').textContent = `${g.lines} ${g.lines === 1 ? 'line' : 'lines'}, reached ${DISTRICTS[g.district]}.${g.bestFlow > 2 ? ` Longest flow ${g.bestFlow}.` : ''}${voice.on ? ' Say “again” to go back in.' : ''}`;
+  $('overHead').textContent = record ? T.newBest : T.over;
+  $('finalScore').textContent = num(g.score);
+  $('overText').textContent = T.summary(g.lines, T.districts[g.district], g.bestFlow, voice.on);
   show('over'); awake(false);
 }
 
 // ------------------------------------------------------------------ warm-up: four lines that teach the whole language
+// `say` uses word keys and numbers, so the same steps work in every language.
 const STEPS = [
-  { say: 'flat three', why: 'Lie it down with its left edge on 3.', type: 'L', ok: (g) => g.leftCol() === 2 && g.shape().posture !== 'tall' },
-  { say: 'spin seven', why: 'Turn it once and send it to 7.', type: 'T', ok: (g) => g.leftCol() === 6 },
-  { say: 'tall ten', why: 'Stand it up against the right wall.', type: 'I', ok: (g) => g.leftCol() >= 8 && g.shape().posture === 'tall' },
-  { say: 'buster', why: 'Perks go off when you say their name.', type: 'S', perk: true },
+  { id: 'three', say: [3], type: 'L', ok: (g) => g.leftCol() === 2 },
+  { id: 'flat', say: ['flat', 8], type: 'L', rot: 1, ok: (g) => g.leftCol() === 7 && g.shape().posture === 'flat' },
+  { id: 'flip', say: ['flip', 4], type: 'T', ok: (g) => g.leftCol() === 3 && g.p.rot === 1 },
+  { id: 'tall', say: ['tall', 10], type: 'I', ok: (g) => g.leftCol() === 9 },
+  { id: 'buster', say: ['buster'], type: 'S', perk: true },
 ];
+const phrase = (s) => s.say.map((k) => (typeof k === 'number' ? WORDS[lang].nums[k - 1] : WORDS[lang].say[k])).join(' ');
 function warmup() {
   game = new Game({ voice: true, practice: true, perks: ['buster'] });
   coach = { i: 0 };
@@ -135,22 +168,25 @@ function warmup() {
 function stage() {
   const s = STEPS[coach.i];
   const g = game;
+  if (g.stackHeight() > 8) g.board.forEach((r) => r.fill(null)); // plenty of tries, never a full well
+  g.perks = ['buster']; drawPerks();
   g.p = null; g.state = 'play'; g.spawn({ type: s.type, chip: -1 });
+  if (s.rot) g.place({ rot: s.rot, col: 4 });
   if (s.perk) for (const y of [H - 1, H - 2]) for (let x = 0; x < COLS; x++) if (!g.board[y][x] && x !== (y % 2 ? 4 : 6)) g.board[y][x] = { t: 'OJZ'[x % 3], m: 0, chip: false };
-  coachSay(`${s.why} Say`, s.say);
+  coachSay(T.warm[s.id], phrase(s));
 }
 function coachSay(a, b) { $('coachText').innerHTML = ''; $('coachText').append(a); const e = document.createElement('b'); e.textContent = b; $('coachText').append(e); $('coach').hidden = false; }
 function coachEvent(e) {
   const s = STEPS[coach.i];
-  if (s.perk ? e.t === 'useperk' && e.id === 'buster' : e.t === 'commit' && s.ok(game)) { coach.passed = true; $('coach').hidden = true; sound.fxPlay('ok'); view.say('Got it', 5, 10, '#ffe066', 1.3); }
+  if (s.perk ? e.t === 'useperk' && e.id === 'buster' : e.t === 'commit' && s.ok(game)) { coach.passed = true; $('coach').hidden = true; sound.fxPlay('ok'); view.say(T.warm.ok, 5, 10, '#ffe066', 1.3); }
   else if (e.t === 'commit') { coach.missed = said; }
   if (e.t === 'spawn' && !s.perk) {
     if (coach.passed) { coach.passed = false; coach.i++; queueMicrotask(stage); }
-    else if (coach.missed) { const m = coach.missed; coach.missed = ''; queueMicrotask(() => { stage(); coachSay(`It heard “${m}”. Try again, a little slower:`, s.say); }); }
+    else if (coach.missed) { const m = coach.missed; coach.missed = ''; queueMicrotask(() => { stage(); coachSay(T.warm.missed(m), phrase(s)); }); }
   }
   if (s.perk && coach.passed && e.t === 'clear') setTimeout(endWarmup, 1300);
 }
-function endWarmup() { if (!coach) return; coach = null; past.warmed = true; store.set('past', past); $('coach').hidden = true; if (mode === 'play') { begin(); view.say('Here we go', 5, 10, '#ffffff', 1.4); } }
+function endWarmup() { if (!coach) return; coach = null; past.warm[lang] = true; store.set('past', past); $('coach').hidden = true; if (mode === 'play') { begin(); view.say(T.warm.go, 5, 10, '#ffffff', 1.4); } }
 
 // ------------------------------------------------------------------ panels
 const ICON = {
@@ -165,23 +201,23 @@ function drawPerks(fresh) {
     b.className = 'perk ' + (id ? 'has' : 'empty') + (id && id === fresh ? ' new' : '');
     if (id) b.style.setProperty('--c', PC[id]);
     b.disabled = !id; b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id || 'none']}</svg><span><strong></strong><small></small></span>`;
-    b.querySelector('strong').textContent = id ? PERKS[id].name : 'Empty';
-    b.querySelector('small').textContent = id ? (voice.on ? `Say “${PERKS[id].say}”` : touch ? 'Tap to use' : `Press ${'QWE'[i]}`) : 'Clear lines';
-    if (id) { b.title = PERKS[id].what; b.onclick = () => perk(i); }
+    b.querySelector('strong').textContent = id ? T.perk[id].name : T.empty;
+    b.querySelector('small').textContent = id ? (voice.on ? T.sayPerk(T.perk[id].say) : touch ? T.tapPerk : T.pressPerk('QWE'[i])) : T.clearLines;
+    if (id) { b.title = T.perk[id].what; b.onclick = () => perk(i); }
     box.append(b);
   }
 }
 function perk(i) { if (mode === 'play' && game.perks[i] && !game.usePerk(game.perks[i])) sound.fxPlay('no'); }
 function cheat() {
-  const rows = voice.on ? [['spin four', 'turn, go'], ['flat eight', 'lie down'], ['tall two', 'stand up'], ['six drop', 'slam it'], ['wait', 'hover']] : [['← →', 'move'], ['↑ Z', 'turn'], ['↓', 'faster'], ['Space', 'slam'], ['C', 'hold'], ['M', 'mic']];
+  const rows = voice.on ? T.cheatVoice : T.cheatKeys;
   $('cheat').innerHTML = rows.map(([a, b]) => `<p><b>${a}</b>${b}</p>`).join('');
 }
-function packNote() { $('packNote').textContent = !canDevice && !canBrowser ? 'This browser can’t listen. Use Chrome, Edge or Safari for voice, or play with keys or touch.' : set.engine === 'device' && !past.pack ? 'The first time, voice play downloads a 28 MB voice pack. Your speech is then understood on this device and never sent anywhere.' : set.engine === 'device' ? 'Your voice is understood on this device and never sent anywhere.' : 'Using your browser’s dictation. You can change that in Settings.'; }
+function packNote() { $('packNote').textContent = !canDevice && !canBrowser ? T.packNone : set.engine !== 'device' ? T.packBrowser : past.packs[lang] ? T.packHave : T.packFirst(WORDS[lang].mb); }
 const shown = {};
 const put = (id, v) => { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } };
 function panels() {
   const g = game;
-  put('score', g.score.toLocaleString('en-US')); put('level', g.level); put('lines', g.lines); put('flow', g.flow); put('district', DISTRICTS[g.district]);
+  put('score', num(g.score)); put('level', g.level); put('lines', g.lines); put('flow', g.flow); put('district', T.districts[g.district]);
   $('flow').classList.toggle('hot', g.flow > 2);
   if (shown.charge !== g.charge) { shown.charge = g.charge; $('charge').style.width = g.charge + '%'; }
   const key = [g.hold?.type, g.holdUsed, g.next.map((n) => n.type).join(''), view.s, innerWidth].join();
@@ -189,7 +225,7 @@ function panels() {
   // the strip: what it heard, or what to do
   const now = performance.now(), el = $('heard'), fresh = said && now - saidAt < 1500 && voice.on;
   if (notice && now > notice.until) notice = null;
-  const text = fresh && !notice?.bad ? said : notice ? notice.text : voice.on ? (voice.lagged ? 'This device is struggling to keep up. Try Browser dictation in Settings.' : 'Listening') : touch ? 'Tap the mic to play by voice' : 'Press M to play by voice';
+  const text = fresh && !notice?.bad ? said : notice ? notice.text : voice.on ? (voice.lagged ? T.lagging : T.listening) : touch ? T.tapMic : T.pressM;
   put('heard', text); el.className = fresh && !notice?.bad ? 'said' : notice?.bad ? 'bad' : '';
   scope();
 }
@@ -220,12 +256,12 @@ function events() {
     if (e.t === 'clear') { sound.fxPlay(e.kind === 'buster' ? 'buster' : e.n === 4 ? 'quad' : 'clear', e); if (e.n === 4) sound.fxPlay('clear', e); buzz(e.n === 4 ? [40, 30, 90] : 25 + e.n * 12); }
     else if (e.t === 'beam') sound.fxPlay(e.call ? 'beam' : 'rotate');
     else if (e.t === 'slam' || e.t === 'boom' || e.t === 'laser') { sound.fxPlay(e.t); buzz(e.t === 'boom' ? 80 : 20); }
-    else if (e.t === 'blocked') { sound.fxPlay('no'); tell('The stack is in the way there'); }
+    else if (e.t === 'blocked') { sound.fxPlay('no'); tell(T.blocked); }
     else if (['move', 'rotate', 'lock', 'flow', 'hold', 'over'].includes(e.t)) sound.fxPlay(e.t, e);
-    else if (e.t === 'useperk') { if (['freeze', 'morph', 'bomb'].includes(e.id)) sound.fxPlay(e.id); drawPerks(); if (e.id === 'freeze') view.say('Freeze', 5, 9, '#aef3ff', 1.4); if (e.id === 'bomb') tell(voice.on ? 'Armed. Say where to drop it' : 'Armed. Drop it on the pile'); }
-    else if (e.t === 'perk') { sound.fxPlay('perk'); drawPerks(e.id); view.say(PERKS[e.id].name, 5, 11, '#ffe066', 1.2, 1.5); tell(`${PERKS[e.id].name}: ${PERKS[e.id].what.toLowerCase()}`, 5000); $('live').textContent = `You earned ${PERKS[e.id].name}`; }
+    else if (e.t === 'useperk') { if (['freeze', 'morph', 'bomb'].includes(e.id)) sound.fxPlay(e.id); drawPerks(); if (e.id === 'freeze') view.say(T.perk.freeze.name, 5, 9, '#aef3ff', 1.4); if (e.id === 'bomb') tell(voice.on ? T.armedVoice : T.armedKeys); }
+    else if (e.t === 'perk') { sound.fxPlay('perk'); drawPerks(e.id); view.say(T.perk[e.id].name, 5, 11, '#ffe066', 1.2, 1.5); tell(`${T.perk[e.id].name}: ${T.perk[e.id].what.toLowerCase()}`, 5000); $('live').textContent = T.earned(T.perk[e.id].name); }
     else if (e.t === 'perkfull') view.say('+500', 5, 11, '#ffe066', 1);
-    else if (e.t === 'level') { sound.fxPlay('level'); sound.play(e.district, e.level); view.say(e.moved ? DISTRICTS[e.district] : `Level ${e.level}`, 5, 9, '#ffffff', 1.4, 1.8); $('live').textContent = `Level ${e.level}, ${DISTRICTS[e.district]}`; }
+    else if (e.t === 'level') { sound.fxPlay('level'); sound.play(e.district, e.level); view.say(e.moved ? T.districts[e.district] : `${T.fx.level} ${e.level}`, 5, 9, '#ffffff', 1.4, 1.8); $('live').textContent = `${T.fx.level} ${e.level}, ${T.districts[e.district]}`; }
     if (e.t === 'over') sound.halt();
   }
 }
@@ -244,7 +280,7 @@ function tick(now) {
   events();
   if (mode === 'play' && game.state === 'over') { if (!overAt) overAt = now + 1700; else if (now > overAt) { overAt = 0; finish(); } }
   view.calm = set.fxmode === 'calm';
-  view.frame(mode === 'paused' ? 0 : dt, game, { loud: voice.loud });
+  view.frame(mode === 'paused' ? 0 : dt, game, { loud: voice.loud, guide: !!coach || (mode === 'play' && voice.on && game.level === 1) });
   if (mode !== 'title' && mode !== 'loading') panels();
   if (live && raw < 400 && view.watch(raw)) layout();
 }
@@ -294,12 +330,20 @@ $('view').addEventListener('pointerup', letGo); $('view').addEventListener('poin
 
 // ------------------------------------------------------------------ buttons
 function toggleMic() { if (voice.state === 'off' || voice.state === 'error') micOn(); else voice.stop(); }
-$('goVoice').onclick = async () => {
-  if (voice.on) return begin();
-  show('loading'); const ok = await micOn();
+async function voicePlay() {
+  const first = !past.warm[lang]; // newcomers get time to read the one rule that matters
+  $('loadLesson').hidden = !first; $('loadBarBox').hidden = $('loadText').hidden = $('loadKeys').hidden = false; $('startWarm').hidden = true;
+  if (voice.on && !first) return begin();
+  show('loading'); if (first) lessons();
+  const ok = voice.on || await micOn();
   if (mode !== 'loading') return; // already playing with keys
-  if (ok) begin(); else { show('title'); $('packNote').textContent = $('heard').textContent = notice ? notice.text : TROUBLE.mic; }
-};
+  if (!ok) { show('title'); $('packNote').textContent = notice ? notice.text : T.trouble.mic; return; }
+  if (!first) return begin();
+  $('loadHead').textContent = T.readyHead; $('loadText').textContent = T.readyText; $('loadBarBox').hidden = $('loadKeys').hidden = true; $('startWarm').hidden = false; if (!touch) $('startWarm').focus();
+}
+$('goVoice').onclick = voicePlay;
+$('startWarm').onclick = () => begin();
+$('practice').onclick = () => { past.warm[lang] = false; voicePlay(); };
 $('goKeys').onclick = () => { voice.stop(); begin(); };
 $('loadKeys').onclick = () => begin();
 $('mic').onclick = toggleMic; $('pauseBtn').onclick = pause; $('resume').onclick = resume; $('restart').onclick = begin; $('again').onclick = begin;
@@ -307,15 +351,17 @@ $('quit').onclick = $('toTitle').onclick = () => { voice.stop(); sound.halt(); p
 $('holdBtn').onclick = () => { if (mode === 'play') press('hold'); };
 $('coachSkip').onclick = endWarmup;
 $('full').hidden = !document.fullscreenEnabled; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
-document.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { const d = $(b.dataset.open); d.showModal(); d.scrollTop = 0; }));
+document.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { const d = $(b.dataset.open); d.showModal(); d.scrollTop = 0; lessons(); }));
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
-$('perkTable').innerHTML = Object.values(PERKS).map((p) => `<tr><th>“${p.say[0].toUpperCase() + p.say.slice(1)}”</th><td>${p.what}</td></tr>`).join('');
 const form = document.querySelector('#settings form');
-for (const [k, v] of Object.entries(set)) { const f = form.elements[k]; if (f) f.value = v; }
+set.lang = set.lang || '';
+for (const [k, v] of Object.entries({ ...set, lang })) { const f = form.elements[k]; if (f) f.value = v; }
 form.oninput = () => {
-  const engine = set.engine; for (const k of ['pace', 'after', 'fxmode', 'engine']) set[k] = form.elements[k].value || set[k];
+  const engine = set.engine; const picked = form.elements.lang.value;
+  for (const k of ['pace', 'after', 'fxmode', 'engine']) set[k] = form.elements[k].value || set[k];
   set.music = +form.elements.music.value; set.fx = +form.elements.fx.value;
   store.set('settings', set); sound.setVol(set.music, set.fx); view.calm = set.fxmode === 'calm'; if (game && mode !== 'title') { game.pace = set.pace; game.after = set.after; }
+  if (picked !== lang) return speak(picked);
   if (engine !== set.engine) { packNote(); if (voice.on) { voice.stop(); micOn(); } }
 };
 $('settings').onclose = layout;
@@ -331,7 +377,7 @@ if (window.ResizeObserver) new ResizeObserver(() => layout()).observe($('well'))
 document.addEventListener('contextmenu', (e) => { if (e.target.id === 'view') e.preventDefault(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-sound.setVol(set.music, set.fx); view.calm = set.fxmode === 'calm'; packNote(); cheat(); demo();
-document.fonts?.load('800 20px Tektur').then(() => {});
+sound.setVol(set.music, set.fx); view.calm = set.fxmode === 'calm'; translate(); demo();
+document.fonts?.load('800 20px Tektur', 'Aąćęłńóśźż').then(lessons).catch(() => {});
 requestAnimationFrame(tick);
 window.voxfall = { get game() { return game; }, get mode() { return mode; }, cmd, voice, view, set, past, begin, show };

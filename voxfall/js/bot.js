@@ -1,8 +1,7 @@
 // Plays the demo behind the title, calling every move out loud in the game's own words.
 import { SHAPES, COLS, H } from './game.js';
 import { resolve, parse, tokenize } from './commander.js';
-
-const NAMES = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+import { WORDS } from './lang.js';
 
 export function bestMove(g) {
   const p = g.p;
@@ -33,12 +32,12 @@ export function bestMove(g) {
   return best;
 }
 
-export function phraseFor(g, { rot, col }) {
-  const p = g.p, n = NAMES[col];
+export function phraseFor(g, { rot, col }, words = WORDS.en) {
+  const p = g.p, n = words.nums[col], { flip, flat, tall, double, back } = words.say;
   const base = { rot: p.rot, col: g.leftCol() };
   const same = (r) => r.col === col && JSON.stringify(norm(p.type, r.rot)) === JSON.stringify(norm(p.type, rot));
-  for (const w of [n, `flat ${n}`, `tall ${n}`, `spin ${n}`, `flip ${n}`, `double ${n}`, `back ${n}`]) {
-    if (same(resolve(g, base, parse(tokenize(w)).ops))) return w;
+  for (const w of [n, `${flat} ${n}`, `${tall} ${n}`, `${flip} ${n}`, `${double} ${n}`, `${back} ${n}`]) {
+    if (same(resolve(g, base, parse(tokenize(w, words)).ops))) return w;
   }
   return n;
 }

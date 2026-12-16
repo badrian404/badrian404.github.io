@@ -36,18 +36,11 @@ for (const t of TYPES) {
 
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-2, 0], [2, 0], [0, -2]];
 
-export const PERKS = {
-  buster: { name: 'Line Buster', say: 'buster', what: 'Blasts your two fullest lines' },
-  laser: { name: 'Laser', say: 'laser four', what: 'Burns out the column you name' },
-  bomb: { name: 'Bomb', say: 'bomb', what: 'Arms this piece to blow a crater' },
-  freeze: { name: 'Freeze', say: 'freeze', what: 'Stops the fall for 12 seconds' },
-  morph: { name: 'Morph', say: 'morph', what: 'Turns this piece into a long bar' },
-};
-export const PERK_IDS = Object.keys(PERKS);
+export const PERK_IDS = ['buster', 'laser', 'bomb', 'freeze', 'morph'];
 export const MAX_PERKS = 3;
 export const FREEZE_MS = 12000;
 
-export const DISTRICTS = ['Rain Market', 'Chrome Docks', 'Ghost Shrine', 'Data Canyon', 'Cloud Arcology'];
+export const DISTRICTS = 5;
 export const PACES = { chill: 1.35, street: 1, overclock: 0.72 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +109,7 @@ export class Game {
   }
   rowMs() { return this.fallMs() / ROWS; }
   get linesPerLevel() { return this.voice ? 8 : 10; }
-  get district() { return Math.floor((this.level - 1) / 2) % DISTRICTS.length; }
+  get district() { return Math.floor((this.level - 1) / 2) % DISTRICTS; }
 
   // ---------------------------------------------------------------- piece
   shape(p = this.p) { return SHAPES[p.type][p.rot]; }
@@ -229,6 +222,14 @@ export class Game {
     }
     this.emit('beam', { from, to: { type: p.type, rot, x, y }, col, call });
     return true;
+  }
+  // Take back a call that was never meant as one.
+  recall({ rot, col }) {
+    const p = this.p;
+    if (!this.targetId()) return;
+    this.place({ rot, col });
+    p.calls = Math.max(0, p.calls - 1); p.called = false; p.breath = false; p.hoverT = 400;
+    if (!p.calls) p.calledAt = 0;
   }
   graceMs() { return lerp(620, 380, (this.level - 1) / 10); }
 
