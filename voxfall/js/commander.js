@@ -31,6 +31,7 @@ function chatter(toks) {
   const keep = new Set();
   toks.forEach((t, i) => {
     if (t.k === 'num' && i && TURNS.has(toks[i - 1].k)) { keep.add(i - 1).add(i); if (toks[i + 1]?.v === 'drop') keep.add(i + 1); }
+    if (t.k === 'slide' && ['left', 'right'].includes(toks[i + 1]?.k)) { keep.add(i).add(i + 1); if (toks[i + 2]?.k === 'num') keep.add(i + 2); if (toks[i - 1]?.k === 'num') keep.add(i - 1); }
   });
   return toks.map((t, i) => (keep.has(i) ? t : { k: 'noise', w: t.w }));
 }
@@ -38,10 +39,15 @@ function chatter(toks) {
 // tokens → { ops, acts, hasCol, hasTurn }
 export function parse(tokens) {
   const ops = [], acts = [];
-  let cols = 0, turns = 0;
+  let cols = 0, turns = 0, slide = null;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i], prev = tokens[i - 1];
-    if (t.k === 'num') {
+    if (t.k === 'slide') {
+      const dir = tokens[i + 1]?.k, n = tokens[i + 2]?.k === 'num' ? tokens[i + 2].v : 0;
+      slide = { dx: null, from: i, to: i };
+      if (dir === 'left' || dir === 'right') slide = { dx: (dir === 'left' ? -1 : 1) * (n || 1), from: i, to: i + (n ? 2 : 1) };
+      i = slide.to;
+    } else if (t.k === 'num') {
       if (prev && prev.k === 'act' && prev.v === 'laser') { acts[acts.length - 1].arg = t.v - 1; acts[acts.length - 1].at = i; continue; }
       if (prev && (prev.k === 'left' || prev.k === 'right') && t.v < COLS) { ops[ops.length - 1].n = t.v; continue; }
       ops.push({ k: 'col', c: t.v - 1 });
@@ -54,7 +60,18 @@ export function parse(tokens) {
     else if (t.k === 'left' || t.k === 'right') ops.push({ k: 'nudge', s: t.k === 'left' ? -1 : 1, n: 1 });
     else if (t.k === 'act') acts.push({ v: t.v, w: t.w, i, at: i, arg: null });
   }
-  return { ops, acts, cols, turns };
+  return { ops, acts, cols, turns, slide };
+}
+
+// The slide at the start of `tokens`, if that is how they start. Here a plain "left" counts too: the block is
+// already falling, so there is nothing else it could mean.
+function leadingSlide(tokens) {
+  const f = tokens.findIndex((t) => t.k !== 'noise'), t = tokens[f];
+  if (!t) return null;
+  if (t.k === 'slide') return parse(tokens).slide?.from === f ? parse(tokens).slide : parse(tokens.slice(0, f + 3)).slide;
+  if (t.k !== 'left' && t.k !== 'right') return null;
+  const n = tokens[f + 1]?.k === 'num' ? tokens[f + 1].v : 0;
+  return { dx: (t.k === 'left' ? -1 : 1) * (n || 1), from: f, to: f + (n ? 1 : 0) };
 }
 
 // Work out the final turn and column for `ops`, starting from base {rot, col}.
@@ -90,7 +107,7 @@ export class Commander {
     this.queue = []; // "flip four next flat eight"
     this.reset();
   }
-  reset() { this.u = { toks: [], cut: 0, last: 0, bound: undefined, base: null, applied: '', done: new Set(), seen: [], live: false }; }
+  reset() { this.u = { toks: [], cut: 0, last: 0, bound: undefined, base: null, applied: '', done: new Set(), seen: [], live: false, slideEnd: 0, open: -1, late: false }; }
 
   feed(text, final = false) {
     const toks = tokenize(text, this.words);
@@ -102,7 +119,7 @@ export class Commander {
       if (this.hooks.heard) this.hooks.heard(toks.slice(u.cut).filter((t) => t.k !== 'noise'), final);
     }
     if (u.live) this.evaluate(final);
-    if (final) { this.reset(); if (this.game) this.game.talkPending = false; }
+    if (final) { this.reset(); if (this.game) this.game.talkPending = this.game.slideOpen = false; }
   }
 
   tick(dt) {
@@ -120,26 +137,42 @@ export class Commander {
     const u = this.u, g = this.game;
     if (!g) { this.globals(u, final); return; }
     const target = g.targetId();
+    const falling = !target && g.state === 'play' && g.p && g.p.committed ? g.p.id : 0;
     if (u.bound === undefined || u.bound !== target) {
-      if (u.bound) { u.cut = u.last; u.applied = ''; } // those words belonged to the piece that just left
+      if (u.bound) { // those words belonged to the piece that just left
+        const s = parse(u.toks.slice(u.cut, u.last)).slide;
+        // ...but a slide still being said ("slide left" → "slide left two") stays with the falling piece
+        u.cut = falling === u.bound && s && u.cut + s.to === u.last - 1 ? u.cut + s.from : u.last;
+        u.applied = '';
+      } else if (u.bound === null) u.cut = Math.max(u.cut, u.slideEnd);
       u.bound = target;
       u.base = target ? { rot: g.p.rot, col: g.leftCol() } : null;
     }
+    if (u.open === u.cut && target && u.toks[u.cut]?.k === 'num') u.cut++; // the "two" of a "slide left two" that came too late
     const seg = u.toks.slice(u.cut);
     u.last = u.toks.length;
     const [mine, ...later] = this.groups(seg);
     const { acts } = parse(mine), wary = this.words.hush.size > 0;
 
+    let skip = 0; // words of `mine` already spent on the falling piece
     if (target) {
+      const { cols, turns, slide } = parse(mine);
+      if (slide && !cols && !turns && g.p.age < 900 && !g.p.calls && !u.late) { u.late = true; this.hooks.late?.(); }
       this.apply(mine, u);
-      const { cols, turns } = parse(mine);
+      if (slide && !u.late) this.slide(slide, final);
       // Where chatter is a risk, a lone number also waits for the end of the phrase before the block drops.
-      g.talkPending = !final && (later.length > 0 || (turns > 0 && cols === 0) || (wary && turns === 0 && cols > 0));
+      g.talkPending = !final && (later.length > 0 || (slide && slide.dx === null) || (turns > 0 && cols === 0) || (wary && turns === 0 && cols > 0));
+    }
+    else {
+      const s = leadingSlide(mine);
+      if (s) { skip = s.to + 1; u.slideEnd = u.cut + skip; u.open = mine[s.to].k === 'num' ? -1 : u.slideEnd; g.slideOpen = !final && u.open > 0; if (falling) this.slide(s, final); }
+      const { cols, turns } = parse(mine.slice(skip));
+      g.rush = !!(this.pending || cols || turns);
     }
     // Queue the follow-ups before anything here can end the piece and ask for the next one.
     if (final) for (const q of later) if (q.length && this.queue.length < 4) this.queue.push(q);
-    if (final && !target && mine.some((t) => t.k !== 'noise' && (t.k !== 'act' || !ANYTIME.has(t.v)))) {
-      this.pending = mine.filter((t, i) => !u.done.has(u.cut + i));
+    if (final && !target && mine.slice(skip).some((t) => t.k !== 'noise' && (t.k !== 'act' || !ANYTIME.has(t.v)))) {
+      this.pending = mine.filter((t, i) => i >= skip && !u.done.has(u.cut + i));
     }
 
     for (const a of acts) {
@@ -181,6 +214,18 @@ export class Commander {
     g.place({ rot: r.rot, col: r.col, call: r.named, breath: r.named && cols === 1 && turns <= 1 });
   }
 
+  slide(s, final) {
+    const g = this.game;
+    let dx = s.dx;
+    if (dx === null) { // just "slide": fine when only one side makes sense
+      if (!final) return;
+      const sides = g.tucks();
+      if (sides.length !== 1) { this.hooks.whichWay?.(); return; }
+      dx = sides[0];
+    }
+    if (g.p.slide !== dx) g.slide(dx);
+  }
+
   act(a) {
     const g = this.game;
     let ok = true;
@@ -199,8 +244,9 @@ export class Commander {
     const g = this.game;
     const u = { base: { rot: g.p.rot, col: g.leftCol() }, applied: '' };
     this.apply(toks, u);
+    const { acts, slide } = parse(toks);
+    if (slide) this.slide(slide, true);
     // Acts may end this piece, so run them after spawn() has finished.
-    const acts = parse(toks).acts;
     if (acts.length) queueMicrotask(() => { for (const a of acts) if (this.game === g) this.act(a); });
   }
 }

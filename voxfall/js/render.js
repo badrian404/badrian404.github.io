@@ -270,6 +270,8 @@ export class View {
         this.spark(e.x + 0.5, e.y + 0.5, '#ffd27a', 40, { v: 2.2, life: 1.2 });
         this.ring(e.x + 0.5, e.y + 0.5, '#ffd27a', 7); this.ring(e.x + 0.5, e.y + 0.5, '#ff6b3d', 11, 0.7); this.kick(0.8); this.glitch = 0.25;
         break;
+      case 'slide': for (const [x, y] of e.cells) this.spark(x + (e.d < 0 ? 1 : 0), y + 0.9, '#ffffff', 3, { v: 0.5, dx: -e.d * 5, up: 2, z: 0.7 }); break;
+      case 'tuck': this.ring(e.cells[0][0] + 0.5, e.cells[0][1] + 0.5, A[1], 4); this.say(this.txt.fx.tuck, e.cells[0][0] + 0.5, e.cells[0][1] - 2.2, '#ffe066', 0.95); this.say(`+${e.pts}`, e.cells[0][0] + 0.5, e.cells[0][1] - 0.8, '#ffffff', 0.75); break;
       case 'flow': if (e.n > 1) this.say(`${this.txt.fx.flow} ${e.n}`, 5, 4.4, A[1], 0.8, 0.8); break;
       case 'perk': this.ring(5, 12, '#ffe066', 9, 0.7); this.spark(5, 12, '#ffe066', 30, { v: 1.4, g: 4 }); break;
       case 'level': this.flare = Math.max(this.flare, 0.5); break;
@@ -329,7 +331,7 @@ export class View {
     if (this.shake > 0.005) { g.translate(R(-1, 1) * this.shake * s, R(-1, 1) * this.shake * s); this.shake *= Math.exp(-sec * 9); }
     this.well(g, game, ui, time);
     this.stack(g, game, sec);
-    if (game.p && this.overT < 0) this.active(g, game, time, ui.guide);
+    if (game.p && this.overT < 0) this.active(g, game, time, ui);
     this.effects(g, game, sec, time);
     g.setTransform(1, 0, 0, 1, 0, 0);
 
@@ -424,14 +426,14 @@ export class View {
     g.fillRect(-k / 1.3, -k / 1.3, k * 1.54, k * 1.54); g.shadowBlur = 0; g.fillStyle = '#7a5200'; g.fillRect(-k * 0.35, -k * 0.35, k * 0.7, k * 0.7); g.restore();
   }
 
-  active(g, game, time, guide) {
-    const p = game.p, s = this.s, sh = game.shape(), gy = game.ghostY(), c = COLOR[p.type];
+  active(g, game, time, { guide, tip }) {
+    const p = game.p, s = this.s, sh = game.shape(), land = game.landing(), gy = land && land.y, gx = land && land.x, c = COLOR[p.type];
     g.save(); g.beginPath(); g.rect(this.x0 - s, this.y0 - s * 0.6, s * (COLS + 2), s * (ROWS + 1)); g.clip();
-    if (gy !== null && gy > p.y && game.state === 'play') { // landing spot
+    if (gy !== null && (gy > p.y || gx !== p.x) && game.state === 'play') { // landing spot
       const has = (u, v) => sh.cells.some((q) => q[0] === u && q[1] === v);
       g.strokeStyle = alpha(mix(c, '#ffffff', 0.35), 0.95); g.lineWidth = Math.max(1.5, s * 0.07); g.fillStyle = alpha(c, 0.16); g.setLineDash([s * 0.22, s * 0.14]); g.beginPath();
       for (const [cx, cy] of sh.cells) {
-        const x = this.px(p.x + cx), y = this.py(gy + cy), k = s * 0.08; g.fillRect(x, y, s, s);
+        const x = this.px(gx + cx), y = this.py(gy + cy), k = s * 0.08; g.fillRect(x, y, s, s);
         if (!has(cx, cy - 1)) { g.moveTo(x, y + k); g.lineTo(x + s, y + k); } if (!has(cx, cy + 1)) { g.moveTo(x, y + s - k); g.lineTo(x + s, y + s - k); }
         if (!has(cx - 1, cy)) { g.moveTo(x + k, y); g.lineTo(x + k, y + s); } if (!has(cx + 1, cy)) { g.moveTo(x + s - k, y); g.lineTo(x + s - k, y + s); }
       }
@@ -447,6 +449,12 @@ export class View {
       g.fillStyle = '#12060a'; g.beginPath(); g.arc(this.px(p.x + cx + 0.5), this.py(y + cy + 0.5), s * 0.3, 0, 7); g.fill();
       g.fillStyle = Math.sin(time * 14) > 0 ? '#ff3b4e' : '#ffd27a'; g.beginPath(); g.arc(this.px(p.x + cx + 0.5), this.py(y + cy + 0.5), s * 0.13, 0, 7); g.fill();
     }
+    // a ledge to slide under: arrows where the block will land
+    if (game.state === 'play' && p.slide === p.slid && !p.slammed) for (const d of game.tucks()) this.arrow(g, this.px(p.x + (d < 0 ? sh.minX : sh.maxX + 1)), this.py(game.ghostY() + sh.maxY + 0.5), d, s, this.calm ? 0.5 : (time * 1.6) % 1, tip && tip[d < 0 ? 'left' : 'right']);
+    if (p.committed && game.voice && p.lockT > 0 && !p.slid && game.landMs() > 500) { // time left to say it
+      const w = sh.w * s * 0.9, x = this.px(p.x + sh.minX + sh.w / 2) - w / 2, yy = this.py(p.y + sh.minY) - s * 0.3;
+      g.fillStyle = '#ffffff33'; g.fillRect(x, yy, w, s * 0.12); g.fillStyle = '#ffffff'; g.fillRect(x, yy, w * Math.max(0, 1 - p.lockT / game.landMs()), s * 0.12);
+    }
     if (guide && !p.committed) this.edge(g, this.px(p.x + sh.minX), this.py(y + Math.max(...sh.cells.filter((q) => q[0] === sh.minX).map((q) => q[1])) + 1), this.y0 + s * ROWS + s * 0.2, this.py(y + Math.min(...sh.cells.filter((q) => q[0] === sh.minX).map((q) => q[1]))), s);
     if (p.called && p.grace > 0 && !p.committed) { // how long you have to change your mind
       const w = sh.w * s * 0.8, x = this.px(p.x + sh.minX + sh.w / 2) - w / 2, yy = this.py(y + sh.maxY + 1) + s * 0.24;
@@ -455,6 +463,15 @@ export class View {
     g.restore();
   }
 
+  arrow(g, x, y, d, s, t, label) {
+    g.save(); g.translate(x + d * s * (0.2 + t * 0.35), y); g.scale(d, 1); g.lineCap = g.lineJoin = 'round';
+    for (const [w, c] of [[0.34, '#05030fcc'], [0.16, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = s * w; g.beginPath(); for (const o of [0, 0.34]) { g.moveTo(s * o, -s * 0.26); g.lineTo(s * (o + 0.26), 0); g.lineTo(s * o, s * 0.26); } g.stroke(); }
+    g.restore();
+    if (!label) return;
+    g.save(); g.font = `800 ${Math.round(s * 0.74)}px Tektur, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = s * 0.24; g.strokeStyle = '#05030fee'; g.fillStyle = '#ffe066';
+    const half = g.measureText(label).width / 2 + s * 0.2, cx = Math.max(this.x0 + half, Math.min(this.x0 + s * COLS - half, x)), cy = y - s * 2.5;
+    g.strokeText(label, cx, cy); g.fillText(label, cx, cy); g.restore();
+  }
   // Ties a block's left edge to the number you say.
   edge(g, x, bottom, end, top, s) {
     g.save(); g.lineCap = 'round'; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(2, s * 0.13);
@@ -463,8 +480,16 @@ export class View {
     const cx = x + s * 0.5; g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx - s * 0.2, end - s * 0.5); g.lineTo(cx + s * 0.2, end - s * 0.5); g.lineTo(cx, end - s * 0.2); g.fill();
     g.restore();
   }
+  // Help pictures for the slide: a ledge over column 3, first beside it, then under it.
+  lessonSlide(el, done) {
+    const L = this.lesson(el, 'D', 0, done ? 3 : 4, 1);
+    if (!L) return;
+    const { g, ox, oy, q, rows } = L, k = q / this.s, put = (t, m, x, y) => { const c = this.tile(t, m); g.drawImage(c, ox + x * q - c.o * k, oy + (rows - 1 - y) * q - c.o * k, c.width * k, c.height * k); };
+    put('S', 2, 0, 0); put('S', 8, 1, 0); put('Z', 2, 4, 0); put('Z', 8, 5, 0); put('J', 2, 0, 1); put('J', 10, 1, 1); put('J', 8, 2, 1);
+    if (done) this.arrow(g, ox + 3.95 * q, oy + (rows - 0.5) * q, -1, q, 0.3);
+  }
   // Help picture: a block resting in a small well with its left edge on `col`.
-  lesson(el, type, rot, col) {
+  lesson(el, type, rot, col, lift = 0) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
     if (!w) return;
     el.width = w; el.height = h;
@@ -473,16 +498,17 @@ export class View {
     for (let x = 1; x < cols; x += 2) { g.fillStyle = '#ffffff0d'; g.fillRect(ox + x * q, oy, q, q * rows); }
     g.fillStyle = alpha(c, 0.22); g.fillRect(ox + (col - 1) * q, oy, sh.w * q, q * rows);
     g.fillStyle = '#ffffff55'; g.fillRect(ox - 2, oy + q * rows, q * cols + 4, Math.max(2, q * 0.06));
-    const has = (u, v) => sh.cells.some((k) => k[0] === u && k[1] === v), px = (x) => ox + (col - 1 + x - sh.minX) * q, py = (y) => oy + (rows - 1.2 - sh.maxY + y) * q, k = q / this.s;
+    const has = (u, v) => sh.cells.some((k) => k[0] === u && k[1] === v), px = (x) => ox + (col - 1 + x - sh.minX) * q, py = (y) => oy + (rows - (lift || 1.2) - sh.maxY + y) * q, k = q / this.s;
     for (const [cx, cy] of sh.cells) { const t = this.tile(type, (has(cx, cy - 1) ? 1 : 0) | (has(cx + 1, cy) ? 2 : 0) | (has(cx, cy + 1) ? 4 : 0) | (has(cx - 1, cy) ? 8 : 0)); g.drawImage(t, px(cx) - t.o * k, py(cy) - t.o * k, t.width * k, t.height * k); }
     const ys = sh.cells.filter((z) => z[0] === sh.minX).map((z) => z[1]);
-    this.edge(g, px(sh.minX), py(Math.max(...ys) + 1), oy + q * (rows + 0.12), py(Math.min(...ys)), q);
+    if (!lift) this.edge(g, px(sh.minX), py(Math.max(...ys) + 1), oy + q * (rows + 0.12), py(Math.min(...ys)), q);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let x = 0; x < cols; x++) {
       const hot = x === col - 1, cx = ox + (x + 0.5) * q, cy = oy + q * (rows + 0.66);
       if (hot) { g.fillStyle = c; g.beginPath(); g.roundRect(cx - q * 0.45, cy - q * 0.45, q * 0.9, q * 0.9, q * 0.2); g.fill(); }
       g.font = `${hot ? 800 : 600} ${Math.round(q * 0.66)}px Tektur, sans-serif`; g.fillStyle = hot ? '#0a0618' : x > col - 1 && x < col - 1 + sh.w ? '#ffffff' : '#ffffff80'; g.fillText(x + 1, cx, cy + q * 0.04);
     }
+    return { g, ox, oy, q, rows };
   }
 
   effects(g, game, sec, time) {

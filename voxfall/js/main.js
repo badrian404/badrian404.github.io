@@ -13,7 +13,8 @@ const store = {
   set(k, v) { try { localStorage.setItem('voxfall.' + k, JSON.stringify(v)); } catch {} },
 };
 const set = store.get('settings', { pace: 'street', after: 'drop', fxmode: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'calm' : 'full', engine: canDevice ? 'device' : 'browser', music: 0.6, fx: 0.8, lang: '' });
-const past = store.get('past', { best: 0, warm: {}, packs: {} });
+const past = store.get('past', { best: 0, warm: {}, packs: {}, tucks: 0 });
+const WARM = 2; // raise when the warm-up gains a step; players who did an older one see only what is new
 if (past.pack) { past.packs.en = true; delete past.pack; } // saved by the first version
 let lang = WORDS[set.lang] ? set.lang : browserLang(), T = TEXT[lang]; // what you chose, else what your browser speaks
 
@@ -30,6 +31,8 @@ const cmd = new Commander({
   pause() { if (mode === 'play') pause(); },
   resume() { if (mode === 'paused' && !document.querySelector('dialog[open]')) resume(); else if (mode === 'title' || mode === 'over') begin(); },
   again() { if (mode === 'over') begin(); },
+  late() { if (!coach) tell(T.slideLate, 4000); },
+  whichWay() { tell(T.slideWhich, 4000); },
 });
 const botCmd = new Commander({}), bot = { pid: 0, t: 0, words: '' };
 const voice = new Voice({ audio: () => sound.ctx(), onText: (t, fin) => { if (mode !== 'title' || voice.on) cmd.feed(t, fin); }, onState: voiceState });
@@ -65,10 +68,11 @@ function guide() {
     else if (kind === 'l') { const u = add('ul'); x.forEach((i) => add('li', i, u)); }
     else if (kind === 'perks') table(Object.values(T.perk).map((p) => [T.q(p.say[0].toUpperCase() + p.say.slice(1)), p.what]));
     else if (kind === 'lesson') { add('p', T.rule).className = 'rule'; add('div').className = 'lesson'; }
+    else if (kind === 'slides') add('div').className = 'lesson slides';
   }
-  document.querySelectorAll('.lesson').forEach((d) => { d.textContent = ''; T.lessons.forEach((w, i) => { const f = add('figure', '', d); add('figcaption', T.q(w), f); add('canvas', '', f).setAttribute('aria-hidden', 'true'); add('small', T.lessonNotes[i], f); }); });
+  document.querySelectorAll('.lesson').forEach((d) => { const sl = d.classList.contains('slides'); d.textContent = ''; (sl ? T.slides : T.lessons).forEach((w, i) => { const f = add('figure', '', d); add('figcaption', T.q(w), f); add('canvas', '', f).setAttribute('aria-hidden', 'true'); add('small', (sl ? T.slideNotes : T.lessonNotes)[i], f); }); });
 }
-function lessons() { if (view.s) document.querySelectorAll('.lesson').forEach((d) => d.querySelectorAll('canvas').forEach((c, i) => view.lesson(c, 'L', i, 3))); }
+function lessons() { if (view.s) document.querySelectorAll('.lesson').forEach((d) => d.querySelectorAll('canvas').forEach((c, i) => (d.classList.contains('slides') ? view.lessonSlide(c, i === 1) : view.lesson(c, 'L', i, 3)))); }
 
 // ------------------------------------------------------------------ voice status
 function voiceState(state, info) {
@@ -128,7 +132,7 @@ function runBot(dt) { // the title screen plays itself, out loud
 }
 
 function begin() {
-  if (voice.on && !past.warm[lang]) return warmup();
+  if (voice.on && past.warm[lang] !== WARM) return warmup();
   coach = null; $('coach').hidden = true;
   game = new Game({ voice: voice.on, pace: set.pace, after: set.after });
   start();
@@ -157,36 +161,41 @@ const STEPS = [
   { id: 'flat', say: ['flat', 8], type: 'L', rot: 1, ok: (g) => g.leftCol() === 7 && g.shape().posture === 'flat' },
   { id: 'flip', say: ['flip', 4], type: 'T', ok: (g) => g.leftCol() === 3 && g.p.rot === 1 },
   { id: 'tall', say: ['tall', 10], type: 'I', ok: (g) => g.leftCol() === 9 },
+  { id: 'slide', say: [4, 'slideLeft'], type: 'D', since: 2, ok: (g, e) => e.cells[0][0] === 2 && e.cells[0][1] === H - 1 },
   { id: 'buster', say: ['buster'], type: 'S', perk: true },
 ];
-const phrase = (s) => s.say.map((k) => (typeof k === 'number' ? WORDS[lang].nums[k - 1] : WORDS[lang].say[k])).join(' ');
+const phrase = (s) => s.say.map((k) => (k === 'slideLeft' ? WORDS[lang].slide.left : typeof k === 'number' ? WORDS[lang].nums[k - 1] : WORDS[lang].say[k])).join(' ');
 function warmup() {
   game = new Game({ voice: true, practice: true, perks: ['buster'] });
-  coach = { i: 0 };
+  coach = { i: past.warm[lang] ? STEPS.findIndex((s) => s.since === WARM) : 0, only: !!past.warm[lang] };
   start(); stage();
 }
 function stage() {
   const s = STEPS[coach.i];
   const g = game;
-  if (g.stackHeight() > 8) g.board.forEach((r) => r.fill(null)); // plenty of tries, never a full well
+  const ledge = s.id === 'slide';
+  g.patient = ledge;
+  if (ledge || g.stackHeight() > 8) g.board.forEach((r) => r.fill(null)); // plenty of tries, never a full well
   g.perks = ['buster']; drawPerks();
   g.p = null; g.state = 'play'; g.spawn({ type: s.type, chip: -1 });
   if (s.rot) g.place({ rot: s.rot, col: 4 });
+  if (ledge) [[0, 1], [1, 1], [0, 2], [1, 2], [2, 2], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1]].forEach(([x, up]) => { g.board[H - up][x] = { t: up > 1 ? 'J' : x < 4 ? 'S' : 'Z', m: 0, chip: false }; });
   if (s.perk) for (const y of [H - 1, H - 2]) for (let x = 0; x < COLS; x++) if (!g.board[y][x] && x !== (y % 2 ? 4 : 6)) g.board[y][x] = { t: 'OJZ'[x % 3], m: 0, chip: false };
   coachSay(T.warm[s.id], phrase(s));
 }
 function coachSay(a, b) { $('coachText').innerHTML = ''; $('coachText').append(a); const e = document.createElement('b'); e.textContent = b; $('coachText').append(e); $('coach').hidden = false; }
 function coachEvent(e) {
   const s = STEPS[coach.i];
-  if (s.perk ? e.t === 'useperk' && e.id === 'buster' : e.t === 'commit' && s.ok(game)) { coach.passed = true; $('coach').hidden = true; sound.fxPlay('ok'); view.say(T.warm.ok, 5, 10, '#ffe066', 1.3); }
-  else if (e.t === 'commit') { coach.missed = said; }
+  const asks = s.id === 'slide' ? 'lock' : 'commit'; // the moment this step is judged
+  if (s.perk ? e.t === 'useperk' && e.id === 'buster' : e.t === asks && s.ok(game, e)) { coach.passed = true; $('coach').hidden = true; sound.fxPlay('ok'); view.say(T.warm.ok, 5, 10, '#ffe066', 1.3); }
+  else if (e.t === asks) { coach.missed = said; }
   if (e.t === 'spawn' && !s.perk) {
-    if (coach.passed) { coach.passed = false; coach.i++; queueMicrotask(stage); }
+    if (coach.passed) { coach.passed = false; coach.i++; if (coach.only) setTimeout(endWarmup, 900); queueMicrotask(() => coach && !coach.only && stage()); }
     else if (coach.missed) { const m = coach.missed; coach.missed = ''; queueMicrotask(() => { stage(); coachSay(T.warm.missed(m), phrase(s)); }); }
   }
   if (s.perk && coach.passed && e.t === 'clear') setTimeout(endWarmup, 1300);
 }
-function endWarmup() { if (!coach) return; coach = null; past.warm[lang] = true; store.set('past', past); $('coach').hidden = true; if (mode === 'play') { begin(); view.say(T.warm.go, 5, 10, '#ffffff', 1.4); } }
+function endWarmup() { if (!coach) return; coach = null; past.warm[lang] = WARM; store.set('past', past); $('coach').hidden = true; if (mode === 'play') { begin(); view.say(T.warm.go, 5, 10, '#ffffff', 1.4); } }
 
 // ------------------------------------------------------------------ panels
 const ICON = {
@@ -253,6 +262,8 @@ function events() {
     if (coach) coachEvent(e);
     if (game !== g) return;
     const buzz = (n) => { if (set.fxmode !== 'calm') try { navigator.vibrate?.(n); } catch {} };
+    if (e.t === 'slide') sound.fxPlay('rotate');
+    if (e.t === 'tuck') { sound.fxPlay('flow', { n: 6 }); buzz(20); past.tucks++; store.set('past', past); }
     if (e.t === 'clear') { sound.fxPlay(e.kind === 'buster' ? 'buster' : e.n === 4 ? 'quad' : 'clear', e); if (e.n === 4) sound.fxPlay('clear', e); buzz(e.n === 4 ? [40, 30, 90] : 25 + e.n * 12); }
     else if (e.t === 'beam') sound.fxPlay(e.call ? 'beam' : 'rotate');
     else if (e.t === 'slam' || e.t === 'boom' || e.t === 'laser') { sound.fxPlay(e.t); buzz(e.t === 'boom' ? 80 : 20); }
@@ -280,7 +291,7 @@ function tick(now) {
   events();
   if (mode === 'play' && game.state === 'over') { if (!overAt) overAt = now + 1700; else if (now > overAt) { overAt = 0; finish(); } }
   view.calm = set.fxmode === 'calm';
-  view.frame(mode === 'paused' ? 0 : dt, game, { loud: voice.loud, guide: !!coach || (mode === 'play' && voice.on && game.level === 1) });
+  view.frame(mode === 'paused' ? 0 : dt, game, { loud: voice.loud, guide: !!coach || (mode === 'play' && voice.on && game.level === 1), tip: voice.on && past.tucks < 4 && !coach ? WORDS[lang].slide : null });
   if (mode !== 'title' && mode !== 'loading') panels();
   if (live && raw < 400 && view.watch(raw)) layout();
 }

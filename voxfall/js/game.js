@@ -143,6 +143,7 @@ export class Game {
       id: ++this.pid, type: n.type, chip: n.chip, rot: 0, x: Math.floor((COLS - s.w) / 2) - s.minX, y: 0,
       acc: 0, lockT: 0, resets: 0, age: 0, called: false, grace: 0, committed: false, hoverT: this.voice ? 700 : 0,
       talkBudget: 2600, breath: false, calls: 0, bomb: false, waited: false,
+      slide: 0, slid: 0, slideT: 0, landBudget: 900, // columns asked for after landing, columns done
     };
     let ok = false;
     for (let y = BUF - s.minY; y >= BUF - s.minY - s.h; y--) {
@@ -150,6 +151,8 @@ export class Game {
     }
     this.p = p;
     this.soft = false;
+    this.rush = false; // the next block has already been called
+    this.slideOpen = false; // "slide left" heard, a number may still follow
     if (!ok) {
       p.y = BUF - s.minY - s.h;
       this.state = 'over';
@@ -174,7 +177,8 @@ export class Game {
 
   move(dx) {
     const p = this.p;
-    if (this.state !== 'play' || !p || p.committed) return false;
+    if (this.state !== 'play' || !p) return false;
+    if (p.committed) return this.slide(p.slide + dx); // already dropping: take it as a last-moment slide
     if (!this.fits(p.type, p.rot, p.x + dx, p.y)) return false;
     p.x += dx;
     this.handled();
@@ -212,7 +216,7 @@ export class Game {
     const y = Math.min(low, Math.max(-s.minY, Math.min(bottom - s.maxY, p.y + 1)));
     const from = { type: p.type, rot: p.rot, x: p.x, y: p.y };
     p.rot = rot; p.x = x; p.y = y;
-    p.lockT = 0; p.acc = 0;
+    p.lockT = 0; p.acc = 0; p.slide = p.slid = 0;
     if (call) {
       p.calls++;
       p.called = true;
@@ -232,6 +236,44 @@ export class Game {
     this.place({ rot, col });
     p.calls = Math.max(0, p.calls - 1); p.called = false; p.breath = false; p.hoverT = 400;
     if (!p.calls) p.calledAt = 0;
+  }
+  // ---------------------------------------------------------------- the last-moment slide
+  // Asked for at any time, done the moment the block has landed. That is how you get under a ledge.
+  slide(dx) {
+    const p = this.p;
+    if (this.state !== 'play' || !p) return false;
+    p.slide = clamp(dx, -9, 9);
+    return true;
+  }
+  // Where the block will come to rest, slide included.
+  landing(dx = this.p.slide - this.p.slid) {
+    const p = this.p, d = Math.sign(dx);
+    let x = p.x, y = this.ghostY();
+    if (y === null) return null;
+    for (let n = Math.abs(dx); n > 0 && this.fits(p.type, p.rot, x + d, y); n--) {
+      x += d;
+      while (this.fits(p.type, p.rot, x, y + 1)) y++;
+    }
+    return { x, y };
+  }
+  covered(x, y) { const p = this.p, top = this.dropY(p.type, p.rot, x); return top === null || top < y; }
+  // Sides (-1, 1) where a slide reaches a spot no drop could.
+  tucks() {
+    const p = this.p, y = p && this.ghostY();
+    if (!p || y === null) return [];
+    return [-1, 1].filter((d) => {
+      for (let k = 1; k <= 3 && this.fits(p.type, p.rot, p.x + d * k, y); k++) if (this.covered(p.x + d * k, y)) return true;
+      return false;
+    });
+  }
+  // How long a landed block waits before it sets. Longer when there is something to slide under.
+  landMs() {
+    const p = this.p;
+    if (!p.committed) return this.voice ? 900 : 500;
+    if (!this.voice || p.slammed || this.rush) return 60;
+    if (p.slid) return 160;
+    if (this.patient) return 3000;
+    return this.tucks().length ? lerp(1100, 700, (this.level - 1) / 12) : 320;
   }
   graceMs() { return lerp(620, 380, (this.level - 1) / 10); }
 
@@ -281,7 +323,8 @@ export class Game {
     this.emit('slam', { cells: this.cellsOf(), dist: y - p.y });
     p.y = y;
     if (!p.committed) this.commit();
-    this.lock(true);
+    if (p.slide !== p.slid) p.slammed = true; // it still has a slide to do; update() finishes the job
+    else this.lock(true);
     return true;
   }
 
@@ -316,6 +359,7 @@ export class Game {
   lock(hard = false) {
     const p = this.p;
     const cells = this.cellsOf();
+    if (p.slid && this.covered(p.x, p.y) && !p.bomb) { this.score += 50 * this.level; this.addCharge(5); this.emit('tuck', { cells, pts: 50 * this.level }); }
     this.p = null;
     if (p.bomb) return this.explode(cells);
     const key = new Set(cells.map(([x, y]) => x + ',' + y));
@@ -515,8 +559,21 @@ export class Game {
 
     if (this.grounded()) {
       p.acc = 0;
+      const left = p.slide - p.slid;
+      if (left) {
+        p.slideT += dt;
+        if (p.slideT < 55) return;
+        p.slideT = 0;
+        const d = Math.sign(left), from = p.x;
+        if (this.fits(p.type, p.rot, p.x + d, p.y)) { p.x += d; p.slid += d; p.lockT = 0; this.emit('slide', { d, from, cells: this.cellsOf() }); }
+        else { p.slide = p.slid; this.emit('slideend'); }
+        return;
+      }
       p.lockT += dt;
-      if (p.lockT >= (p.committed ? 60 : this.voice ? 900 : 500)) {
+      if (p.lockT >= this.landMs()) {
+        // Someone is speaking right now: it may be "slide".
+        const mid = this.slideOpen || (this.speaking && !p.slid);
+        if (p.committed && this.voice && mid && !this.rush && !p.slammed && p.landBudget > 0) { p.landBudget -= dt; return; }
         if (!p.committed) this.commit();
         this.lock();
       }

@@ -76,7 +76,9 @@ h1, h2, h3, b { font-family: Tektur, sans-serif; }
 
 /* the one rule worth a picture: the number is the block's left edge */
 .box.wide { width: min(470px, 100%); } .box .rule, .rule { color: var(--text); font-size: 18px; } #loadLesson { display: grid; gap: 8px; margin-bottom: 4px; }
-.lesson { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .lesson figure { margin: 0; padding: 10px; background: #150b33; text-align: center; } .lesson canvas { display: block; width: 100%; height: 150px; margin: 6px 0; }
+.lesson.slides figcaption { font-size: clamp(13px, 3.7vw, 20px); letter-spacing: -0.02em; min-height: 1.3em; }
+.lesson small { display: block; text-wrap: balance; }
+.lesson { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .lesson figure { margin: 0; padding: 10px; background: #150b33; text-align: center; } .lesson canvas { display: block; width: 100%; height: 150px; margin: 6px 0; }
 .lesson figcaption { font: 800 clamp(15px, 4.5vw, 21px)/1.2 Tektur, sans-serif; white-space: nowrap; color: var(--gold); } .lesson small { color: var(--soft); font-size: 15px; }
 ul { margin: 0 0 12px; padding-left: 20px; color: var(--soft); } li { margin: 0 0 6px; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }

@@ -25,12 +25,26 @@ title screen or in Settings.
 | "Six" | „Sześć” | Move without turning |
 | "Double three", "back three" | „Podwójnie trzy”, „wstecz trzy” | Turn twice, or the other way |
 | "Other" | „Odwrotnie” | Turn upside down |
-| "Left", "right two" | „Lewo”, „prawo dwa” | Nudge |
+| "Left", "right two" | „Lewo”, „prawo dwa” | Move in the air |
+| "Slide left", "slide right two" | „Przesuń w lewo”, „przesuń w prawo dwa” | Slip sideways after landing, see below |
+| "Flat eight slide left" | „Płasko osiem przesuń w lewo” | The same, called ahead in one breath |
 | "Flat eight drop" (or "slam") | „Płasko osiem spadaj” (or „zrzuć”) | Skip the pause and slam down |
 | "Flip four next flat eight" | „Obróć cztery potem płasko osiem” | Call this block and the one after it |
 | "Wait", "hold" | „Czekaj”, „zachowaj” | Hover, swap out |
 | "Pause", "resume", "again" | „Pauza”, „graj”, „jeszcze” | Stop, go on, replay |
 | "Buster", "laser four", "bomb", "freeze", "morph" | „Taran”, „laser cztery”, „bomba”, „lód”, „przemiana” | Use a perk |
+
+## The last-moment slide
+
+Some gaps have a ledge over them, so nothing can drop straight in. Land the block beside the gap and slide it under.
+
+- Say "slide left" or "slide right" („przesuń w lewo”, „przesuń w prawo”) in the same breath as the column, while the
+  block is falling, or just after it lands. It moves one column, or as many as you say: "slide left two".
+- White arrows show where there is something to slide under. The block then waits about a second after landing
+  (less at high levels) instead of a third of a second, and longer if you are in the middle of saying it.
+- If only one side makes sense, "slide" alone is enough.
+- A block tucked under a ledge earns 50 points times the level and a little perk charge.
+- With keys, the arrows still move a block for a moment after it lands. With touch, keep dragging.
 
 ## How the pace works
 
@@ -54,7 +68,8 @@ browser's recogniser instead, which may send audio to the browser's maker.
 - `js/voice.js` microphone and recognisers
 - `js/render.js`, `js/sound.js` city, blocks, effects; synthesised music
 - `js/main.js` screens, keys, touch, warm-up
-- `voice/` recogniser and its trimmed model
+- `voice/` recogniser and its trimmed models. `words-*.fst` is the word list on its own, used to upgrade a pack
+  that a player already has when only the words changed (`from` and `patch` in `js/lang.js`)
 - `tests/` run with `node --test voxfall/tests/*.mjs`
 
 To run it locally, serve the folder (`python3 -m http.server`) and open `http://localhost:8000/`. Browsers only

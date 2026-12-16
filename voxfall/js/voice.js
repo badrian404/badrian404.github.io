@@ -6,6 +6,34 @@ import { WORDS, grammar } from './lang.js';
 const model = (lang) => new URL('../voice/' + WORDS[lang].model, import.meta.url).href;
 const WORKER = new URL('../voice/vosk-worker.js', import.meta.url).href;
 const WORKLET = new URL('../voice/mic-worklet.js', import.meta.url).href;
+
+// When only the word list changed between two voice packs, turn the saved old pack into the new one instead of
+// downloading it all again. The recogniser keeps its files in an IndexedDB store, under a path made from the URL.
+// Whatever goes wrong here, the old pack is removed and the new one is simply downloaded.
+async function upgradePack({ model: to, from, patch }) {
+  if (!from) return;
+  const wait = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const slug = (f) => ('_voice_' + f).replace(/[^a-z0-9]/gi, '_');
+  let db;
+  try {
+    const open = indexedDB.open('/vosk');
+    open.onupgradeneeded = () => open.transaction.abort(); // nothing saved yet: leave no empty database behind
+    db = await wait(open);
+    const store = () => db.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
+    const keys = (await wait(store().getAllKeys())).map(String), old = keys.filter((k) => k.includes(slug(from)));
+    if (!old.length) return;
+    const whole = old.some((k) => k.endsWith('/extracted.ok')) && !keys.some((k) => k.includes(slug(to)));
+    let words = null;
+    if (whole) { const r = await fetch(new URL('../voice/' + patch, import.meta.url)).catch(() => null); if (r?.ok) words = new Uint8Array(await r.arrayBuffer()); }
+    if (words) {
+      const files = []; for (const k of old) files.push([k, await wait(store().get(k))]);
+      const s = store(), done = new Promise((ok, no) => { s.transaction.oncomplete = ok; s.transaction.onerror = s.transaction.onabort = no; });
+      for (const [k, f] of files) { s.put(k.endsWith('/graph/Gr.fst') ? { ...f, contents: words } : f, k.replace(slug(from), slug(to))); s.delete(k); }
+      await done;
+    } else if (navigator.onLine) await wait(store().delete(IDBKeyRange.bound(old[0].slice(0, old[0].indexOf(slug(from)) + slug(from).length), old[0].slice(0, old[0].indexOf(slug(from)) + slug(from).length) + '\uffff')));
+  } catch {} finally { db?.close(); }
+}
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 export const canDevice = !!(window.WebAssembly && window.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
@@ -46,6 +74,7 @@ export class Voice {
     if (!this.want) return this.stop();
     if (this.engine === 'device') {
       try {
+        if (!this.ready) await upgradePack(WORDS[this.lang]);
         await this.loadDevice();
       } catch (e) {
         console.warn('On-device voice failed', e);

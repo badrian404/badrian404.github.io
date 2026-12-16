@@ -133,6 +133,60 @@ test('one block in eight is a single', () => {
   assert.ok(n >= 98 && n <= 102);
 });
 
+// floor row open at columns 3 and 4, with a ledge over 3
+const ledge = (g) => { for (const [x, up] of [[0, 1], [1, 1], [0, 2], [1, 2], [2, 2], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1]]) g.board[H - up][x] = { t: 'J', m: 0 }; };
+const at = (g, x) => !!g.board[H - 1][x];
+
+test('slide works in one breath, while falling, and after landing', () => {
+  for (const [l, col, sl] of [['en', 'four', 'slide left'], ['pl', 'cztery', 'przesuń w lewo']]) {
+    let { g, c, run } = setup('D'); c.words = WORDS[l]; ledge(g);
+    c.feed(col); c.feed(`${col} ${sl}`); c.feed(`${col} ${sl}`, true); assert.equal(g.p.breath, true); run(2500);
+    assert.ok(at(g, 2) && !at(g, 3), 'one breath'); assert.ok(g.score >= 50);
+
+    ({ g, c, run } = setup('D')); c.words = WORDS[l]; ledge(g);
+    c.feed(col, true); while (!g.p.committed) run(16); const id = g.p.id;
+    c.feed(sl, true); assert.equal(g.p.id, id); run(2500); assert.ok(at(g, 2) && !at(g, 3), 'falling');
+
+    ({ g, c, run } = setup('D')); c.words = WORDS[l]; ledge(g);
+    c.feed(col, true); while (!(g.p.committed && g.grounded())) run(16); run(600);
+    c.feed(sl, true); run(400); assert.ok(at(g, 2) && !at(g, 3), 'landed');
+  }
+});
+
+test('slide left two, revised mid-word, moves two in total and leaves the next block alone', () => {
+  const { g, c, run } = setup('D'); ledge(g); g.board[H - 1][1] = null;
+  c.feed('four', true); while (!g.p.committed) run(16);
+  c.feed('slide left'); run(120); c.feed('slide left two'); run(60); c.feed('slide left two', true); run(700);
+  assert.ok(at(g, 1) && !at(g, 2) && !at(g, 3)); assert.equal(g.p.calls, 0); assert.equal(g.p.slide, 0); assert.equal(c.pending, null);
+
+  const t = setup('D'); ledge(t.g); t.g.board[H - 1][1] = null; // the block commits between the words
+  t.c.feed('four slide left'); t.run(3200); t.c.feed('four slide left two'); t.c.feed('four slide left two', true); t.run(900);
+  assert.ok(!t.g.p.calls);
+});
+
+test('the next call waits its turn, a slide does not', () => {
+  const { g, c, run } = setup('D'); ledge(g); const id = g.p.id;
+  c.feed('four', true); while (!g.p.committed) run(16);
+  c.feed('slide left flat eight', true); while (!g.p || g.p.id === id) run(16);
+  assert.ok(at(g, 2)); assert.equal(g.p.calls, 1); assert.equal(g.p.slide, 0);
+});
+
+test('just "slide" goes the only sensible way; too late is too late', () => {
+  let { g, c, run } = setup('D'); ledge(g); c.feed('four', true); while (!g.p.committed) run(16); c.feed('slide', true); run(900); assert.ok(at(g, 2));
+  let late = 0; ({ g, c, run } = setup('O')); c.hooks.late = () => late++; run(200); c.feed('slide left', true); assert.equal(g.p.slide, 0); assert.equal(late, 1);
+});
+
+test('a slide into a wall stops, and arrow keys slide a landed block', () => {
+  const { g, c, run } = setup('O'); c.feed('one slide left', true); run(2500); assert.ok(at(g, 0) && at(g, 1));
+  const k = setup('D'); ledge(k.g); k.g.place({ rot: 0, col: 3, call: true }); while (!(k.g.p.committed && k.g.grounded())) k.run(16); k.g.move(-1); k.run(500); assert.ok(at(k.g, 2));
+  const d = setup('D'); ledge(d.g); d.g.place({ rot: 0, col: 3 }); d.g.slide(-1); d.g.hardDrop(); d.run(400); assert.ok(at(d.g, 2));
+});
+
+test('landed blocks wait longer only when there is something to slide under', () => {
+  const t = setup('D'); ledge(t.g); t.g.place({ rot: 0, col: 3 }); assert.deepEqual(t.g.tucks(), [-1]); t.g.p.committed = true; assert.ok(t.g.landMs() > 800);
+  const f = setup('D'); assert.deepEqual(f.g.tucks(), []); f.g.p.committed = true; assert.ok(f.g.landMs() < 400);
+});
+
 test('line buster takes the two fullest lines', () => {
   const { g, c, run } = setup();
   full(g, H - 1, 2); full(g, H - 2, 3); g.board[H - 3][0] = { t: 'I', m: 0 };
@@ -223,7 +277,7 @@ test('200 games of spoken random and good play never break the board', () => {
         if (g.perks.length && r() < 0.1) c.feed(g.perks[0] + (r() < 0.5 ? ' four' : ''), true);
         if (!g.targetId()) continue;
         const m = bestMove(g);
-        const words = r() < 0.9 && m ? phraseFor(g, m) : ['flip two', 'flat ten', 'hold', 'left three', 'wait', 'tall nine drop'][Math.floor(r() * 6)];
+        const words = r() < 0.9 && m ? phraseFor(g, m) : ['flip two', 'flat ten', 'hold', 'left three', 'slide left two', 'flat four slide right', 'tall nine drop'][Math.floor(r() * 7)];
         const parts = words.split(' ');
         if (parts.length > 1) c.feed(parts[0]);
         c.feed(words, true);
