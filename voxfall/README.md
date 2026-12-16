@@ -12,6 +12,7 @@ the browser menu and then opens offline. Keys and touch work too.
 
 The number is always the column for the block's **left edge**. Say "three" and the left-most part of the block
 lands in column 3; the rest reaches to the right. Near the right wall the block slides in until it fits.
+One block in eight is a single cell: just say its column.
 
 The game opens in the browser's language (English or Polish) and listens for that language. Change it on the
 title screen or in Settings.

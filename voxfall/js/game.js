@@ -14,6 +14,7 @@ const BASE = {
   Z: [3, [[0, 0], [1, 0], [1, 1], [2, 1]]],
   J: [3, [[0, 0], [0, 1], [1, 1], [2, 1]]],
   L: [3, [[2, 0], [0, 1], [1, 1], [2, 1]]],
+  D: [1, [[0, 0]]], // a single cell, for plugging gaps
 };
 export const TYPES = Object.keys(BASE);
 
@@ -91,7 +92,8 @@ export class Game {
         [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
       }
     }
-    return { type: this.bag.pop(), chip: this.rng() < 1 / 13 ? Math.floor(this.rng() * 4) : -1 };
+    const type = this.bag.pop();
+    return { type, chip: this.rng() < 1 / 13 ? Math.floor(this.rng() * BASE[type][1].length) : -1 };
   }
 
   // ---------------------------------------------------------------- pace
@@ -458,7 +460,7 @@ export class Game {
   }
 
   explode(cells) {
-    const cx = cells.reduce((s, c) => s + c[0], 0) / 4, cy = cells.reduce((s, c) => s + c[1], 0) / 4;
+    const cx = cells.reduce((s, c) => s + c[0], 0) / cells.length, cy = cells.reduce((s, c) => s + c[1], 0) / cells.length;
     const hit = [];
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < COLS; x++) {

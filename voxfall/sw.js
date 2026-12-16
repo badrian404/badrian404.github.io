@@ -1,6 +1,6 @@
 // Lets Voxfall install as an app and open with no connection.
 // The voice pack is kept by the recogniser itself, so it is not stored twice here.
-const CACHE = 'voxfall-v2';
+const CACHE = 'voxfall-v3';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/main.js', 'js/game.js', 'js/commander.js', 'js/render.js', 'js/sound.js', 'js/voice.js', 'js/bot.js', 'js/lang.js',
   'fonts/tektur-latin-wght-normal.woff2', 'fonts/saira-latin-wght-normal.woff2', 'fonts/tektur-latin-ext-wght-normal.woff2', 'fonts/saira-latin-ext-wght-normal.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'voice/mic-worklet.js'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));

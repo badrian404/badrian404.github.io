@@ -117,6 +117,22 @@ test('clearing lines scores, and four lines charge a perk', () => {
   assert.ok(g.board.every((r) => r.length === COLS) && g.board.length === H);
 });
 
+test('the single block plugs a one-cell gap by number alone', () => {
+  for (const [l, w] of [['en', 'seven'], ['pl', 'siedem'], ['en', 'flip seven'], ['en', 'flat seven'], ['en', 'tall seven']]) {
+    const { g, c, run } = setup('D'); c.words = WORDS[l];
+    full(g, H - 1, 6);
+    c.feed(w, true); assert.equal(g.leftCol(), 6); run(3000);
+    assert.equal(g.lines, 1, w);
+  }
+  const s = setup('D', { perks: ['bomb', 'morph'] }); full(s.g, H - 1, 6);
+  s.c.feed('bomb', true); s.c.feed('two drop', true); assert.equal(s.g.board[H - 1][1], null); assert.ok(s.g.board[H - 1][9]);
+});
+
+test('one block in eight is a single', () => {
+  const g = new Game({ rng: rng() }); let n = 0; for (let i = 0; i < 800; i++) { const d = g.draw(); if (d.type === 'D') { n++; assert.ok(d.chip <= 0); } }
+  assert.ok(n >= 98 && n <= 102);
+});
+
 test('line buster takes the two fullest lines', () => {
   const { g, c, run } = setup();
   full(g, H - 1, 2); full(g, H - 2, 3); g.board[H - 3][0] = { t: 'I', m: 0 };

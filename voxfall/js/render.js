@@ -1,7 +1,7 @@
 // Everything you see moving: the city, the well, the blocks and the light show.
 import { COLS, ROWS, BUF, SHAPES, TYPES, FREEZE_MS } from './game.js';
 
-export const COLOR = { I: '#ff2e88', O: '#17f0c0', T: '#ffb01f', S: '#3f8cff', Z: '#b4ff39', J: '#a95cff', L: '#ff6b3d' };
+export const COLOR = { I: '#ff2e88', O: '#17f0c0', T: '#ffb01f', S: '#3f8cff', Z: '#b4ff39', J: '#a95cff', L: '#ff6b3d', D: '#e9f1ff' };
 // sky top, sky mid, horizon glow, far / mid / near towers, two accents
 export const LOOK = [
   { sky: ['#080518', '#2b0f55', '#ff4f7b'], b: ['#3a1763', '#1d0d40', '#0b0620'], a: ['#ff2e88', '#25e6ff'], rain: '#b9a8ff' },
@@ -156,6 +156,7 @@ export class View {
     if (type === 'Z') { g.moveTo(a, a); g.lineTo(b, b); }
     if (type === 'J') { g.moveTo(b, a); g.lineTo(b, b); g.lineTo(a, b); }
     if (type === 'L') { g.moveTo(a, a); g.lineTo(a, b); g.lineTo(b, b); }
+    if (type === 'D') { g.moveTo(h, a); g.lineTo(h, b); g.moveTo(a, h); g.lineTo(b, h); }
     g.stroke();
     // tube
     const t = new Path2D(), k = (u, v, w, z) => { t.moveTo(u, v); t.lineTo(w, z); };
