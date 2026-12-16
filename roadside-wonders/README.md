@@ -9,6 +9,8 @@ Live at **https://badrian404.github.io/roadside-wonders/**
 - **Start our real drive** uses the device's location, so it needs `https` and permission.
 - **Practice drive** is a made-up island that works anywhere, with left/right arrows for turns.
 - Rare and legendary finds set off confetti. A second find turns a sticker gold.
+- Finds dress up the car: wings, roof gear and trails, any animal or treasure as the logo, and up to
+  three animals that run along behind it. Change them in the garage.
 - Trips, miles and the collection are saved in that browser only (`localStorage`). The game never
   uploads the car's position, but map pieces for the area are fetched from OpenFreeMap.
 - Going faster does not earn more finds, and nothing new appears while parked.

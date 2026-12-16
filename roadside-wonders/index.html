@@ -14,12 +14,14 @@
 <body class="menu">
 <div id="map"></div>
 <div id="car"></div>
+<div id="pals"></div>
 <canvas id="fx"></canvas>
 
 <header class="hud">
   <div class="sign brown" id="rank"><b id="rankName">Backseat Scout</b><span class="bar"><i id="rankBar"></i></span><small id="rankNext"></small></div>
   <div class="tools">
     <button id="bBook" class="sign blue"><svg viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></svg><span>Collection</span><b id="bookN">0</b></button>
+    <button id="bGar" class="sign yellow"><svg viewBox="0 0 24 24"><path d="M3 15v-3l2.5-1L8 6h8l2.5 5 2.5 1v3zM6 15v3M18 15v3M6 11h12"/></svg><span>Garage</span></button>
     <button id="bVoice" class="sign blue ico" hidden aria-pressed="false" aria-label="Read finds aloud"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H11l-5 4v-4H4zM8 8.5h8M8 12h5"/></svg></button>
     <button id="bSound" class="sign blue ico" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9q2 3 0 6M18.5 6.5q4 5.5 0 11"/></svg></button>
     <button id="bMenu" class="sign blue ico" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4z"/></svg></button>
@@ -51,16 +53,16 @@
     <p id="cFact"></p>
     <div id="cStoryBox"><h3 id="cStoryH"></h3><p id="cStory"></p></div>
   </div>
-  <div class="row"><button id="cClose" class="sign green">Keep exploring</button><button id="cRead" class="sign blue" hidden>Read it to me</button></div>
+  <div class="row"><button id="cClose" class="sign green">Keep exploring</button><button id="cUse" class="sign yellow"></button><button id="cRead" class="sign blue" hidden>Read it to me</button></div>
   <i id="cTimer"></i>
 </article>
 
 <main id="menu">
   <div class="board sign green">
     <h1>Roadside Wonders</h1>
-    <p>Animals and treasures are hiding along the road. Drive past one to catch it, then open it to find out its secret.</p>
+    <p>Animals and treasures are hiding along the road. Drive past one to catch it, then find out its secret. Dress up the car with what you find, and let the animals run along behind you.</p>
     <div class="garage">
-      <div><span id="lPaint">Our car's color</span><div id="paints" role="radiogroup" aria-labelledby="lPaint"></div></div>
+      <div><span id="lPaint">Our car's color</span><div class="paints" role="radiogroup" aria-labelledby="lPaint"></div></div>
       <label for="plateIn">License plate<input id="plateIn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="GO FIND"></label>
     </div>
     <div class="row"><button id="goReal" class="sign yellow">Start our real drive</button><button id="goPlay" class="sign">Practice drive</button></div>

@@ -95,7 +95,22 @@ window.CONTENT = {
     ["Misty", "Snow leopard", 3, "Snow leopards can't roar. They make a soft, friendly puffing sound called a chuff. Their thick tails are nearly as long as their bodies, and they wrap them around themselves like a scarf.",
       "Misty was so good at hiding that nobody had ever said hello to her. One evening she saw a lost mountain goat kid, shivering on a ledge. She could have stayed hidden. Instead she stepped out, curled up beside the kid and wrapped her great warm tail around them both. In the morning the kid ran home with a story no one believed. Misty chuffed softly, all the way up the mountain."]
   ],
-  ranks: [[0, "Backseat Scout"], [5, "Trail Spotter"], [12, "Gem Hunter"], [24, "Wonder Ranger"], [42, "Road Legend"], [66, "Grand Explorer"]],
+  // [name, rarity, fact, slot] - car parts you can wear. Pictures are in art.js, in the same order.
+  gear: [
+    ["Dragon Wings", 3, "Real flying dragons exist! Draco lizards in Southeast Asia have wings of skin stretched over extra-long ribs. They leap from a tree, spread them out and glide to the next one.", "wings"],
+    ["Morpho Wings", 2, "The blue morpho butterfly has almost no blue color in its wings. They are covered in tiny scales with ridges that bounce blue light back at you. Change the angle and the blue changes too.", "wings"],
+    ["Owl Feather Wings", 1, "Owl feathers have soft, fringed edges that break up the rushing air, so an owl flies almost without a sound. Engineers copy that shape to make quieter fans and wind turbines.", "wings"],
+    ["Unicorn Horn", 3, "There really was a “Siberian unicorn.” Elasmotherium was a giant, shaggy rhino that many scientists think had one huge horn. It was still around about 39,000 years ago, at the same time as people.", "top"],
+    ["Royal Crown", 2, "Gold is so soft and stretchy that one ounce of it, about the weight of five quarters, can be hammered into a sheet of more than 100 square feet. That's enough to cover a small bedroom floor.", "top"],
+    ["Propeller Cap", 1, "In 2021 a little helicopter called Ingenuity became the first aircraft to fly on another planet. The air on Mars is about 100 times thinner than ours, so its blades had to spin about 2,500 times a minute.", "top"],
+    ["Reindeer Antlers", 1, "Reindeer are the only deer whose females grow antlers too. Males usually drop theirs by early winter, while females keep them until spring. So who do you think is pulling Santa's sleigh?", "top"],
+    ["Shark Fin", 2, "Sharks are older than trees. They have been swimming for more than 400 million years, and the first real trees only showed up around 385 million years ago.", "top"],
+    ["Rocket Boosters", 3, "To break free of Earth's gravity, a spacecraft has to reach about 25,000 miles per hour. At that speed you could cross the whole United States in about 7 minutes.", "trail"],
+    ["Rainbow Trail", 2, "A rainbow is really a full circle. From the ground, the Earth hides the bottom half. People in airplanes sometimes get to see the whole ring.", "trail"],
+    ["Starlight Trail", 1, "Stars don't really twinkle. Their light gets jiggled around by the moving air above us. Out in space, astronauts see them shine perfectly steady.", "trail"],
+    ["Firefly Glow", 1, "A firefly makes light by mixing chemicals in its belly, and wastes almost none of the energy as heat. An old-fashioned light bulb wastes about 90% of its energy that way.", "trail"]
+  ],
+  ranks: [[0, "Backseat Scout"], [5, "Trail Spotter"], [12, "Gem Hunter"], [24, "Wonder Ranger"], [42, "Road Legend"], [60, "Grand Explorer"]],
   // miles driven in total, and what that distance is like
   miles: [
     [1, "About 17 football fields laid end to end"], [5.5, "As far as Mount Everest is tall"], [7, "Down to the deepest point in the ocean"],

@@ -109,7 +109,35 @@ window.ART = (() => {
     return `<g transform="translate(23 0) scale(.54)">${body}</g>` + P("M8 52h84v34q0 8-8 8H16q-8 0-8-8z", "#9a5a24") + P("M8 52h84v12H8z", "#b8712f") + P("M8 60h84v6H8z", "#ffcf3a") + M(P("M14 52h9v42h-7q-2 0-2-2z", "#ffcf3a")) + P("M41 56h18v16q-9 9-18 0z", "#ffe27a") + C(50, 64, 3.2, "#6b3a12") + P("M48.6 64h2.8l1 8h-4.8z", "#6b3a12") + M(C(30, 51, 4, "#ffd94f") + C(38, 52, 4.5, "#ffbf2a"));
   };
 
-  const svg = id => { const k = { s: "science", m: "math", r: "art", a: "animals" }[id[0]], i = +id.slice(1); return k == "animals" ? animals[i] : gem(k, i, CONTENT[k][i][1]); };
+  // ---- car gear, drawn in the car's own 200 x 190 space: `back` goes behind the car, `front` on top
+  const M2 = s => s + `<g transform="matrix(-1 0 0 1 200 0)">${s}</g>`;
+  const flap = s => `<g class="flap">${s}</g><g transform="matrix(-1 0 0 1 200 0)"><g class="flap">${s}</g></g>`;
+  const star = (x, y, r, f) => { let d = ""; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, R = i % 2 ? r * .46 : r; d += (i ? "L" : "M") + (x + R * Math.cos(a)).toFixed(1) + " " + (y + R * Math.sin(a)).toFixed(1); } return P(d + "z", f, `stroke="${f}" stroke-width="${r * .18}" stroke-linejoin="round"`); };
+  const wing = {
+    dragon: P("M56 88C42 50 12 12-18 4-46 8-68 30-80 60-62 52-50 58-46 78-34 66-18 70-12 90-2 78 14 82 20 102 30 94 44 98 56 108z", "#7b3fd1") + P("M56 88C42 50 12 12-18 4-30 6-41 11-50 19-20 20 24 52 56 100z", "#a66bf0") + S("M-18 4L-46 78M-18 4L-12 90M-14 8L20 102", "#4d2196", 4) + S("M57 94C42 50 12 12-18 4L-80 60", "#4d2196", 7) + P("M-24 6q-4-16 4-24 2 12 10 22z", "#ffe9b8"),
+    morpho: P("M54 96C20 92-22 100-28 130-20 158 34 150 56 114z", "#1c50c4") + P("M50 100C24 98-8 106-14 128-4 142 34 138 50 114z", "#49b4ff") + P("M56 90C42 30-10-8-54 8-82 34-54 86 0 92 22 96 42 96 56 92z", "#173a94") + P("M48 84C34 38-6 6-42 18-60 38-40 74 2 82 22 86 38 88 48 86z", "#2f8dff") + P("M42 78C28 46-2 22-26 28-30 42-12 62 10 70z", "#8fdcff") + C(-58, 22, 4, "#fff") + C(-64, 36, 3.4, "#fff") + C(-60, 50, 3, "#fff") + C(-20, 136, 3.4, "#fff"),
+    feather: P("M56 84C32 30-20 6-76 18-72 34-62 42-48 46-52 58-42 66-30 66-32 78-20 84-8 84-6 98 10 100 20 98 28 108 46 110 56 106z", "#c9a173") + P("M56 84C32 30-20 6-76 18-60 32-38 34-26 36-30 48-14 54-4 54-4 68 12 72 20 72 24 86 44 92 56 92z", "#fff3dd") + S("M-44 24q20 0 30 8M-20 42q18 2 26 10M4 60q16 4 24 14", "#d9b98c", 3) + C(-52, 25, 2.4, "#9a7448") + C(8, 38, 2.4, "#9a7448") + C(28, 62, 2.4, "#9a7448")
+  };
+  const tops = {
+    horn: P("M100-58L113 34Q100 39 87 34z", "#fff1c9") + P("M100-58L113 34Q107 37 100 37z", "#f0cf7f") + S("M89 22l21-9M91 4l16-8M94-14l11-6M96-32l7-4", "#ff8fc7", 4.5) + P("M122-40l3 9 9 3-9 3-3 9-3-9-9-3 9-3z", "#fff"),
+    crown: P("M64 35L56-12 80 8 100-26 120 8 144-12 136 35Q100 24 64 35z", "#ffc928") + P("M100-26L120 8 144-12 136 35Q118 29 100 29z", "#eda30f") + P("M63 24Q100 13 137 24L136 36Q100 25 64 36z", "#ffe684") + C(56, -13, 5.5, "#ff5fa8") + C(100, -28, 6.5, "#3fc3ff") + C(144, -13, 5.5, "#ff5fa8") + C(100, 5, 7, "#e8344e") + C(98, 3, 2, "#fff") + C(78, 13, 4, "#3ecf7a") + C(122, 13, 4, "#3ecf7a"),
+    prop: P("M62 37Q62-6 100-8 138-6 138 37 100 25 62 37z", "#ffcb05") + P("M62 37Q62-6 100-8 80 4 82 32z", "#ef3d4f") + P("M138 37Q138-6 100-8 120 4 118 32z", "#2d8cf0") + P("M97-26h6v20h-6z", "#555c6b") + `<g class="prop">${L(74, -28, 27, 6, "#ef3d4f")}${L(126, -28, 27, 6, "#2d8cf0")}</g>` + C(100, -28, 5.5, "#ffcb05"),
+    antler: M2(S("M78 36C72 14 50 6 44-30M63 12C46 12 34 4 26-12M50-8C60-14 64-24 63-36", "#7b4a24", 10) + S("M77 32C70 12 49 4 43-28", "#a87040", 3.6)) + C(100, 30, 9, "#e8344e") + C(97, 27, 2.6, "#fff"),
+    fin: P("M74 37C80 0 102-30 140-42 126-14 126 14 134 37Q100 26 74 37z", "#5f7f9e") + P("M140-42C126-14 126 14 134 37Q124 33 114 31 112 0 140-42z", "#44607c") + S("M90 24C94 4 106-12 120-22", "#8fb0cd", 4)
+  };
+  const flame = x => `<g class="flame">${P(`M${x - 17} 160Q${x - 18} 190 ${x} 226 ${x + 18} 190 ${x + 17} 160z`, "#ff7a1a")}${P(`M${x - 10} 160Q${x - 10} 182 ${x} 204 ${x + 10} 182 ${x + 10} 160z`, "#ffe04a")}</g>`, nozzle = x => P(`M${x - 13} 138h26l7 24h-40z`, "#aeb7c6") + P(`M${x} 138h13l7 24h-20z`, "#7d8798") + L(x, 162, 20, 6, "#4a5160");
+  const gear = [
+    { back: flap(wing.dragon), pic: ["-42 -84 284 284", `<g transform="translate(40 0)">${wing.dragon}</g><g transform="matrix(-1 0 0 1 160 0)">${wing.dragon}</g>`] },
+    { back: flap(wing.morpho), pic: ["-42 -66 284 284", `<g transform="translate(40 0)">${wing.morpho}</g><g transform="matrix(-1 0 0 1 160 0)">${wing.morpho}</g>` + P("M100 60q9 0 9 20v36q0 16-9 16t-9-16V80q0-20 9-20z", K)] },
+    { back: flap(wing.feather), pic: ["-42 -84 284 284", `<g transform="translate(40 0)">${wing.feather}</g><g transform="matrix(-1 0 0 1 160 0)">${wing.feather}</g>`] },
+    { front: tops.horn, pic: ["50 -62 102 102", tops.horn] }, { front: tops.crown, pic: ["48 -48 104 104", tops.crown] }, { front: tops.prop, pic: ["43 -54 114 114", tops.prop] }, { front: tops.antler, pic: ["46 -52 108 108", `<g transform="translate(31 0) scale(.69 1)">${tops.antler}</g>`] }, { front: tops.fin, pic: ["62 -48 90 90", tops.fin] },
+    { front: nozzle(60) + nozzle(140) + flame(60) + flame(140), pic: ["44 92 136 136", flame(112) + P("M86 160V118Q88 98 112 92 136 98 138 118V160z", "#e9edf4") + P("M112 92Q136 98 138 118V160H112z", "#c3cbd9") + P("M86 136L68 162H86zM138 136l18 26h-18z", "#ef3d4f") + C(112, 124, 10, "#3a4d6b") + C(112, 124, 7, "#8fdcff") + P("M92 160h40l4 8H88z", "#4a5160")] },
+    { pic: ["0 0 100 100", ["#ef3d4f", "#ff9a2b", "#ffdd3c", "#43c967", "#35a7ff", "#9a5cf0"].map((c, i) => S(`M${12 + i * 6} 70A${38 - i * 6} ${40 - i * 6} 0 0 1 ${88 - i * 6} 70`, c, 6.6)).join("") + M(C(18, 74, 11, "#fff") + C(33, 76, 12, "#fff") + C(26, 66, 10, "#f1f7ff"))] },
+    { pic: ["0 0 100 100", S("M8 88Q34 78 50 56M10 66Q30 62 42 46M30 94Q50 86 60 66", "#8fdcff", 6) + star(64, 36, 30, "#ffcb05") + star(62, 34, 16, "#fff0a8")] },
+    { back: L(100, 172, 118, 30, "#b6ff3a", 'class="under" opacity=".75"'), pic: ["0 0 100 100", P("M30 26h40v8q12 6 12 20v30q0 10-10 10H28q-10 0-10-10V54q0-14 12-20z", "#bfe9ff") + P("M28 12h44v16H28z", "#a86a3a") + C(50, 62, 22, "#f4ff8a", 'opacity=".75"') + L(50, 56, 7, 10, K) + L(50, 68, 8, 10, "#d6ff2e") + M(L(38, 54, 10, 5, "#fff", 'transform="rotate(30 38 54)" opacity=".9"')) + C(30, 44, 3, "#e8ff5a") + C(68, 82, 3.4, "#e8ff5a")] }
+  ];
+
+  const svg = id => { if (id[0] == "g") { const [box, art] = gear[+id.slice(1)].pic; return `<svg width="100" height="100" viewBox="${box}">${art}</svg>`; } const k = { s: "science", m: "math", r: "art", a: "animals" }[id[0]], i = +id.slice(1); return k == "animals" ? animals[i] : gem(k, i, CONTENT[k][i][1]); };
 
   // bake an SVG into a sticker with a white edge (much faster to move around than live filters)
   const cache = {};
@@ -126,12 +154,12 @@ window.ART = (() => {
   });
 
   // the family car from behind: our own cartoon electric crossover. Colour comes from --paint.
-  const car = `<svg viewBox="0 0 200 190" aria-hidden="true"><defs>
+  const car = (wear = {}) => { const on = ["wings", "trail", "top"].map(k => wear[k] && gear[+wear[k].slice(1)]).filter(Boolean); return `<svg viewBox="0 0 200 190" aria-hidden="true"><defs>
     <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fa9c9"/><stop offset=".35" stop-color="#2b3b50"/><stop offset="1" stop-color="#131a26"/></linearGradient>
     <linearGradient id="bm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff6c4" stop-opacity="0"/></linearGradient>
     <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
     <g class="beam"><path d="M58 60L20-70H92L84 60z" fill="url(#bm)"/><path d="M142 60L180-70H108L116 60z" fill="url(#bm)"/></g>
-    <ellipse cx="104" cy="172" rx="90" ry="14" fill="#000" opacity=".28"/>
+    <ellipse cx="104" cy="172" rx="90" ry="14" fill="#000" opacity=".28"/>${on.map(g => g.back || "").join("")}
     <rect x="24" y="130" width="30" height="46" rx="10" fill="#1b1d24"/><rect x="146" y="130" width="30" height="46" rx="10" fill="#1b1d24"/>
     <path d="M30 92q-18-5-19 6 0 8 18 8zM170 92q18-5 19 6 0 8-18 8z" fill="var(--paint)"/><path d="M30 98q-18-1-19 1 1 7 18 7zM170 98q18-1 19 1-1 7-18 7z" fill="#000" opacity=".25"/>
     <path d="M62 34Q100 22 138 34 156 60 166 96 182 104 182 126V148Q182 164 166 165H34Q18 164 18 148V126Q18 104 34 96 44 60 62 34z" fill="var(--paint)"/>
@@ -141,6 +169,7 @@ window.ART = (() => {
     <path d="M40 103Q100 93 160 103L157 109Q100 100 43 109z" fill="#000" opacity=".18"/>
     <path d="M20 118Q24 108 44 110L58 113Q60 122 52 125L21 127zM180 118Q176 108 156 110L142 113Q140 122 148 125L179 127z" fill="#8d1020"/><path d="M23 119Q27 112 44 114L55 116Q55 120 51 121L23 123zM177 119Q173 112 156 114L145 116Q145 120 149 121L177 123z" fill="#ff3d4a"/>
     <path d="M34 148H166L158 165H42z" fill="#20232c"/><rect x="66" y="124" width="68" height="24" rx="4" fill="#fff" stroke="#1c4fa0" stroke-width="2"/>
-    <text id="plate" x="100" y="142" text-anchor="middle" font-family="Overpass,Arial,sans-serif" font-weight="900" font-size="15" fill="#1c4fa0"></text></svg>`;
+    <text class="plate" x="100" y="142" text-anchor="middle" font-family="Overpass,Arial,sans-serif" font-weight="900" font-size="15" fill="#1c4fa0"></text>
+    <circle cx="100" cy="103" r="20" fill="#fff" stroke="#1a1d24" stroke-width="2.5"/>${wear.logo ? '<image class="logo" x="79" y="82" width="42" height="42"/>' : star(100, 104, 12, "#ffcb05")}${on.map(g => g.front || "").join("")}</svg>`; };
   return { bake, car, svg };
 })();

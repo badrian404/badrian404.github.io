@@ -3,15 +3,15 @@ const $ = id => document.getElementById(id), root = document.documentElement;
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const MI = 1609.344, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 const turnDiff = (a, b) => ((b - a + 540) % 360) - 180; // signed degrees from a to b
-const KINDS = { a: ["animals", "Animals"], s: ["science", "Science"], m: ["math", "Math"], r: ["art", "Art"] }, RARE = ["", "Common", "Rare", "Legendary"];
-const item = id => { const [k, tab] = KINDS[id[0]], d = CONTENT[k][+id.slice(1)]; return k == "animals" ? { id, k, tab, name: d[0], kind: d[1], rare: d[2], fact: d[3], story: d[4] } : { id, k, tab, name: d[0], rare: d[1], fact: d[2], kind: tab + " treasure" }; };
+const KINDS = { a: ["animals", "Animals"], s: ["science", "Science"], m: ["math", "Math"], r: ["art", "Art"], g: ["gear", "Car gear"] }, RARE = ["", "Common", "Rare", "Legendary"];
+const item = id => { const [k, tab] = KINDS[id[0]], d = CONTENT[k][+id.slice(1)]; return k == "animals" ? { id, k, tab, name: d[0], kind: d[1], rare: d[2], fact: d[3], story: d[4] } : { id, k, tab, name: d[0], rare: d[1], fact: d[2], slot: d[3], kind: k == "gear" ? { wings: "Wings for our car", top: "For the roof", trail: "Trail for our car" }[d[3]] : tab + " treasure" }; };
 const ALL = Object.entries(KINDS).flatMap(([p, [k]]) => CONTENT[k].map((_, i) => item(p + i)));
 
 // ---------- saving (stays in this browser; practice and real drives are kept apart)
 const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || "{}") }; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const newTrip = () => ({ miles: 0, secs: 0, tre: 0, ani: 0, kinds: {}, last: Date.now() });
-const fresh = () => ({ found: {}, miles: 0, trips: 0, best: 0, trip: newTrip() });
+const fresh = () => ({ found: {}, miles: 0, trips: 0, best: 0, wear: { logo: null, wings: null, top: null, trail: null, pals: [] }, trip: newTrip() });
 let prefs = load("rw-prefs", { paint: "#f4f6f8", plate: "", sound: true, voice: false }), mode = "play", save = load("rw-play", fresh()), playing = false;
 const keep = () => { if (playing) { save.trip.last = Date.now(); store("rw-" + mode, save); } };
 const uniq = () => Object.keys(save.found).length;
@@ -29,6 +29,9 @@ const say = it => { if (!voices.length) return; hush(); const u = new SpeechSynt
 // ---------- map look: a toy world by day, a glowing one at night
 const DAY = { bg: "#a3dc78", land: "#a3dc78", sand: "#ffe9ac", sea: "#4cc9e8", wood: "#67bd5b", park: "#86d168", grass: "#95d76c", town: "#d9e6a8", water: "#4cc9e8", edge: "#e2b45d", minor: "#fffdf5", major: "#ffd75e", dash: "#ffffff", dashMinor: "#e9dcb6", b: ["#ffe1b5", "#ffb59c", "#f48fa6", "#a993ee"], text: "#3c4a2c", halo: "#fffdf5", sky: "#63c5f5", hz: "#dff5ff", fog: "#cdefff", trail: "#ff5fa8", trees: [["#3f9e4b", "#62c264"], ["#2c8a5a", "#4bb37a"]] };
 const NIGHT = { bg: "#1f4a45", land: "#1f4a45", sand: "#7c7258", sea: "#123a63", wood: "#173d36", park: "#24574b", grass: "#215048", town: "#2a4a52", water: "#143f6b", edge: "#0f2530", minor: "#5c6b8a", major: "#d99a3d", dash: "#ffe9a8", dashMinor: "#8b9ab8", b: ["#ffcf7a", "#f0946c", "#b86aa8", "#6d63c9"], text: "#f4f1dc", halo: "#14262f", sky: "#141b45", hz: "#4b4a8c", fog: "#2b3a63", trail: "#ffe066", trees: [["#14503f", "#1f7357"], ["#154a52", "#22706f"]] };
+const TRAILS = { g8: [[0, "#ff3d1f", 1.3]], g9: ["#ef3d4f", "#ff9a2b", "#ffdd3c", "#43c967", "#35a7ff", "#9a5cf0"].map((c, i) => [i - 2.5, c, .42]), g10: [[0, "#ffcb05", 1.1]], g11: [[0, "#a4f02c", 1.3]] };
+const TIPS = { g8: "#ffe04a", g10: "#ffffff", g11: "#f6ffb0" };
+const trailLayers = () => (TRAILS[save.wear.trail] || [[0, pal.trail, 1]]).map(([o, c, w], i) => { const z = (a, b) => ["interpolate", ["exponential", 2], ["zoom"], 11, a, 18, b]; return { id: "trail" + i, type: "line", source: "trail", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-width": z(1.5 * w, 18 * w), "line-offset": z(o * .5, o * 7.2), "line-color": c, "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "rgba(255,255,255,0)", .4, c, 1, TIPS[save.wear.trail] || (save.wear.trail ? c : "#ffffff")], "line-opacity": .9 } }; });
 const isNight = () => { const t = root.dataset.theme, h = new Date().getHours(); return t ? t == "dark" : h >= 18 || h < 6 || (matchMedia("(prefers-color-scheme:dark)").matches && mode == "play"); };
 let night, pal;
 const MAJOR = ["motorway", "trunk", "primary"], MID = ["secondary", "tertiary"], SMALL = ["minor", "street", "street_limited", "residential", "unclassified"], ROADS = [...MAJOR, ...MID, ...SMALL];
@@ -46,7 +49,7 @@ function style() {
     ...(S ? [{ id: "stream", type: "line", ...from("waterway"), paint: { "line-color": pal.water, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 12, .5, 18, 22] } }] : []),
     line("edge", pal.edge, wide(1.24)), line("road", cls(MAJOR, pal.major, pal.minor), wide(1)),
     { ...line("dash", cls([...MAJOR, ...MID], pal.dash, pal.dashMinor), wide(.07), { "line-dasharray": [7, 9] }, { "line-cap": "butt" }), minzoom: 14, filter: cls(ROADS) },
-    { id: "trail", type: "line", source: "trail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-width": ["interpolate", ["exponential", 2], ["zoom"], 11, 1.5, 18, 15], "line-color": pal.trail, "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "rgba(255,255,255,0)", .5, pal.trail, 1, "#fff"], "line-opacity": .85 } },
+    ...trailLayers(),
     { id: "houses", type: "fill-extrusion", ...from("building"), minzoom: 13, filter: ["!=", ["get", "hide_3d"], true], paint: { "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 5], 4, pal.b[0], 10, pal.b[1], 24, pal.b[2], 60, pal.b[3]], "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-opacity": S ? .9 : 1, "fill-extrusion-vertical-gradient": true } },
     ...(S ? [
       { id: "names", type: "symbol", ...from("transportation_name"), minzoom: 13, filter: cls(ROADS), layout: { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name_en"], ["get", "name"], ["get", "ref"]], "text-font": ["Noto Sans Bold"], "text-size": 16, "text-pitch-alignment": "viewport", "symbol-spacing": 420 }, paint: { "text-color": pal.text, "text-halo-color": pal.halo, "text-halo-width": 2.2 } },
@@ -166,8 +169,8 @@ function spots(min, max, maxRel) { // roadside points at a distance, within an a
   return out;
 }
 function choose() {
-  const r = Math.random(), want = r < .1 ? 3 : r < .38 ? 2 : 1, beast = Math.random() < .38, free = ALL.filter(x => !live.some(l => l.it.id == x.id));
-  const same = free.filter(x => x.rare == want && (x.k == "animals") == beast), news = same.filter(x => !save.found[x.id]);
+  const r = Math.random(), want = r < .1 ? 3 : r < .38 ? 2 : 1, roll = Math.random(), any = k => ALL.some(x => x.k == k && (save.found[x.id] || live.some(l => l.it.id == x.id && Math.abs(turnDiff(me.head, bear(here(), l.q))) < 28))), sort = !any("animals") ? "animals" : !any("gear") ? "gear" : roll < .34 ? "animals" : roll < .54 ? "gear" : "", fits = x => sort ? x.k == sort : x.k != "animals" && x.k != "gear", free = ALL.filter(x => !live.some(l => l.it.id == x.id));
+  const same = free.filter(x => x.rare == want && fits(x)), news = same.filter(x => !save.found[x.id]);
   const anyNew = free.filter(x => !save.found[x.id]);
   return pick(news.length && Math.random() < .92 ? news : anyNew.length && Math.random() < .6 ? anyNew : same.length ? same : free);
 }
@@ -198,13 +201,42 @@ function catchNear() {
 }
 function found(l) {
   l.got = true; l.el.classList.add("got"); setTimeout(() => l.mk.remove(), 520); sinceFind = 0;
-  const { it } = l, n0 = uniq(), first = !save.found[it.id]; save.found[it.id] = (save.found[it.id] || 0) + 1; save.trip[it.k == "animals" ? "ani" : "tre"]++; save.trip.kinds[it.k] = 1; save.best = Math.max(save.best, save.trip.tre + save.trip.ani);
+  const { it } = l, n0 = uniq(), first = !save.found[it.id]; save.found[it.id] = (save.found[it.id] || 0) + 1; save.trip[it.k == "animals" ? "ani" : "tre"]++; const joined = first && autoWear(it); save.trip.kinds[it.k] = 1; save.best = Math.max(save.best, save.trip.tre + save.trip.ani);
   chime(it.rare); if (it.rare > 1) confetti(it.rare == 3 ? 320 : 150); else sparkle();
   const n1 = uniq(), up = first && CONTENT.ranks.find(r => r[0] == n1 && n1 > n0);
   if (up) { setTimeout(() => { toast(`New rank: ${up[1]}!`, `${n1} different finds so far.`); confetti(160); }, 900); }
+  else if (joined) toast(...joined);
   else if (save.found[it.id] == 2) toast(`${it.name} turned gold!`, "That's your second one, so the sticker is now shiny.");
-  if (!$("card").hidden) { if (!up) toast(`Caught: ${it.name}`, "It's waiting in your collection."); } else if ($("book").hidden) open(it, false);
+  if (!$("card").hidden) { if (!up && !joined) toast(`Caught: ${it.name}`, "It's waiting in your collection."); } else if ($("book").hidden) open(it, false);
   keep(); paintDash();
+}
+
+// ---------- dressing up the car, and the animals that run along behind it
+const dress = (el, wear = save.wear) => { el.innerHTML = ART.car(wear); el.querySelector(".plate").textContent = (prefs.plate || "GO FIND").toUpperCase(); if (wear.logo) ART.bake(wear.logo).then(u => el.querySelector(".logo")?.setAttribute("href", u)); };
+let crew = [], path = [];
+function restyle() {
+  dress($("car")); const w = save.wear;
+  $("pals").innerHTML = w.pals.map(() => '<div class="pal"><img alt=""></div>').join(""); crew = [...$("pals").children]; w.pals.forEach((id, i) => ART.bake(id).then(u => { if (crew[i]) crew[i].firstChild.src = u; }));
+  if (map && map.isStyleLoaded() !== undefined && restyle.trail !== w.trail) { if (restyle.trail !== undefined) map.setStyle(style()); } restyle.trail = w.trail;
+}
+const wearing = it => it.k == "gear" ? save.wear[it.slot] == it.id : it.k == "animals" ? save.wear.pals.includes(it.id) : save.wear.logo == it.id;
+function toggleWear(it, as) { // as "logo" puts an animal on the badge instead of behind the car
+  const w = save.wear, p = w.pals, i = p.indexOf(it.id);
+  if (it.k == "gear") w[it.slot] = w[it.slot] == it.id ? null : it.id; else if (as == "logo" || it.k != "animals") w.logo = w.logo == it.id ? null : it.id; else if (i >= 0) p.splice(i, 1); else { p.push(it.id); if (p.length > 3) p.shift(); }
+  note(660, 0, .2); note(990, .08, .3); restyle(); keep();
+}
+function autoWear(it) { // the first finds are put to use straight away
+  const w = save.wear; if (it.k == "animals" && w.pals.length < 3) { toggleWear(it); return [`${it.name} is coming with us!`, "Look behind the car."]; }
+  if (it.k == "gear" && !w[it.slot]) { toggleWear(it); return [`${it.name}: on!`, "Change our car any time in the garage."]; }
+}
+function runCrew() { // each animal follows the exact path the car took
+  if (!crew.length) return; const o = here(), last = path[path.length - 1]; if (!last || gap(last, o) > 2.5) { if (last && gap(last, o) > 300) path = []; path.push(o); if (path.length > 160) path.shift(); }
+  const s = 2 ** (17 - zoom) * Math.cos(me.lat * Math.PI / 180) * (innerHeight < 700 ? .8 : 1), rest = me.speed < .7;
+  crew.forEach((el, n) => {
+    let need = (76 + n * 34) * s, a = o, i = path.length - 1, q; for (; i >= 0; i--) { const d = gap(a, path[i]); if (d >= need && d > 0) { const t = need / d; q = [a[0] + (path[i][0] - a[0]) * t, a[1] + (path[i][1] - a[1]) * t]; break; } need -= d; a = path[i]; }
+    q ||= shift(a, me.head + 180, need); q = shift(q, me.cam + 90, (n % 2 ? 1 : -1) * (crew.length > 1 ? 17 : 0) * s); const p = map.project(q), w = el.offsetWidth;
+    el.style.transform = `translate(${p.x - w / 2}px,${p.y - w * .8}px)`; el.classList.toggle("rest", rest);
+  });
 }
 
 // ---------- find card
@@ -213,9 +245,11 @@ function open(it, pinned) {
   const el = $("card"); hush(); card.id = it.id; card.pinned = pinned; card.left = card.all = it.story ? 40 : 26;
   el.className = `${it.k} r${it.rare}`; $("cImg").src = ""; ART.bake(it.id).then(u => { if (card.id == it.id) $("cImg").src = u; });
   $("cTag").textContent = RARE[it.rare]; $("cName").textContent = it.name; $("cKind").textContent = it.kind + (save.found[it.id] > 1 ? ` · found ${save.found[it.id]} times` : ""); $("cFact").textContent = it.fact;
-  $("cStoryBox").hidden = !it.story; $("cStoryH").textContent = it.name + "'s story"; $("cStory").textContent = it.story || ""; $("cTimer").hidden = pinned; $("cClose").textContent = pinned ? "Close" : "Keep exploring";
+  $("cStoryBox").hidden = !it.story; $("cStoryH").textContent = it.name + "'s story"; $("cStory").textContent = it.story || ""; $("cTimer").hidden = pinned; useLabel(); $("cClose").textContent = pinned ? "Close" : "Keep exploring";
   el.hidden = false; el.querySelector(".txt").scrollTop = 0; if (!pinned && prefs.voice) say(it);
 }
+const useLabel = () => { const it = item(card.id), on = wearing(it); $("cUse").textContent = it.k == "gear" ? (on ? "Take it off" : "Put it on our car") : it.k == "animals" ? (on ? "Stop following" : "Follow our car") : on ? "Remove our logo" : "Make it our logo"; };
+$("cUse").onclick = () => { pin(); toggleWear(item(card.id)); useLabel(); };
 function shut() { $("card").hidden = true; card.id = null; hush(); }
 $("cClose").onclick = shut; $("cRead").onclick = () => { if (synth.speaking) hush(); else { pin(); say(item(card.id)); } };
 const pin = () => { card.pinned = true; $("cTimer").hidden = true; };
@@ -223,14 +257,26 @@ $("card").addEventListener("pointerdown", e => { if (!e.target.closest("button")
 
 // ---------- collection
 let tab = "a";
-const tabs = [...Object.entries(KINDS).map(([k, v]) => [k, v[1]]), ["t", "Trip log"]];
+const tabs = [...Object.entries(KINDS).map(([k, v]) => [k, v[1]]), ["c", "Garage"], ["t", "Trip log"]];
 function book() {
   const of = k => ALL.filter(x => x.id[0] == k);
-  $("tabs").innerHTML = tabs.map(([k, n]) => `<button role="tab" id="tab-${k}" aria-selected="${k == tab}">${n}${k == "t" ? "" : `<small>${of(k).filter(x => save.found[x.id]).length}/${of(k).length}</small>`}</button>`).join("");
+  $("tabs").innerHTML = tabs.map(([k, n]) => `<button role="tab" id="tab-${k}" aria-selected="${k == tab}">${n}${k == "t" || k == "c" ? "" : `<small>${of(k).filter(x => save.found[x.id]).length}/${of(k).length}</small>`}</button>`).join("");
   tabs.forEach(([k]) => $("tab-" + k).onclick = () => { tab = k; book(); });
-  if (tab == "t") return log();
+  $("tab-" + tab).scrollIntoView({ block: "nearest", inline: "center" });
+  if (tab == "t") return log(); if (tab == "c") return garage();
   $("pane").innerHTML = `<div class="grid">${of(tab).map(x => { const n = save.found[x.id]; return n ? `<button class="tok r${x.rare} ${n > 1 ? "gold" : ""}" data-id="${x.id}"><img alt=""><span>${x.name}</span><small>${x.k == "animals" ? x.kind : RARE[x.rare]}</small></button>` : `<div class="tok no" data-id="${x.id}"><img alt=""><span>Still hiding</span><small>${RARE[x.rare]}</small></div>`; }).join("")}</div>`;
   $("pane").querySelectorAll("[data-id]").forEach(b => { ART.bake(b.dataset.id).then(u => b.querySelector("img").src = u); if (b.tagName == "BUTTON") b.onclick = () => open(item(b.dataset.id), true); });
+}
+function garage() {
+  const w = save.wear, got = ALL.filter(x => save.found[x.id]), tile = (x, as) => save.found[x.id] ? `<button data-id="${x.id}" data-as="${as}" aria-pressed="${as == "logo" ? w.logo == x.id : wearing(x)}" aria-label="${x.name}" title="${x.name}"><img alt=""></button>` : `<span data-id="${x.id}" role="img" aria-label="Still hiding"><img alt=""></span>`;
+  const bay = (h, p, list, as) => `<div class="bay"><h3>${h}</h3><p>${p}</p><div class="rack">${list.map(x => tile(x, as)).join("")}</div></div>`, slot = k => ALL.filter(x => x.slot == k), beasts = got.filter(x => x.k == "animals"), badges = got.filter(x => x.k != "gear"), y = $("pane").scrollTop;
+  $("pane").innerHTML = `<div class="garageView"><div class="lift"><div class="show"></div><div class="crew">${w.pals.map(id => `<img data-id="${id}" alt="${item(id).name}">`).join("")}</div></div><div>
+    ${bay("Who's following us?", beasts.length ? "Pick up to three animals to run behind the car." : "Catch an animal and it can run along behind the car.", beasts, "pal")}
+    ${bay("Wings", "Found by the roadside, like everything else.", slot("wings"), "gear")}${bay("On the roof", "One at a time, or it gets wobbly.", slot("top"), "gear")}${bay("Trail", "What the car leaves behind on the map.", slot("trail"), "gear")}
+    <div class="bay"><h3>Paint</h3><p>Any color, any time.</p><div class="paints" role="radiogroup" aria-label="Paint"></div></div>
+    ${bay("Our logo", badges.length ? "Tap any animal or treasure to put it on the car. Tap it again for the star." : "Anything you catch can become the logo on our car.", badges, "logo")}</div></div>`;
+  dress($("pane").querySelector(".show")); setup(); $("pane").scrollTop = y;
+  $("pane").querySelectorAll("[data-id]").forEach(b => { const im = b.tagName == "IMG" ? b : b.querySelector("img"); ART.bake(b.dataset.id).then(u => im.src = u); if (b.tagName == "BUTTON") b.onclick = () => { const { id, as } = b.dataset; toggleWear(item(id), as); garage(); $("pane").querySelector(`button[data-id="${id}"][data-as="${as}"]`)?.focus({ preventScroll: true }); }; });
 }
 function log() {
   const t = save.trip, bar = (n, a, b, done = a >= b) => `<div class="goal ${done ? "done" : ""}"><p><span>${n}</span><b>${done ? "Done!" : `${b % 1 || a % 1 ? a.toFixed(1) : a} of ${b}`}</b></p><span class="bar"><i style="width:${Math.min(100, a / b * 100)}%"></i></span></div>`, mins = Math.round(t.secs / 60);
@@ -240,14 +286,14 @@ function log() {
   <div><h3>How far have we gone?</h3>${CONTENT.miles.slice(from, from + 5).map(([m, s]) => `<div class="stone ${save.miles < m ? "no" : ""}"><b>${m.toLocaleString("en-US")} mi</b><span>${s}</span><span>${save.miles >= m ? "Done!" : Math.floor(save.miles / m * 100) + "%"}</span></div>`).join("")}<p class="stone"><b>Best trip</b><span>${save.best} finds</span></p></div></div>`;
   $("reset").onclick = e => { if (e.target.dataset.sure) { save.trip = newTrip(); save.trips++; keep(); paintDash(); log(); } else { e.target.dataset.sure = 1; e.target.textContent = "Tap again to reset this trip's numbers"; } };
 }
-$("bBook").onclick = () => { shut(); $("toast").classList.remove("on"); $("book").hidden = false; book(); }; $("bkClose").onclick = () => { $("book").hidden = true; shut(); };
+$("bBook").onclick = () => { shut(); $("toast").classList.remove("on"); $("book").hidden = false; book(); }; $("bGar").onclick = () => { tab = "c"; $("bBook").click(); }; $("bkClose").onclick = () => { $("book").hidden = true; shut(); };
 
 // ---------- toasts, radar, confetti
 let toastT; function toast(a, b) { const t = $("toast"); t.innerHTML = "<b></b><span></span>"; t.firstChild.textContent = a; t.lastChild.textContent = b; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 4600); }
 function radar() {
   let best = null, bd = 1e9; for (const l of live) if (!l.got) { const d = gap(here(), l.q), r = turnDiff(me.head, bear(here(), l.q)); if (Math.abs(r) < 55 && d < bd && d < 1600) { bd = d; best = { l, r }; } }
   $("radar").hidden = !best; if (!best) return; const { it } = best.l, ft = bd * 3.28084;
-  $("radWhat").textContent = it.rare == 3 ? "Something legendary!" : it.rare == 2 ? "Something rare!" : it.k == "animals" ? "Something furry, maybe" : "Something shiny"; if (it.rare == 1 && it.k == "animals" && /frog|bee|penguin|owl/.test(it.kind)) $("radWhat").textContent = "Something alive";
+  $("radWhat").textContent = it.rare == 3 ? "Something legendary!" : it.rare == 2 ? "Something rare!" : it.k == "gear" ? "Something for our car" : it.k == "animals" ? "Something furry, maybe" : "Something shiny"; if (it.rare == 1 && it.k == "animals" && /frog|bee|penguin|owl/.test(it.kind)) $("radWhat").textContent = "Something alive";
   $("radWhere").textContent = `${ft < 1000 ? Math.max(50, Math.round(ft / 50) * 50) + " feet" : (bd / MI).toFixed(1) + " miles"} ${Math.abs(best.r) < 12 ? "straight ahead" : best.r < 0 ? "ahead, on the left" : "ahead, on the right"}`;
 }
 const fx = $("fx"), fc = fx.getContext("2d"), COL = ["#ffcb05", "#ff5fa8", "#22b8e6", "#58d06a", "#ff8b2b", "#a679ff", "#ffffff"]; let bits = [];
@@ -269,7 +315,7 @@ function loop(t) {
   const paused = !$("book").hidden && mode == "play"; if (!paused) { if (mode == "play") stepPlay(dt); else stepReal(dt); }
   const off = turnDiff(me.cam, me.head), k = 1 - Math.exp(-dt * 2.4); me.cam = (me.cam + off * k + 360) % 360; me.lean += (clamp(off * .28, -13, 13) - me.lean) * k * 2;
   const zt = (innerWidth < 761 ? 16.5 : 17) - clamp((me.speed - 12) / 22, 0, 1) * 1.15; zoom += (zt - zoom) * (1 - Math.exp(-dt * .6));
-  if ($("book").hidden) { map.jumpTo({ center: here(), bearing: me.cam, zoom }); const p = map.project(here()), w = $("car").offsetWidth; $("car").style.transform = `translate(${p.x - w / 2}px,${p.y - w * .78}px) rotate(${me.lean}deg)`; }
+  if ($("book").hidden) { map.jumpTo({ center: here(), bearing: me.cam, zoom }); const p = map.project(here()), w = $("car").offsetWidth; $("car").style.transform = `translate(${p.x - w / 2}px,${p.y - w * .78}px) rotate(${me.lean}deg)`; runCrew(); }
   if (playing && !paused) catchNear(); drawFx(dt);
   if (!card.pinned && !$("card").hidden) { if (!(synth && synth.speaking)) card.left -= dt; $("cTimer").style.transform = `scaleX(${clamp(card.left / card.all, 0, 1)})`; if (card.left <= 0) shut(); }
   if ((slow += dt) > .25) { slow = 0; tick++; const H = map.getContainer().clientHeight;
@@ -282,7 +328,7 @@ function loop(t) {
 // ---------- menu
 function begin(m) {
   save = load("rw-" + m, fresh()); if (!save.trips || Date.now() - save.trip.last > 45 * 6e4) { save.trip = newTrip(); save.trips++; }
-  document.body.classList.remove("menu"); $("menu").hidden = true; playing = true; prev = null; sinceFind = m == "real" ? 40 : 10; nextAhead = 0;
+  document.body.classList.remove("menu"); $("menu").hidden = true; playing = true; path = []; restyle.trail = undefined; restyle(); if (m == "play") map.setStyle(style()); prev = null; sinceFind = m == "real" ? 40 : 10; nextAhead = 0;
   if (m == "real") world("real"); else frameUp(); $("turns").hidden = m == "real"; $("goReal").disabled = false; paintDash(); awake(); keep();
 }
 const unlock = () => { try { ac ||= new (window.AudioContext || webkitAudioContext)(); ac.resume(); } catch { } };
@@ -293,14 +339,14 @@ $("tL").onclick = () => steer(drive.want == "L" ? null : "L"); $("tR").onclick =
 addEventListener("keydown", e => { if (e.key == "Escape") { if (!$("card").hidden) shut(); else if (!$("book").hidden) $("bkClose").click(); } if (playing && mode == "play" && $("book").hidden) { if (e.key == "ArrowLeft") $("tL").click(); if (e.key == "ArrowRight") $("tR").click(); } });
 const PAINTS = [["#f4f6f8", "White"], ["#b9c0ca", "Silver"], ["#5b616c", "Grey"], ["#23262d", "Black"], ["#1f56b8", "Blue"], ["#c3172f", "Red"], ["#ff5fa8", "Unicorn pink"], ["#22b573", "Dragon green"]];
 function setup() {
-  root.style.setProperty("--paint", prefs.paint); $("plate").textContent = (prefs.plate || "GO FIND").toUpperCase(); $("bSound").setAttribute("aria-pressed", prefs.sound); $("bVoice").setAttribute("aria-pressed", prefs.voice);
-  $("paints").innerHTML = PAINTS.map(([c, n]) => `<button role="radio" aria-checked="${c == prefs.paint}" aria-label="${n}" title="${n}" style="--p:${c}" data-c="${c}"></button>`).join(""); store("rw-prefs", prefs);
+  root.style.setProperty("--paint", prefs.paint); document.querySelectorAll(".plate").forEach(t => t.textContent = (prefs.plate || "GO FIND").toUpperCase()); $("bSound").setAttribute("aria-pressed", prefs.sound); $("bVoice").setAttribute("aria-pressed", prefs.voice);
+  document.querySelectorAll(".paints").forEach(d => d.innerHTML = PAINTS.map(([c, n]) => `<button role="radio" aria-checked="${c == prefs.paint}" aria-label="${n}" title="${n}" style="--p:${c}" data-c="${c}"></button>`).join("")); store("rw-prefs", prefs);
 }
-$("paints").onclick = e => { const c = e.target.dataset.c; if (c) { prefs.paint = c; setup(); $("paints").querySelector("[aria-checked=true]").focus(); } };
+document.addEventListener("click", e => { const c = e.target.dataset?.c, d = e.target.closest?.(".paints"); if (c && d) { prefs.paint = c; setup(); d.querySelector("[aria-checked=true]").focus({ preventScroll: true }); } });
 $("plateIn").oninput = e => { prefs.plate = e.target.value.trim(); setup(); };
 $("bSound").onclick = () => { prefs.sound = !prefs.sound; setup(); if (prefs.sound) { unlock(); chime(1); } }; $("bVoice").onclick = () => { prefs.voice = !prefs.voice; setup(); if (!prefs.voice) hush(); toast(prefs.voice ? "Reading aloud is on" : "Reading aloud is off", prefs.voice ? "New finds are read out for the whole car." : "Tap “Read it to me” on any card."); };
 
 function home() { const id = [...ISLAND.nodes[ISLAND.start].e][0], E = ISLAND.edges[id]; enter(id, E.u == ISLAND.start ? 1 : -1); const p = ISLAND.ll(drive.pts[0]); me.lng = p[0]; me.lat = p[1]; me.head = me.cam = compass(drive.pts[0], drive.pts[2]); me.speed = 10; }
-$("car").innerHTML = ART.car; $("plateIn").value = prefs.plate; setup(); home();
+restyle(); $("plateIn").value = prefs.plate; setup(); home();
 try { world("play"); requestAnimationFrame(loop); } catch (e) { $("menuMsg").textContent = "This browser can't draw the 3D map. Try a newer phone, tablet or computer."; $("goReal").disabled = $("goPlay").disabled = true; }
 }
