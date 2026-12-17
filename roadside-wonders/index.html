@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&family=Titan+One&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="menu">
 <div id="map"></div>
@@ -40,6 +40,11 @@
     <div><dt>Animals</dt><dd><b id="sAni">0</b></dd></div>
   </dl>
 </section>
+
+<div id="zoom" class="hud">
+  <button id="zIn" class="sign blue" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+  <button id="zOut" class="sign blue" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+</div>
 
 <div id="turns" class="hud" hidden>
   <button id="tL" class="sign green" aria-label="Turn left next"><svg viewBox="0 0 24 24"><path d="M18 20V11q0-3-3-3H5M9.5 3.5L5 8l4.5 4.5"/></svg></button>
@@ -78,9 +83,9 @@
 </section>
 
 <script src="vendor/maplibre-gl.js"></script>
-<script src="js/content.js?v=5"></script>
-<script src="js/art.js?v=5"></script>
-<script src="js/island.js?v=5"></script>
-<script src="js/game.js?v=5"></script>
+<script src="js/content.js?v=6"></script>
+<script src="js/art.js?v=6"></script>
+<script src="js/island.js?v=6"></script>
+<script src="js/game.js?v=6"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ const load = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const newTrip = () => ({ clock: 2, since: 0, hunts: 0, spotted: 0, miles: 0, secs: 0, tre: 0, ani: 0, kinds: {}, last: Date.now() });
 const fresh = () => ({ found: {}, miles: 0, trips: 0, best: 0, wear: { logo: null, wings: null, top: null, trail: null, pals: [] }, trip: newTrip() });
-let prefs = load("rw-prefs", { paint: "#f4f6f8", plate: "", sound: true, voice: false }), mode = "play", save = load("rw-play", fresh()), playing = false;
+let prefs = load("rw-prefs", { paint: "#f4f6f8", plate: "", sound: true, voice: false, zoom: 0 }), mode = "play", save = load("rw-play", fresh()), playing = false;
 const keep = () => { if (playing) { save.trip.last = Date.now(); save.trip.since = sinceFind; save.trip.wait = wait; store("rw-" + mode, save); } };
 const uniq = () => Object.keys(save.found).length;
 
@@ -73,7 +73,7 @@ const here = () => [me.lng, me.lat];
 let trail = [];
 function trailData() { return { type: "FeatureCollection", features: trail.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: trail } }] : [] }; }
 
-let map, live = [], zoom = 17.1;
+let map, live = [], zoom = 17.1, zAuto = 17.1, zUser = prefs.zoom; // zoom = what the speed asks for + what the passengers chose
 function skin() { night = isNight(); pal = night ? NIGHT : DAY; root.classList.toggle("night", night); }
 function world(m) {
   mode = m; live.forEach(l => l.mk.remove()); live = []; trail = []; roadsCache = null; skin(); if (map) map.remove();
@@ -146,11 +146,11 @@ addEventListener("pagehide", keep);
 // Quiet driving time between one hunt (or milestone) and the next, in seconds: a new random wait from this range each time.
 const WAIT = { real: [120, 300], play: [25, 60] };
 let sinceFind = 0, wait = 120, due = null;
-const rest = () => { sinceFind = 0; wait = rnd(...WAIT[mode]); };
+const rest = () => { sinceFind = 0; wait = rnd(...(mode == "real" && !save.trip.hunts ? [30, 60] : WAIT[mode])); }; // the first hunt of a trip comes soon
 function travelled(m, dt) {
   const mi = m / MI, was = save.miles; save.miles += mi; save.trip.miles += mi; save.trip.secs += dt; sinceFind += dt;
   const hit = CONTENT.miles.find(([x]) => was < x && save.miles >= x); if (hit) due = hit;
-  if (due && sinceFind >= wait && !hunt) { const hit = due; due = null; rest(); toast(`${hit[0].toLocaleString("en-US")} ${hit[0] == 1 ? "mile" : "miles"} explored!`, hit[1] + "."); confetti(120); }
+  if (due && sinceFind > 20 && !hunt) { const hit = due; due = null; wait = Math.max(wait, sinceFind + 10); toast(`${hit[0].toLocaleString("en-US")} ${hit[0] == 1 ? "mile" : "miles"} explored!`, hit[1] + "."); confetti(120); }
 }
 const mph = () => save.trip.secs > 5 ? (save.trip.miles - (save.trip.from || 0)) / (save.trip.secs / 3600) : 0;
 function paintDash() {
@@ -182,10 +182,10 @@ function choose() {
 const clueFor = it => { const c = CONTENT.clues[it.k]; return it.k == "animals" || it.k == "gear" ? c[+it.id.slice(1)] : pick(c); };
 // A hunt: one hint, a few bushes by the road, and only one of them has somebody in it.
 let hunt = null, said = null; // said: a short message that takes over the hint sign for a moment
-const inView = x => { const q = map.project(x.p), top = innerWidth > 1400 ? 130 : 215; return q.y > top && q.y < innerHeight * .9 && q.x > room.l + 50 && q.x < innerWidth - room.r - 50; }; // not under a sign
+const inView = x => { const q = map.project(x.p), top = innerWidth > 1400 ? 130 : 215; return q.y > top && q.y < innerHeight * .9 && q.x > room.l + 50 && q.x < innerWidth - room.r - 110; }; // not under a sign
 const tell = (a, b, secs = 4) => { said = { a, b, till: performance.now() + secs * 1000 }; };
 function hide(p, road, it) {
-  const q = shift(p, road + (Math.random() < .5 ? 90 : -90), mode == "play" ? 19 : rnd(17, 24)); if (live.some(l => gap(l.q, q) < 70)) return null;
+  const q = shift(p, road + (Math.random() < .5 ? 90 : -90), mode == "play" ? 19 : rnd(17, 24)); if (live.some(l => gap(l.q, q) < Math.max(70, 80 * 58700 / 2 ** (zAuto + huntZoom())))) return null; // about 80 pixels apart, so each can be tapped
   const el = document.createElement("div"); el.className = "it " + (it ? "real" : "empty"); el.innerHTML = `<button aria-label="Look in this bush"><span class="pad"></span><img alt="">${it ? '<img class="peek" alt="">' : ""}</button>`;
   el.querySelectorAll("img").forEach((im, i) => ART.bake("b" + i).then(u => { if (!im.dataset.set) im.src = u; }));
   const l = { it, q, el, in: el.firstChild, mk: new maplibregl.Marker({ element: el, anchor: "bottom", opacityWhenCovered: "1" }).setLngLat(q).addTo(map) };
@@ -334,7 +334,7 @@ function loop(t) {
   requestAnimationFrame(loop); const dt = Math.min((t - lastT) / 1000 || 0, .1); lastT = t; if (!map) return;
   const paused = !$("book").hidden && mode == "play"; if (!paused) { if (mode == "play") stepPlay(dt); else stepReal(dt); }
   const off = turnDiff(me.cam, me.head), k = 1 - Math.exp(-dt * 2.4); me.cam = (me.cam + off * k + 360) % 360; me.lean += (clamp(off * .28, -13, 13) - me.lean) * k * 2;
-  const zt = (innerWidth < 761 ? 16.5 : 17) - clamp((me.speed - 12) / 22, 0, 1) * 1.15; zoom += (zt - zoom) * (1 - Math.exp(-dt * .6));
+  const zt = (innerWidth < 761 ? 16.5 : 17) - clamp((me.speed - 12) / 22, 0, 1) * 1.15; zAuto += (zt - zAuto) * (1 - Math.exp(-dt * .6)); zUser += ((hunt && !hunt.free ? huntZoom() : prefs.zoom) - zUser) * (1 - Math.exp(-dt * 9)); zoom = zAuto + zUser;
   if ($("book").hidden) { const f = freeSpace(), e = 1 - Math.exp(-dt * 4); for (const k in room) room[k] += (f[k] - room[k]) * e; map.jumpTo({ center: here(), bearing: me.cam, zoom, padding: { top: room.t, bottom: 0, left: room.l, right: room.r } }); const p = map.project(here()), w = $("car").offsetWidth; $("car").style.transform = `translate(${p.x - w / 2}px,${p.y - w * .78}px) rotate(${me.lean}deg)`; $("radar").style.left = (innerWidth > 760 ? clamp((room.l + innerWidth - room.r) / 2, 190, innerWidth) : innerWidth / 2) + "px"; $("toast").style.left = $("radar").style.left; $("toast").style.maxWidth = innerWidth > 760 && room.r > 20 ? Math.min(440, innerWidth - room.l - room.r - 24) + "px" : ""; runCrew(); }
   drawFx(dt);
   if (!card.pinned && !$("card").hidden) { if (!(synth && synth.speaking)) card.left -= dt; $("cTimer").style.transform = `scaleX(${clamp(card.left / card.all, 0, 1)})`; if (card.left <= 0) shut(); }
@@ -349,7 +349,7 @@ function loop(t) {
 function begin(m) {
   save = load("rw-" + m, fresh()); if (!save.trips || Date.now() - save.trip.last > 45 * 6e4) { save.trip = newTrip(); save.trips++; }
   if (save.trip.clock != 2) { if (m == "real") { save.trip.from = save.trip.miles; save.trip.secs = 0; } save.trip.clock = 2; }
-  document.body.classList.remove("menu"); $("menu").hidden = true; playing = true; path = []; restyle.trail = undefined; restyle(); if (m == "play") map.setStyle(style()); mode = m; rest(); hunt = null; due = null; said = null; live.forEach(l => l.mk.remove()); live = []; if (m == "real" && save.trip.wait) { sinceFind = save.trip.since || 0; wait = save.trip.wait; } if (m == "play") wait = 12;
+  document.body.classList.remove("menu"); $("menu").hidden = true; playing = true; path = []; restyle.trail = undefined; restyle(); if (m == "play") map.setStyle(style()); mode = m; rest(); hunt = null; due = null; said = null; live.forEach(l => l.mk.remove()); live = []; if (m == "real" && save.trip.wait) { sinceFind = save.trip.since || 0; wait = save.trip.wait; if (!save.trip.hunts) wait = Math.min(wait, sinceFind + 30); } if (m == "play") wait = 12;
   if (m == "real") world("real"); else frameUp(); $("turns").hidden = m == "real"; $("goReal").disabled = false; paintDash(); awake(); keep();
 }
 const unlock = () => { try { ac ||= new (window.AudioContext || webkitAudioContext)(); ac.resume(); } catch { } };
@@ -366,6 +366,18 @@ function setup() {
 document.addEventListener("click", e => { const c = e.target.dataset?.c, d = e.target.closest?.(".paints"); if (c && d) { prefs.paint = c; setup(); d.querySelector("[aria-checked=true]").focus({ preventScroll: true }); } });
 $("plateIn").oninput = e => { prefs.plate = e.target.value.trim(); setup(); };
 $("bSound").onclick = () => { prefs.sound = !prefs.sound; setup(); if (prefs.sound) { unlock(); chime(1); } }; $("bVoice").onclick = () => { prefs.voice = !prefs.voice; setup(); if (!prefs.voice) hush(); toast(prefs.voice ? "Reading aloud is on" : "Reading aloud is off", prefs.voice ? "New finds are read out for the whole car." : "Tap “Read it to me” on any card."); };
+
+// ---------- zoom: buttons, pinch, mouse wheel or the + and - keys; the choice is remembered
+const Z = [-2, 1.6];
+const huntZoom = () => clamp(prefs.zoom, -.5, .6); // during a hunt the bushes must be easy to see, unless someone zooms by hand
+function zoomTo(z) { if (hunt) hunt.free = true; prefs.zoom = clamp(z, ...Z); $("zOut").disabled = prefs.zoom <= Z[0]; $("zIn").disabled = prefs.zoom >= Z[1]; store("rw-prefs", prefs); }
+$("zIn").onclick = () => zoomTo(prefs.zoom + .6); $("zOut").onclick = () => zoomTo(prefs.zoom - .6);
+let pinch = null; const apart = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) || 1;
+$("map").addEventListener("touchstart", e => { pinch = playing && e.touches.length == 2 ? { d: apart(e), z: prefs.zoom } : null; }, { passive: true });
+$("map").addEventListener("touchmove", e => { if (!pinch || e.touches.length != 2) return; e.preventDefault(); zoomTo(pinch.z + Math.log2(apart(e) / pinch.d)); }, { passive: false });
+$("map").addEventListener("wheel", e => { if (!playing) return; e.preventDefault(); zoomTo(prefs.zoom - clamp(e.deltaY, -100, 100) / 250); }, { passive: false });
+addEventListener("keydown", e => { if (!playing || !$("book").hidden || e.ctrlKey || e.metaKey) return; if (e.key == "+" || e.key == "=") $("zIn").click(); if (e.key == "-") $("zOut").click(); });
+zoomTo(prefs.zoom);
 
 function home() { const id = [...ISLAND.nodes[ISLAND.start].e][0], E = ISLAND.edges[id]; enter(id, E.u == ISLAND.start ? 1 : -1); const p = ISLAND.ll(drive.pts[0]); me.lng = p[0]; me.lat = p[1]; me.head = me.cam = compass(drive.pts[0], drive.pts[2]); me.speed = 10; }
 restyle(); $("plateIn").value = prefs.plate; setup(); home();

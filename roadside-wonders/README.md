@@ -16,7 +16,9 @@ Live at **https://badrian404.github.io/roadside-wonders/**
   uploads the car's position, but map pieces for the area are fetched from OpenFreeMap.
 - **Reset all achievements**, at the bottom of the Trip log, clears finds, ranks, miles and gear for both real and
   practice drives. Paint, plate and sound settings stay.
-- Hunts and milestones come at random, after 2 to 5 minutes of driving each (25 to 60 seconds in practice).
+- The + and − buttons, a pinch, the mouse wheel or the + and - keys zoom the map. The choice is remembered.
+- The first hunt of a real trip comes after 30 to 60 seconds of driving, then one every 2 to 5 minutes at random
+  (25 to 60 seconds in practice). Mile milestones show up in between and never delay a hunt.
   Change `WAIT` in `js/game.js`. Going faster does not earn more finds, and nothing new appears while parked.
 - When you change a script or the stylesheet, raise the `?v=` number in `index.html` so cars load the new one.
 
