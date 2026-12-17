@@ -254,8 +254,8 @@ kbd{background:#f3f4f7;border-color:#d6dae3;color:#2b3242}
 .gh i{width:9px;height:9px;border-radius:3px;margin-right:5px;display:block}
 .gs button{display:flex;align-items:center;padding:3px 6px}
 .gs button span{margin-left:3px;font-size:11px}
-.st{width:10px;height:10px;fill:#e0a21f;display:block}
-.gs button:not(.on) .st{fill:#c5cad4}
+.gstar{width:10px;height:10px;fill:#e0a21f;display:block}
+.gs button:not(.on) .gstar{fill:#c5cad4}
 .gdesc{flex:0 0 auto;width:250px;font:600 11px/1.35 Nunito,system-ui,sans-serif;color:#4b5366;white-space:normal;align-self:center;max-height:96px;overflow-y:auto}
 .gdesc span{display:block;margin-top:3px;color:#687187}
 @media (max-width:700px){.gdesc{width:250px}}
@@ -2569,14 +2569,14 @@ function showTip(el,T){
   placeTip(el);
 }
 function showTipText(el,h,p){tip.innerHTML=`<h4>${h}</h4><p style="margin-bottom:0">${p}</p>`;placeTip(el);}
-function placeTip(el){if(matchMedia('(hover:none)').matches)return;const r=el.getBoundingClientRect();tip.classList.add('show');const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=clamp(r.left+r.width/2-tw/2,8,innerWidth-tw-8)+'px';tip.style.top=(r.top-th-10)+'px';}
+function placeTip(el){if(matchMedia('(hover:none)').matches)return;const r=el.getBoundingClientRect();tip.classList.add('show');const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=clamp(r.left+r.width/2-tw/2,8,innerWidth-tw-8)+'px';tip.style.top=Math.max(8,r.top-th-10)+'px';}
 function hideTip(){tip.classList.remove('show');}
 
 $('teamSw').onclick=e=>{const b=e.target.closest('button');if(!b)return;setTeam(+b.dataset.team);};
 function setTeam(t){team=t;setTimeout(updateToolsTab,0);$('teamSw').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.team===t));refreshPortraits();}
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;$('tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-  if(tab==='units'&&tool.kind==='terrain')tool={kind:'unit',id:'soldier'};if(tab==='terrain'&&tool.kind!=='terrain')tool={kind:'terrain',mat:STONE};buildPalette();};
-const STAR='<svg class="st" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+  if(tab==='units'&&tool.kind==='terrain')tool={kind:'unit',id:'soldier'};if(tab==='terrain'&&tool.kind!=='terrain')tool={kind:'terrain',mat:STONE};buildPalette();palette.scrollLeft=0;};
+const STAR='<svg class="gstar" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
 let genDescSkill=2;
 function buildCommandPanel(){
   let h='<div class="gpanel">';
