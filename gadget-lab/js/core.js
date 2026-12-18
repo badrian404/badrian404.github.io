@@ -137,8 +137,9 @@
     for (i = 0; i < this.items.length; i++) if (this.items[i].type === 'rope') this._tieRope(this.items[i]);
 
     this.target = this.byId(level.target);
-    this.goal = null;
-    for (i = 0; i < this.items.length; i++) {
+    // Which goal counts: the one the level names, else the first one.
+    this.goal = level.goalId ? this.byId(level.goalId) : null;
+    for (i = 0; !this.goal && i < this.items.length; i++) {
       if (this.items[i].goalRect) { this.goal = this.items[i]; break; }
     }
     this._hookEvents();
@@ -408,7 +409,11 @@
       if (me.type === 'trampoline') this.pendingBounces.push({ tramp: me, body: body });
       if (me.type === 'button' && !me.pressed) this.pendingPresses.push(me);
       if (me.type === 'spikes' && them.type === 'balloon') this._pop(them);
-      if (me.type === 'basket') this.pendingSoft.push(body);
+      if (me.type === 'basket') {
+        this.pendingSoft.push(body);
+        // A basket with "triggers" works like a button when something lands in it.
+        if (me.spec.triggers && !me.pressed && (pair.bodyA === me.bodies[0] || pair.bodyB === me.bodies[0])) this.pendingPresses.push(me);
+      }
       if (me.type === 'conveyor') this.pendingBelt.push({ conv: me, body: body });
     }
     var rel = Math.abs(pair.bodyA.velocity.y - pair.bodyB.velocity.y) + Math.abs(pair.bodyA.velocity.x - pair.bodyB.velocity.x);

@@ -27,7 +27,7 @@ dominoes, blocks, baskets, buttons, gates, seesaws, spikes, lamps, magnifiers, s
 light bulbs, motors and electric cars. In Free Build a button opens **every** gate and switches **every**
 fan and lamp, and you can tap a fan to turn it on or off. Your machine is saved in the browser automatically.
 
-## The puzzles (41)
+## The puzzles (81)
 
 **World 1 · Getting Started**
 
@@ -90,6 +90,20 @@ fan and lamp, and you can tap a fan to turn it on or off. Your machine is saved 
 | 40 | Steel Drop | burn a rope so a steel ball launches a basketball |
 | 41 | Power Plant | light, fire, buttons, lamps and a car all together |
 
+**World 5 · Expert Inventor 🧠** (levels 42–61): 20 harder puzzles that mix 2–3 kinds of parts:
+Belt Bounce, Prickly Rescue, Power Swing, Gate Crasher, Beach Bounce, Pinball, Slam Dunk, Road Trip,
+Spin Cycle, Zig Zag Zag, Uphill Battle, Balloon Maze 2, Light Switch Car, Burn and Bounce, Moving Day,
+Bounce House 2, Cannonball, Bouncy Stairs, Electric Strike and Expert Finale.
+
+**World 6 · Big Builds 🏗️** (levels 62–81): five big machines built in **4 stages** each:
+Ball Factory, Power Station, Balloon Express, Bounce Brigade and Mega Machine.
+
+- The parts you placed in one stage **come with you** to the next stage.
+- The basket you just reached becomes a **switch** (it has a little ⚡ light). In the next stage, landing
+  in it opens a cage, switches on a fan or a lamp, and starts the next part of the machine.
+- So every run starts from the very beginning and the machine gets longer each stage.
+- Stages unlock one at a time. If one of your old parts doesn't fit any more, it goes back to the toolbox.
+
 Progress is saved in the browser, and solved levels get a ⭐.
 
 ## How light and electricity work
@@ -135,6 +149,13 @@ node tools/search.js 0 plank   # brute-force search for spots where one part sol
 node tools/solve.js 12 1000    # random-search a level using the regions in tools/hints.js
 node tools/pick.js 12          # pick a forgiving stored solution for a level
 ```
+
+### Make your own Big Build
+
+Add a machine to `CHAINS` at the bottom of `js/levels.js`. Each part can have `stage` (first stage it
+appears in), `until` (last stage it stays) and `triggersFrom` (the stage from which a basket's `triggers`
+turn on). Each stage lists its `goal`, `target`, `goalId`, the extra `tools` and its `solution`. The
+solver tools fix the earlier stages' solution in place and only search for the new parts.
 
 ### Make your own level
 

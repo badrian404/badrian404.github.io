@@ -30,6 +30,21 @@
     { start: 21, name: 'World 3 \u00B7 Inventor Challenges' },
     { start: 31, name: 'World 4 \u00B7 Light & Power \u26A1' }
   ];
+  var FIRST_CHAIN = LEVELS.findIndex(function (l) { return !!l.chain; });
+  if (FIRST_CHAIN < 0) FIRST_CHAIN = LEVELS.length;
+  if (FIRST_CHAIN > 41) WORLDS.push({ start: 41, name: 'World 5 \u00B7 Expert Inventor \uD83E\uDDE0' });
+  if (FIRST_CHAIN < LEVELS.length) WORLDS.push({ start: FIRST_CHAIN, name: 'World 6 \u00B7 Big Builds \uD83C\uDFD7\uFE0F (machines in stages)' });
+
+  // Parts that belong to this stage only (earlier stages' parts are yours already).
+  function stageSolution() {
+    var sol = level.solution || [];
+    return sol.slice((level.baseSolution || []).length);
+  }
+  function stageLocked(i) {
+    var lv = LEVELS[i];
+    return !!(lv && lv.chain && lv.chain.stage > 1 && !solved(i - 1));
+  }
+  function plain(spec) { var c = {}; for (var k in spec) if (k !== 'uid') c[k] = spec[k]; return c; }
 
   // ---------- state ----------
   var levelIndex = 0, level = null, placed = [], sim = null;
@@ -127,6 +142,11 @@
       levelIndex = Math.max(0, Math.min(LEVELS.length - 1, +i || 0));
       level = LEVELS[levelIndex];
       placed = [];
+      if (level.chain && level.chain.stage > 1) {
+        // Big Build: start from the machine you built in the stage before.
+        var saved = progress.chainSave && progress.chainSave[levelIndex - 1];
+        placed = (saved || level.baseSolution || []).map(function (sp) { var c = plain(sp); c.uid = uid++; return c; });
+      }
     }
     selected = null;
     drag = null;
@@ -134,15 +154,26 @@
     particles = [];
     mode = 'build';
     progress.last = sandbox ? 'sandbox' : levelIndex; saveProgress();
-    $('lvlNum').textContent = sandbox ? '\uD83C\uDFA8 Free Build' : 'Level ' + (levelIndex + 1);
+    $('lvlNum').textContent = sandbox ? '\uD83C\uDFA8 Free Build'
+      : level.chain ? '\uD83C\uDFD7\uFE0F Stage ' + level.chain.stage + ' / ' + level.chain.stages : 'Level ' + (levelIndex + 1);
     $('lvlName').hidden = sandbox;
-    $('lvlName').textContent = level.name;
+    $('lvlName').textContent = level.chain ? level.chain.name : level.name;
     $('goalText').textContent = level.goal;
     rebuild();
+    var carried = level.chain && level.chain.stage > 1 && placed.length;
+    if (carried) {
+      // Drop any carried part that no longer fits (it goes back to the toolbox).
+      var dropped = 0;
+      for (var k = placed.length - 1; k >= 0; k--) {
+        var it = itemFor(placed[k]);
+        if (!it || sim.isBlocked(it) || remainingRaw(placed[k].type) < 0) { placed.splice(k, 1); dropped++; rebuild(); }
+      }
+    }
     buildToolbox();
     updateButtons();
     hideToast();
-    showToast(level.goal, 2600);
+    if (carried) showToast('Your machine from Stage ' + (level.chain.stage - 1) + ' is here! ' + level.goal, 4500);
+    else showToast(level.goal, 2600);
   }
 
   function rebuild() {
@@ -159,6 +190,12 @@
     if (!sim) return null;
     for (var i = 0; i < sim.items.length; i++) if (sim.items[i].spec === spec) return sim.items[i];
     return null;
+  }
+
+  function remainingRaw(type) {
+    var n = level.tools[type] || 0;
+    for (var i = 0; i < placed.length; i++) if (placed[i].type === type) n--;
+    return n;
   }
 
   function remaining(type) {
@@ -482,7 +519,7 @@
     if (mode !== 'build') go();
     if (level.sandbox) { showToast('\uD83D\uDCA1 ' + level.tip, 5000); return; }
     hintStep++;
-    var sol = level.solution || [];
+    var sol = stageSolution();
     if (hintStep === 1 || !sol.length) {
       showToast('💡 ' + level.tip, 5000);
     } else {
@@ -536,10 +573,21 @@
         hd.innerHTML = w.name + ' <span>' + done + ' / ' + (end - i) + ' \u2B50</span>';
         grid.appendChild(hd);
       });
+      if (lv.chain && lv.chain.stage === 1) {
+        var ch = document.createElement('h4');
+        ch.className = 'chainHead';
+        ch.textContent = lv.chain.name;
+        grid.appendChild(ch);
+      }
       var b = document.createElement('button');
-      b.className = 'lvlBtn' + (solved(i) ? ' done' : '');
-      b.innerHTML = '<span class="n">' + (i + 1) + '</span><span>' + lv.name + '</span>' + (solved(i) ? '<span class="star">⭐</span>' : '');
-      b.addEventListener('click', function () { ac(); $('menu').hidden = true; loadLevel(i); });
+      var locked = stageLocked(i);
+      b.className = 'lvlBtn' + (solved(i) ? ' done' : '') + (locked ? ' locked' : '');
+      var label = lv.chain ? 'Stage ' + lv.chain.stage : lv.name;
+      b.innerHTML = '<span class="n">' + (locked ? '\uD83D\uDD12' : (i + 1)) + '</span><span>' + label + '</span>' + (solved(i) ? '<span class="star">⭐</span>' : '');
+      b.addEventListener('click', function () {
+        if (stageLocked(i)) { showToast('Finish Stage ' + (lv.chain.stage - 1) + ' of ' + lv.chain.name + ' first!'); return; }
+        ac(); $('menu').hidden = true; loadLevel(i);
+      });
       grid.appendChild(b);
     });
     $('menu').hidden = false;
@@ -607,6 +655,20 @@
       ? (allDone ? 'You solved every puzzle. You are a master inventor!' : 'That was the last level! Try any puzzles you skipped.')
       : 'Your machine worked! Ready for the next puzzle?';
     $('btnNext').innerHTML = last ? 'All levels' : 'Next level &#9654;';
+    if (level.chain) {
+      progress.chainSave = progress.chainSave || {};
+      progress.chainSave[levelIndex] = placed.map(plain);
+      saveProgress();
+      var ch = level.chain;
+      if (ch.stage < ch.stages) {
+        $('winTitle').textContent = 'Stage ' + ch.stage + ' complete!';
+        $('winText').textContent = 'Your machine comes with you to Stage ' + (ch.stage + 1) + '. Keep building!';
+        $('btnNext').innerHTML = 'Next stage &#9654;';
+      } else {
+        $('winTitle').textContent = 'Machine finished!';
+        $('winText').textContent = 'You built the whole ' + ch.name + ', all ' + ch.stages + ' stages!';
+      }
+    }
     setTimeout(function () { if (mode === 'won') $('win').hidden = false; }, 1300);
     updateButtons();
   }
@@ -624,7 +686,7 @@
       if (steps === 6) acc = 0;
       if (mode === 'play' && !nudged && !level.sandbox) {
         if (sim.state === 'lost') { nudged = true; showToast(sim.message + ' Press Stop and try again!', 4000); }
-        else if ((sim.idleFrames > 150 && sim.frame > 120) || sim.frame > 60 * 30) {
+        else if ((sim.idleFrames > 150 && sim.frame > 120) || sim.frame > 60 * (level.chain ? 70 : 30)) {
           nudged = true; showToast('Almost! Press Stop and change your machine.', 4000);
         }
       }
@@ -645,7 +707,7 @@
     var items = sim.items;
     var i;
     // goals and wind first, so parts sit on top
-    for (i = 0; i < items.length; i++) if (items[i].goalRect && !level.sandbox) drawGoal(ctx, items[i]);
+    for (i = 0; i < items.length; i++) if (items[i].goalRect && !level.sandbox && items[i] === sim.goal) drawGoal(ctx, items[i]);
     for (i = 0; i < items.length; i++) if (items[i].type === 'fan') drawWind(ctx, items[i]);
     drawWires(ctx);
     drawBeams(ctx);
@@ -660,7 +722,7 @@
     if (mode === 'build' && sim.target) drawTargetMarker(ctx, sim.target);
     // hint ghosts
     if (mode === 'build' && hintStep > 1 && level.solution) {
-      var ghosts = level.solution.slice(0, hintStep - 1);
+      var ghosts = stageSolution().slice(0, hintStep - 1);
       var gs = new C.Sim({ parts: [], tools: {} }, ghosts);
       for (i = 0; i < gs.items.length; i++) {
         if (gs.items[i].hidden) continue;
@@ -893,6 +955,13 @@
           g.beginPath(); g.moveTo(x0 + 2, yy); g.lineTo(x0 + th - 2, yy); g.moveTo(x1 - th + 2, yy); g.lineTo(x1 - 2, yy); g.stroke();
         }
         g.beginPath(); for (var xx = x0 + 8; xx < x1; xx += 14) { g.moveTo(xx, yb - th + 2); g.lineTo(xx, yb - 2); } g.stroke();
+        if (s.triggers) { // this basket is also a switch for the next part of the machine
+          g.fillStyle = item.pressed ? '#2fbf71' : '#ff5a5f';
+          g.beginPath(); g.arc(x1 - th / 2, yt - 6, 6, 0, 7); g.fill();
+          g.strokeStyle = '#23314d'; g.lineWidth = 1.5; g.stroke();
+          g.fillStyle = '#ffcf3f'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText('\u26A1', x0 + th / 2, yt - 7);
+        }
         break;
       }
       case 'goal':

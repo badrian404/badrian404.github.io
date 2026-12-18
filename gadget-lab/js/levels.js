@@ -9,7 +9,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.GADGET_LEVELS = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
-  return [
+  var LEVELS = [
     {
       name: 'First Roll',
       goal: 'Get the red ball into the basket!',
@@ -723,7 +723,542 @@
         { type: 'lens', x: 430, y: 110, angle: 90 },
         { type: 'solar', x: 720, y: 280, angle: 45 }
       ]
+    },
+    {
+      name: 'Belt Bounce', goal: 'Wake the ball, then bounce it over the tall wall!', tip: 'Conveyor on the shelf, trampoline in front of the wall.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 220, y: 220, w: 440, h: 16 },
+        { type: 'ball', id: 'ball', x: 120, y: 120 },
+        { type: 'wall', x: 760, y: 420, w: 24, h: 300 },
+        { type: 'basket', x: 900, y: 570, w: 160, h: 90 }
+      ],
+      tools: { conveyor: 1, trampoline: 1 }, solution: [
+        { type: 'conveyor', x: 140, y: 200, angle: 0, dir: 1 },
+        { type: 'trampoline', x: 580, y: 510, angle: 0 }
+      ]
+    },
+    {
+      name: 'Prickly Rescue', goal: 'Get the balloon to the ceiling button without popping it!', tip: 'Blow it out with the fan, then steer it past the spikes with a plank.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'spikes', x: 280, y: 34, w: 560, h: 20, angle: 180 },
+        { type: 'button', x: 640, y: 30, angle: 180, triggers: ['door'] },
+        { type: 'wall', x: 250, y: 380, w: 500, h: 16 },
+        { type: 'balloon', id: 'balloon', x: 250, y: 520 },
+        { type: 'wall', x: 820, y: 250, w: 16, h: 120 },
+        { type: 'wall', x: 960, y: 250, w: 16, h: 120 },
+        { type: 'gate', id: 'door', x: 890, y: 310, w: 124, h: 14 },
+        { type: 'ball', id: 'ball', x: 890, y: 280 },
+        { type: 'basket', x: 890, y: 570, w: 140, h: 90 }
+      ],
+      tools: { fan: 1, plank: 1 }, solution: [
+        { type: 'fan', x: 30, y: 500, angle: 0 },
+        { type: 'plank', x: 500, y: 220, angle: -15 }
+      ]
+    },
+    {
+      name: 'Power Swing', goal: 'Power the motor so it flings the ball into the basket!', tip: 'The panel is far from the lamp. Focus the light.',
+      target: 'ball',
+      parts: [
+        { type: 'lamp', x: 60, y: 100, angle: 0 },
+        { type: 'solar', x: 600, y: 100, angle: 90 },
+        { type: 'motor', x: 400, y: 450, angle: 0, dir: -1 },
+        { type: 'ball', id: 'ball', x: 456, y: 425 },
+        { type: 'basket', x: 265, y: 570, w: 160, h: 80 }
+      ],
+      tools: { lens: 1 }, solution: [{ type: 'lens', x: 440, y: 100, angle: 105 }]
+    },
+    {
+      name: 'Gate Crasher', goal: 'Open the gate! But there is a block in the way.', tip: 'Two planks: one to start the bowling ball, one to hop the block.',
+      target: 'ball',
+      parts: [
+        { type: 'bowling', id: 'bowl', x: 120, y: 40 },
+        { type: 'wall', x: 300, y: 540, w: 20, h: 60 },
+        { type: 'button', x: 450, y: 564, triggers: ['gate'] },
+        { type: 'wall', x: 750, y: 300, w: 300, h: 16, angle: 15 },
+        { type: 'ball', id: 'ball', x: 660, y: 240 },
+        { type: 'gate', id: 'gate', x: 893, y: 290, w: 14, h: 90 },
+        { type: 'basket', x: 920, y: 570, w: 120, h: 90 }
+      ],
+      tools: { plank: 2 }, solution: [
+        { type: 'plank', x: 120, y: 400, angle: 15 },
+        { type: 'plank', x: 210, y: 490, angle: 0 }
+      ]
+    },
+    {
+      name: 'Beach Bounce', goal: 'Blow the beach ball, bounce it, and land it in the high basket!', tip: 'Fan on the shelf, trampoline below.',
+      target: 'b',
+      parts: [
+        { type: 'wall', x: 130, y: 250, w: 260, h: 16 },
+        { type: 'beachball', id: 'b', x: 160, y: 212 },
+        { type: 'wall', x: 520, y: 420, w: 24, h: 300 },
+        { type: 'wall', x: 860, y: 358, w: 260, h: 16 },
+        { type: 'basket', x: 860, y: 350, w: 200, h: 70 }
+      ],
+      tools: { fan: 1, trampoline: 1 }, solution: [
+        { type: 'fan', x: 100, y: 210, angle: 0 },
+        { type: 'trampoline', x: 350, y: 470, angle: 0 }
+      ]
+    },
+    {
+      name: 'Pinball', goal: 'Bounce the bouncy ball over the tall pillar into the basket!', tip: 'Use planks like pinball flippers.',
+      target: 'b',
+      parts: [
+        { type: 'bouncy', id: 'b', x: 100, y: 60 },
+        { type: 'wall', x: 450, y: 445, w: 24, h: 250 },
+        { type: 'basket', x: 760, y: 570, w: 160, h: 80 }
+      ],
+      tools: { plank: 2 }, solution: [
+        { type: 'plank', x: 90, y: 200, angle: 15 },
+        { type: 'plank', x: 280, y: 230, angle: 15 }
+      ]
+    },
+    {
+      name: 'Slam Dunk', goal: 'Launch the basketball into the basket with the seesaw!', tip: 'The steel ball must land hard on the high end.',
+      target: 'bb',
+      parts: [
+        { type: 'steel', id: 'st', x: 760, y: 40 },
+        { type: 'seesaw', x: 500, y: 522, angle: -20 },
+        { type: 'wall', x: 370, y: 555, w: 12, h: 30 },
+        { type: 'basketball', id: 'bb', x: 412, y: 512 },
+        { type: 'basket', x: 130, y: 570, w: 190, h: 90 }
+      ],
+      tools: { plank: 2 }, solution: [
+        { type: 'plank', x: 760, y: 120, angle: -30 },
+        { type: 'plank', x: 430, y: 270, angle: 45 }
+      ]
+    },
+    {
+      name: 'Road Trip', goal: 'Drive the car across the gap to push the ball in!', tip: 'Make a slide from the top road down to the lower road.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 200, y: 330, w: 400, h: 16 },
+        { type: 'battery', x: 40, y: 308 },
+        { type: 'car', x: 120, y: 304 },
+        { type: 'wall', x: 720, y: 388, w: 400, h: 16 },
+        { type: 'ball', id: 'ball', x: 870, y: 362 },
+        { type: 'basket', x: 960, y: 570, w: 70, h: 70 }
+      ],
+      tools: { plank: 1 }, solution: [{ type: 'plank', x: 500, y: 330, angle: 0 }]
+    },
+    {
+      name: 'Spin Cycle', goal: 'Build an electric motor machine to whack the ball over the wall!', tip: 'Solar panel in the light, motor where the ball stops.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 120, y: 330, w: 260, h: 16, angle: 25 },
+        { type: 'ball', id: 'ball', x: 40, y: 270 },
+        { type: 'lamp', x: 60, y: 90, angle: 0 },
+        { type: 'wall', x: 500, y: 450, w: 24, h: 240 },
+        { type: 'basket', x: 790, y: 570, w: 180, h: 90 }
+      ],
+      tools: { motor: 1, solar: 1 }, solution: [
+        { type: 'motor', x: 340, y: 420, angle: 15, dir: 1 },
+        { type: 'solar', x: 220, y: 110, angle: 45 }
+      ]
+    },
+    {
+      name: 'Zig Zag Zag', goal: 'Right, left, and over the pillar into the basket!', tip: 'Plan the whole path before you build.',
+      target: 'ball',
+      parts: [
+        { type: 'ball', id: 'ball', x: 90, y: 40 },
+        { type: 'wall', x: 140, y: 250, w: 280, h: 16 },
+        { type: 'wall', x: 330, y: 470, w: 20, h: 200 },
+        { type: 'basket', x: 150, y: 570, w: 200, h: 90 }
+      ],
+      tools: { plank: 3 }, solution: [
+        { type: 'plank', x: 110, y: 140, angle: 15 },
+        { type: 'plank', x: 350, y: 310, angle: -45 },
+        { type: 'plank', x: 390, y: 210, angle: 15 }
+      ]
+    },
+    {
+      name: 'Uphill Battle', goal: 'A big cliff is in the way. Carry the ball up and over it!', tip: 'Two uphill conveyors, one after the other.',
+      target: 'ball',
+      parts: [
+        { type: 'ball', id: 'ball', x: 120, y: 60 },
+        { type: 'wall', x: 510, y: 470, w: 380, h: 200 },
+        { type: 'basket', x: 810, y: 570, w: 170, h: 90 }
+      ],
+      tools: { conveyor: 2 }, solution: [
+        { type: 'conveyor', x: 130, y: 540, angle: -15, dir: 1 },
+        { type: 'conveyor', x: 160, y: 320, angle: -15, dir: 1 }
+      ]
+    },
+    {
+      name: 'Balloon Maze 2', goal: 'A bigger maze! Guide the balloon to the star.', tip: 'Right, then left, then right again.',
+      target: 'balloon',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'wall', x: 250, y: 440, w: 500, h: 16 },
+        { type: 'wall', x: 700, y: 300, w: 600, h: 16 },
+        { type: 'wall', x: 190, y: 160, w: 380, h: 16 },
+        { type: 'balloon', id: 'balloon', x: 200, y: 530 },
+        { type: 'goal', x: 560, y: 90, w: 300, h: 120 }
+      ],
+      tools: { fan: 2, plank: 1 }, solution: [
+        { type: 'fan', x: 60, y: 520, angle: 0 },
+        { type: 'fan', x: 950, y: 360, angle: 180 },
+        { type: 'plank', x: 280, y: 270, angle: -30 }
+      ]
+    },
+    {
+      name: 'Light Switch Car', goal: 'Turn on the lamp, then use its light to drive the car!', tip: 'Steel ball to the button, solar panel in the beam.',
+      target: 'ball',
+      parts: [
+        { type: 'lamp', id: 'lamp', x: 80, y: 250, angle: 0, on: false },
+        { type: 'steel', id: 's', x: 200, y: 40 },
+        { type: 'button', x: 450, y: 564, triggers: ['lamp'] },
+        { type: 'wall', x: 810, y: 400, w: 380, h: 16 },
+        { type: 'car', x: 950, y: 374, dir: -1 },
+        { type: 'ball', id: 'ball', x: 700, y: 382 },
+        { type: 'basket', x: 555, y: 570, w: 100, h: 70 }
+      ],
+      tools: { plank: 1, solar: 1 }, solution: [
+        { type: 'plank', x: 220, y: 490, angle: 15 },
+        { type: 'solar', x: 270, y: 270, angle: 135 }
+      ]
+    },
+    {
+      name: 'Burn and Bounce', goal: 'Burn the rope, then bounce the ball over the wall!', tip: 'Magnifier for the rope, trampoline for the bounce.',
+      target: 'ball',
+      parts: [
+        { type: 'lamp', x: 60, y: 120, angle: 0 },
+        { type: 'ball', id: 'ball', x: 500, y: 260 },
+        { type: 'rope', x: 500, y: 30, holds: 'ball' },
+        { type: 'wall', x: 650, y: 420, w: 24, h: 300 },
+        { type: 'basket', x: 850, y: 570, w: 160, h: 90 }
+      ],
+      tools: { lens: 1, trampoline: 1 }, solution: [
+        { type: 'lens', x: 360, y: 120, angle: 105 },
+        { type: 'trampoline', x: 510, y: 500, angle: 15 }
+      ]
+    },
+    {
+      name: 'Moving Day', goal: 'Power the car so it pushes the crate across the gap and into the basket!', tip: 'Focus the lamp on the far solar panel, and build a slide across the gap.',
+      target: 'cr',
+      parts: [
+        { type: 'lamp', x: 60, y: 100, angle: 0 },
+        { type: 'solar', x: 620, y: 100, angle: 90 },
+        { type: 'wall', x: 200, y: 330, w: 400, h: 16 },
+        { type: 'car', x: 80, y: 304 },
+        { type: 'crate', id: 'cr', x: 330, y: 298 },
+        { type: 'wall', x: 650, y: 388, w: 300, h: 16 },
+        { type: 'basket', x: 870, y: 570, w: 130, h: 80 }
+      ],
+      tools: { lens: 1, plank: 1 }, solution: [
+        { type: 'lens', x: 500, y: 90, angle: 105 },
+        { type: 'plank', x: 480, y: 350, angle: 15 }
+      ]
+    },
+    {
+      name: 'Bounce House 2', goal: 'Two tall walls and a high basket. Bounce your way there!', tip: 'Tilt the trampolines to send the ball forward.',
+      target: 'ball',
+      parts: [
+        { type: 'wall', x: 120, y: 330, w: 260, h: 16, angle: 25 },
+        { type: 'ball', id: 'ball', x: 40, y: 270 },
+        { type: 'wall', x: 380, y: 470, w: 24, h: 200 },
+        { type: 'wall', x: 660, y: 470, w: 24, h: 200 },
+        { type: 'wall', x: 880, y: 458, w: 200, h: 16 },
+        { type: 'basket', x: 880, y: 450, w: 150, h: 70 }
+      ],
+      tools: { trampoline: 2 }, solution: [
+        { type: 'trampoline', x: 270, y: 520, angle: -15 },
+        { type: 'trampoline', x: 510, y: 500, angle: 15 }
+      ]
+    },
+    {
+      name: 'Cannonball', goal: 'Steel balls are heavy and don\u2019t bounce much. Get it over the wall!', tip: 'A plank to aim it, a trampoline to launch it.',
+      target: 'st',
+      parts: [
+        { type: 'wall', x: 120, y: 200, w: 240, h: 16, angle: 20 },
+        { type: 'steel', id: 'st', x: 40, y: 150 },
+        { type: 'wall', x: 560, y: 470, w: 24, h: 200 },
+        { type: 'basket', x: 820, y: 570, w: 180, h: 90 }
+      ],
+      tools: { plank: 1, trampoline: 1 }, solution: [
+        { type: 'plank', x: 300, y: 330, angle: 45 },
+        { type: 'trampoline', x: 460, y: 510, angle: 0 }
+      ]
+    },
+    {
+      name: 'Bouncy Stairs', goal: 'Bounce the little ball down the stairs into the basket!', tip: 'The bouncy ball goes everywhere. Use planks as walls and ramps.',
+      target: 'b',
+      parts: [
+        { type: 'bouncy', id: 'b', x: 60, y: 60 },
+        { type: 'wall', x: 150, y: 250, w: 300, h: 16 },
+        { type: 'wall', x: 450, y: 380, w: 300, h: 16 },
+        { type: 'wall', x: 760, y: 470, w: 20, h: 200 },
+        { type: 'basket', x: 900, y: 570, w: 110, h: 70 }
+      ],
+      tools: { plank: 2 }, solution: [
+        { type: 'plank', x: 90, y: 130, angle: 30 },
+        { type: 'plank', x: 550, y: 350, angle: 15 }
+      ]
+    },
+    {
+      name: 'Electric Strike', goal: 'Use the electric car to knock down the dominoes!', tip: 'Catch the lamp\u2019s light. The car needs a bridge over the gap.',
+      target: 'ball',
+      parts: [
+        { type: 'lamp', x: 960, y: 120, angle: 180 },
+        { type: 'wall', x: 140, y: 330, w: 200, h: 16 },
+        { type: 'car', x: 90, y: 304 },
+        { type: 'wall', x: 520, y: 330, w: 420, h: 16 },
+        { type: 'domino', x: 530, y: 282 },
+        { type: 'domino', x: 568, y: 282 },
+        { type: 'domino', x: 606, y: 282 },
+        { type: 'domino', x: 644, y: 282 },
+        { type: 'domino', x: 682, y: 282 },
+        { type: 'ball', id: 'ball', x: 721, y: 304 },
+        { type: 'basket', x: 790, y: 570, w: 150, h: 90 }
+      ],
+      tools: { solar: 1, plank: 1 }, solution: [
+        { type: 'solar', x: 880, y: 130, angle: 45 },
+        { type: 'plank', x: 250, y: 310, angle: 0 }
+      ]
+    },
+    {
+      name: 'Expert Finale', goal: 'One ball starts the light, the light frees the other ball!', tip: 'Conveyor to roll the blue ball onto the button, then focus the lamp on the rope.',
+      target: 'r',
+      parts: [
+        { type: 'wall', x: 150, y: 160, w: 260, h: 16 },
+        { type: 'ball', id: 'blue', x: 100, y: 80 },
+        { type: 'button', x: 520, y: 564, triggers: ['lamp'] },
+        { type: 'lamp', id: 'lamp', x: 60, y: 400, angle: 0, on: false },
+        { type: 'ball', id: 'r', x: 760, y: 470 },
+        { type: 'rope', x: 760, y: 250, holds: 'r' },
+        { type: 'basket', x: 760, y: 570, w: 110, h: 60 }
+      ],
+      tools: { conveyor: 1, lens: 1 }, solution: [
+        { type: 'conveyor', x: 130, y: 140, angle: 0, dir: 1 },
+        { type: 'lens', x: 620, y: 400, angle: 105 }
+      ]
+    }
+  ];
+
+  // ---------- Big Builds: machines in stages ----------
+  // Each machine is played in stages. Your parts from one stage come with you
+  // to the next, and the goal you just reached turns into a trigger that starts
+  // the next part of the machine. A part can say from which stage it appears
+  // ("stage"), until which stage it stays ("until"), and from which stage its
+  // "triggers" switch on ("triggersFrom").
+  var CHAINS = [
+    {
+      id: 'factory', name: 'Ball Factory',
+      parts: [
+        { type: 'wall', x: 120, y: 100, w: 240, h: 16, angle: 15 },
+        { type: 'ball', id: 'r', x: 40, y: 52 },
+        { type: 'wall', x: 240, y: 290, w: 480, h: 16 },
+        { type: 'basket', id: 'b1', x: 420, y: 282, w: 90, h: 70, triggersFrom: 2, triggers: ['g2'] },
+        { stage: 2, type: 'wall', x: 560, y: 90, w: 16, h: 110 },
+        { stage: 2, type: 'wall', x: 650, y: 90, w: 16, h: 110 },
+        { stage: 2, type: 'gate', id: 'g2', x: 605, y: 150, w: 78, h: 12 },
+        { stage: 2, type: 'basketball', id: 'bb', x: 605, y: 120 },
+        { stage: 2, type: 'wall', x: 640, y: 290, w: 320, h: 16 },
+        { stage: 2, type: 'wall', x: 890, y: 408, w: 160, h: 16 },
+        { stage: 2, type: 'basket', id: 'b2', x: 890, y: 400, w: 120, h: 70, triggersFrom: 3, triggers: ['fan3'] },
+        { stage: 3, type: 'fan', id: 'fan3', x: 965, y: 545, angle: 180, on: false },
+        { stage: 3, type: 'beachball', id: 'beach', x: 870, y: 540 },
+        { stage: 3, type: 'basket', id: 'b3', x: 520, y: 570, w: 160, h: 70, triggersFrom: 4, triggers: ['g4'] },
+        { stage: 4, type: 'wall', x: 330, y: 345, w: 16, h: 90 },
+        { stage: 4, type: 'wall', x: 420, y: 345, w: 16, h: 90 },
+        { stage: 4, type: 'gate', id: 'g4', x: 375, y: 395, w: 78, h: 12 },
+        { stage: 4, type: 'steel', id: 'st', x: 375, y: 370 },
+        { stage: 4, type: 'seesaw', id: 'saw', x: 150, y: 522, angle: -20 },
+        { stage: 4, type: 'wall', x: 20, y: 555, w: 12, h: 30 },
+        { stage: 4, type: 'ball', id: 'r2', x: 60, y: 520 },
+        { stage: 4, type: 'goal', id: 'star', x: 140, y: 380, w: 200, h: 120, touch: true }
+      ],
+      stages: [
+        { goal: 'Stage 1: get the red ball into the basket.', tip: 'Catch the falling ball with a tilted plank.',
+          target: 'r', goalId: 'b1', tools: { plank: 1 }, solution: [{ type: 'plank', x: 340, y: 190, angle: 0 }] },
+        { goal: 'Stage 2: the basket opened a cage! Get the basketball into the next basket.', tip: 'The basketball needs a push along the shelf. Try a conveyor.',
+          target: 'bb', goalId: 'b2', tools: { conveyor: 1 }, solution: [{ type: 'conveyor', x: 590, y: 270, angle: 0, dir: 1 }] },
+        { goal: 'Stage 3: now a fan blows the beach ball. Get it into the low basket!', tip: 'The beach ball gets stuck at the basket wall. Give it a ramp.',
+          target: 'beach', goalId: 'b3', tools: { plank: 1 }, solution: [{ type: 'plank', x: 680, y: 520, angle: 30 }] },
+        { goal: 'Stage 4: the steel ball drops! Launch the red ball up to the star.', tip: 'Roll the steel ball onto the high end of the seesaw.',
+          target: 'r2', goalId: 'star', tools: { plank: 1 }, solution: [{ type: 'plank', x: 360, y: 440, angle: -15 }] }
+      ]
+    },
+    {
+      id: 'power', name: 'Power Station',
+      parts: [
+        { type: 'lamp', x: 40, y: 80, angle: 0 },
+        { type: 'solar', x: 560, y: 80, angle: 90 },
+        { type: 'bulb', id: 'bulb1', x: 680, y: 60 },
+        { stage: 2, type: 'wall', x: 210, y: 290, w: 420, h: 16 },
+        { stage: 2, type: 'car', x: 60, y: 264 },
+        { stage: 2, type: 'ball', id: 'r', x: 370, y: 272 },
+        { stage: 2, type: 'wall', x: 620, y: 478, w: 150, h: 16 },
+        { stage: 2, type: 'basket', id: 'b2', x: 620, y: 470, w: 110, h: 70, triggersFrom: 3, triggers: ['lampB'] },
+        { stage: 3, type: 'lamp', id: 'lampB', x: 450, y: 200, angle: 0, on: false },
+        { stage: 3, type: 'steel', id: 'st', x: 820, y: 330 },
+        { stage: 3, type: 'rope', x: 820, y: 150, holds: 'st' },
+        { stage: 3, type: 'basket', id: 'b3', x: 820, y: 570, w: 120, h: 80, triggersFrom: 4, triggers: ['g4'] },
+        { stage: 4, type: 'wall', x: 885, y: 70, w: 16, h: 90 },
+        { stage: 4, type: 'wall', x: 975, y: 70, w: 16, h: 90 },
+        { stage: 4, type: 'gate', id: 'g4', x: 930, y: 120, w: 78, h: 12 },
+        { stage: 4, type: 'ball', id: 'r4', x: 930, y: 95 },
+        { stage: 4, type: 'goal', id: 'star', x: 540, y: 190, w: 240, h: 140, touch: true }
+      ],
+      stages: [
+        { goal: 'Stage 1: light the bulb! The solar panel is far from the lamp.', tip: 'A magnifier makes the light strong enough.',
+          target: 'bulb1', goalId: null, tools: { lens: 1 }, solution: [{ type: 'lens', x: 420, y: 80, angle: 75 }] },
+        { goal: 'Stage 2: the power now runs a car! Get the red ball into the basket.', tip: 'The car pushes the ball off the shelf. Make it land in the basket.',
+          target: 'r', goalId: 'b2', tools: { plank: 1 }, solution: [{ type: 'plank', x: 500, y: 350, angle: 15 }] },
+        { goal: 'Stage 3: a second lamp switched on. Drop the steel ball into the basket!', tip: 'Burn the rope with focused light from the new lamp.',
+          target: 'st', goalId: 'b3', tools: { lens: 1 }, solution: [{ type: 'lens', x: 690, y: 200, angle: 90 }] },
+        { goal: 'Stage 4: a ball drops from the cage. Whack it up to the star!', tip: 'Electricity is already on, so a motor will spin. Put it where the ball lands.',
+          target: 'r4', goalId: 'star', tools: { motor: 1 }, solution: [{ type: 'motor', x: 890, y: 470, angle: -15, dir: -1 }] }
+      ]
+    },
+    {
+      id: 'balloon', name: 'Balloon Express',
+      parts: [
+        { type: 'wall', x: 500, y: 12, w: 1000, h: 24 },
+        { type: 'wall', x: 250, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 500, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 750, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 90, y: 400, w: 180, h: 16 },
+        { type: 'balloon', id: 'bl1', x: 100, y: 520 },
+        { until: 1, type: 'goal', id: 'z1', x: 215, y: 95, w: 70, h: 110 },
+        { stage: 2, type: 'button', id: 'cb1', x: 215, y: 30, angle: 180, triggers: ['g2'] },
+        { stage: 2, type: 'wall', x: 290, y: 90, w: 12, h: 80 },
+        { stage: 2, type: 'wall', x: 370, y: 90, w: 12, h: 80 },
+        { stage: 2, type: 'gate', id: 'g2', x: 330, y: 135, w: 78, h: 12 },
+        { stage: 2, type: 'ball', id: 'r', x: 330, y: 110 },
+        { stage: 2, type: 'wall', x: 340, y: 300, w: 180, h: 16 },
+        { stage: 2, type: 'basket', id: 'b2', x: 445, y: 570, w: 80, h: 70, triggersFrom: 3, triggers: ['g3'] },
+        { stage: 3, type: 'wall', x: 522, y: 90, w: 12, h: 80 },
+        { stage: 3, type: 'wall', x: 598, y: 90, w: 12, h: 80 },
+        { stage: 3, type: 'gate', id: 'g3', x: 560, y: 135, w: 72, h: 12 },
+        { stage: 3, type: 'bouncy', id: 'bo', x: 560, y: 115 },
+        { stage: 3, type: 'wall', x: 690, y: 330, w: 120, h: 16 },
+        { stage: 3, type: 'basket', id: 'b3', x: 690, y: 322, w: 80, h: 60, triggersFrom: 4, triggers: ['g4'] },
+        { stage: 4, type: 'wall', x: 810, y: 530, w: 12, h: 80 },
+        { stage: 4, type: 'wall', x: 940, y: 530, w: 12, h: 80 },
+        { stage: 4, type: 'gate', id: 'g4', x: 875, y: 495, w: 124, h: 12 },
+        { stage: 4, type: 'balloon', id: 'bl4', x: 875, y: 540 },
+        { stage: 4, type: 'spikes', x: 835, y: 34, w: 170, h: 20, angle: 180 },
+        { stage: 4, type: 'goal', id: 'z4', x: 965, y: 110, w: 70, h: 160 }
+      ],
+      stages: [
+        { goal: 'Stage 1: float the balloon up to the star.', tip: 'Blow the balloon out from under the shelf with a fan.',
+          target: 'bl1', goalId: 'z1', tools: { fan: 1 }, solution: [{ type: 'fan', x: 40, y: 450, angle: 0 }] },
+        { goal: 'Stage 2: the balloon pressed a button and opened a cage! Get the ball into the basket.', tip: 'The ball stops on the shelf. A tilted plank keeps it rolling.',
+          target: 'r', goalId: 'b2', tools: { plank: 1 }, solution: [{ type: 'plank', x: 330, y: 240, angle: 30 }] },
+        { goal: 'Stage 3: a super-bouncy ball drops out! Bounce it into the basket on the ledge.', tip: 'A tilted plank changes which way the bouncy ball goes.',
+          target: 'bo', goalId: 'b3', tools: { plank: 1 }, solution: [{ type: 'plank', x: 580, y: 200, angle: 30 }] },
+        { goal: 'Stage 4: a balloon is let go. Get it past the spikes to the star!', tip: 'A tilted plank above the balloon makes it slide sideways.',
+          target: 'bl4', goalId: 'z4', tools: { plank: 1 }, solution: [{ type: 'plank', x: 860, y: 350, angle: -45 }] }
+      ]
+    },
+    {
+      id: 'bounce', name: 'Bounce Brigade',
+      parts: [
+        { type: 'wall', x: 250, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 500, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 750, y: 380, w: 16, h: 380 },
+        { type: 'ball', id: 'r', x: 60, y: 60 },
+        { type: 'wall', x: 130, y: 470, w: 16, h: 200 },
+        { type: 'basket', id: 'b1', x: 195, y: 570, w: 70, h: 70, triggersFrom: 2, triggers: ['g2'] },
+        { stage: 2, type: 'wall', x: 402, y: 90, w: 12, h: 80 },
+        { stage: 2, type: 'wall', x: 478, y: 90, w: 12, h: 80 },
+        { stage: 2, type: 'gate', id: 'g2', x: 440, y: 135, w: 72, h: 12 },
+        { stage: 2, type: 'steel', id: 'st', x: 440, y: 112 },
+        { stage: 2, type: 'seesaw', id: 'saw', x: 375, y: 530, w: 190, angle: 20 },
+        { stage: 2, type: 'basketball', id: 'bb', x: 445, y: 512 },
+        { until: 2, type: 'goal', id: 'z2', x: 440, y: 329, w: 90, h: 58, touch: true },
+        { stage: 3, type: 'button', id: 'bz', x: 440, y: 330, angle: 180, triggers: ['g3'] },
+        { stage: 3, type: 'wall', x: 514, y: 90, w: 12, h: 80 },
+        { stage: 3, type: 'wall', x: 606, y: 90, w: 12, h: 80 },
+        { stage: 3, type: 'gate', id: 'g3', x: 560, y: 135, w: 90, h: 12 },
+        { stage: 3, type: 'crate', id: 'cr', x: 560, y: 105 },
+        { stage: 3, type: 'wall', x: 585, y: 330, w: 170, h: 16 },
+        { stage: 3, type: 'basket', id: 'b3', x: 700, y: 570, w: 80, h: 60, triggersFrom: 4, triggers: ['lamp4'] },
+        { stage: 4, type: 'lamp', id: 'lamp4', x: 780, y: 150, angle: 0, on: false },
+        { stage: 4, type: 'beachball', id: 'beach', x: 960, y: 250 },
+        { stage: 4, type: 'rope', x: 960, y: 60, holds: 'beach' },
+        { stage: 4, type: 'basket', id: 'b4', x: 955, y: 570, w: 70, h: 60 }
+      ],
+      stages: [
+        { goal: 'Stage 1: bounce the ball over the wall into the basket.', tip: 'Put a trampoline where the ball lands, tilted toward the wall.',
+          target: 'r', goalId: 'b1', tools: { trampoline: 1 }, solution: [{ type: 'trampoline', x: 60, y: 510, angle: -15 }] },
+        { goal: 'Stage 2: a steel ball drops! Launch the basketball up to the star.', tip: 'Steer the steel ball onto the high end of the seesaw.',
+          target: 'bb', goalId: 'z2', tools: { plank: 1 }, solution: [{ type: 'plank', x: 470, y: 180, angle: -15 }] },
+        { goal: 'Stage 3: the basketball hits a button and drops a crate. Get it into the basket!', tip: 'The crate sits still on the shelf. A conveyor moves it.',
+          target: 'cr', goalId: 'b3', tools: { conveyor: 1 }, solution: [{ type: 'conveyor', x: 600, y: 310, angle: 0, dir: 1 }] },
+        { goal: 'Stage 4: the crate switched on a lamp! Drop the beach ball into the last basket.', tip: 'Burn the rope with focused light.',
+          target: 'beach', goalId: 'b4', tools: { lens: 1 }, solution: [{ type: 'lens', x: 820, y: 150, angle: 75 }] }
+      ]
+    },
+    {
+      id: 'mega', name: 'Mega Machine',
+      parts: [
+        { type: 'wall', x: 250, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 500, y: 380, w: 16, h: 380 },
+        { type: 'wall', x: 750, y: 380, w: 16, h: 380 },
+        { type: 'ball', id: 'r', x: 60, y: 160 },
+        { type: 'wall', x: 100, y: 260, w: 180, h: 16 },
+        { type: 'basket', id: 'b1', x: 190, y: 570, w: 90, h: 70, triggersFrom: 2, triggers: ['lamp2'] },
+        { stage: 2, type: 'lamp', id: 'lamp2', x: 270, y: 300, angle: 0, on: false },
+        { stage: 2, type: 'steel', id: 'st', x: 460, y: 380 },
+        { stage: 2, type: 'rope', x: 460, y: 200, holds: 'st' },
+        { stage: 2, type: 'basket', id: 'b2', x: 455, y: 570, w: 70, h: 70, triggersFrom: 3, triggers: ['g3'] },
+        { stage: 3, type: 'wall', x: 522, y: 90, w: 12, h: 80 },
+        { stage: 3, type: 'wall', x: 598, y: 90, w: 12, h: 80 },
+        { stage: 3, type: 'gate', id: 'g3', x: 560, y: 135, w: 72, h: 12 },
+        { stage: 3, type: 'basketball', id: 'bb', x: 560, y: 107 },
+        { stage: 3, type: 'wall', x: 640, y: 450, w: 20, h: 240 },
+        { stage: 3, type: 'basket', id: 'b3', x: 705, y: 570, w: 70, h: 70, triggersFrom: 4, triggers: ['lamp4'] },
+        { stage: 4, type: 'lamp', id: 'lamp4', x: 975, y: 120, angle: 180, on: false },
+        { stage: 4, type: 'wall', x: 830, y: 520, w: 140, h: 100 },
+        { stage: 4, type: 'car', x: 795, y: 444 },
+        { stage: 4, type: 'ball', id: 'r4', x: 870, y: 452 },
+        { stage: 4, type: 'basket', id: 'b4', x: 950, y: 570, w: 80, h: 60 }
+      ],
+      stages: [
+        { goal: 'Stage 1: wake up the ball and drop it in the basket.', tip: 'A conveyor on the shelf gets the ball moving.',
+          target: 'r', goalId: 'b1', tools: { conveyor: 1 }, solution: [{ type: 'conveyor', x: 100, y: 240, angle: 0, dir: 1 }] },
+        { goal: 'Stage 2: a lamp switched on! Burn the rope to drop the steel ball.', tip: 'Focus the lamp\u2019s light on the rope with a magnifier.',
+          target: 'st', goalId: 'b2', tools: { lens: 1 }, solution: [{ type: 'lens', x: 310, y: 300, angle: 90 }] },
+        { goal: 'Stage 3: the cage opens! Bounce the basketball over the wall.', tip: 'A tilted trampoline under the basketball.',
+          target: 'bb', goalId: 'b3', tools: { trampoline: 1 }, solution: [{ type: 'trampoline', x: 560, y: 520, angle: 0 }] },
+        { goal: 'Stage 4: the last lamp is on. Power the car to push the ball home!', tip: 'Catch the light with a solar panel close to the lamp.',
+          target: 'r4', goalId: 'b4', tools: { solar: 1 }, solution: [{ type: 'solar', x: 770, y: 110, angle: 90 }] }
+      ]
     }
 
   ];
+
+  function buildChains(levels, chains) {
+    chains.forEach(function (ch) {
+      var tools = {}, sol = [];
+      ch.stages.forEach(function (st, k) {
+        var n = k + 1, parts = [];
+        Object.keys(st.tools).forEach(function (t) { tools[t] = (tools[t] || 0) + st.tools[t]; });
+        ch.parts.forEach(function (p) {
+          if (n < (p.stage || 1) || n > (p.until || 99)) return;
+          var q = {};
+          for (var key in p) if (key !== 'stage' && key !== 'until' && key !== 'triggersFrom') q[key] = p[key];
+          if (p.triggersFrom && n < p.triggersFrom) delete q.triggers;
+          parts.push(q);
+        });
+        var toolCopy = {};
+        for (var t in tools) toolCopy[t] = tools[t];
+        levels.push({
+          name: ch.name + ' ' + n,
+          chain: { id: ch.id, name: ch.name, stage: n, stages: ch.stages.length },
+          goal: st.goal, tip: st.tip, target: st.target, goalId: st.goalId,
+          parts: parts, tools: toolCopy,
+          baseSolution: sol.slice(),
+          solution: sol.concat(st.solution)
+        });
+        sol = sol.concat(st.solution);
+      });
+    });
+  }
+  buildChains(LEVELS, CHAINS);
+  return LEVELS;
 });

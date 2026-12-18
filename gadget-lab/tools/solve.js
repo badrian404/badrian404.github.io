@@ -19,22 +19,24 @@ function sample(h) {
   if (h.dir) s.dir = pick(h.dir);
   return s;
 }
+const BASE = level.baseSolution || [];   // earlier stages of a Big Build stay in place
+const SECS = level.chain ? 60 : 20;
 function blocked(specs) {
-  const sim = new Core.Sim(level, specs);
+  const sim = new Core.Sim(level, BASE.concat(specs));
   return sim.items.filter(it => !it.fixed).some(it => sim.isBlocked(it));
 }
 function trial(subset) {
   for (let tries = 0; tries < 30; tries++) {
     const specs = subset.map(sample);
     if (blocked(specs)) continue;
-    const r = Core.runHeadless(level, specs, 20);
+    const r = Core.runHeadless(level, BASE.concat(specs), SECS);
     return { specs, won: r.won, frames: r.frames };
   }
   return null;
 }
 
-const base = Core.runHeadless(level, [], 20);
-console.log(`${num}. ${level.name}: empty board -> ${base.state}${base.won ? '  <-- PROBLEM: solves itself' : ''}`);
+const base = Core.runHeadless(level, BASE, SECS);
+console.log(`${num}. ${level.name}: ${BASE.length ? 'previous stages only' : 'empty board'} -> ${base.state}${base.won ? '  <-- PROBLEM: solves itself' : ''}`);
 
 let wins = [], n = 0;
 for (let i = 0; i < samples; i++) {

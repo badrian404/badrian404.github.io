@@ -3,8 +3,9 @@ const Core = require('../js/core.js');
 const LEVELS = require('../js/levels.js');
 let ok = true;
 LEVELS.forEach((lv, i) => {
-  const base = Core.runHeadless(lv, [], 20);
-  const sol = Core.runHeadless(lv, lv.solution, 25);
+  const secs = lv.chain ? 60 : 25;
+  const base = Core.runHeadless(lv, lv.baseSolution || [], secs);
+  const sol = Core.runHeadless(lv, lv.solution, secs);
   // count tools used vs available
   const used = {};
   lv.solution.forEach(p => used[p.type] = (used[p.type] || 0) + 1);
@@ -25,7 +26,7 @@ if (process.argv.includes('--robust')) {
         const sol = lv.solution.map((q, j) => j === k ? Object.assign({}, q, { x: q.x + dx, y: q.y + dy }) : q);
         const s = new Core.Sim(lv, sol);
         if (s.items.filter(it => !it.fixed).some(it => s.isBlocked(it))) return;
-        total++; if (Core.runHeadless(lv, sol, 25).won) wins++;
+        total++; if (Core.runHeadless(lv, sol, lv.chain ? 60 : 25).won) wins++;
       });
     });
     console.log(`  ${i + 1}. ${lv.name}: ${wins}/${total} nudged versions still win`);
@@ -39,7 +40,7 @@ if (process.argv.includes('--jitter')) {
     lv.solution.forEach((p, k) => {
       [[1,0],[-1,0],[0,1],[0,-1],[2,0],[0,2]].forEach(([dx,dy]) => {
         const sol = lv.solution.map((q, j) => j === k ? Object.assign({}, q, { x: q.x + dx, y: q.y + dy }) : q);
-        total++; if (Core.runHeadless(lv, sol, 25).won) wins++;
+        total++; if (Core.runHeadless(lv, sol, lv.chain ? 60 : 25).won) wins++;
       });
     });
     const flag = wins < total ? '  <-- fragile' : '';

@@ -394,6 +394,14 @@ footer {
 .lvlBtn.done .n { background: var(--go); }
 .lvlBtn .star { margin-left: auto; font-size: 20px; }
 .lvlBtn:active { transform: translateY(2px); }
+.lvlBtn.locked { opacity: 0.55; }
+.lvlBtn.locked .n { background: #9aa6b8; font-size: 16px; }
+.chainHead {
+  grid-column: 1 / -1;
+  margin: 6px 0 -4px;
+  font-size: 17px;
+  color: #6e4220;
+}
 
 .winPanel { text-align: center; max-width: 440px; }
 .winPanel h2 { font-size: 40px; margin: 0; }
