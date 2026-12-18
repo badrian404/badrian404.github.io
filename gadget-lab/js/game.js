@@ -151,6 +151,8 @@
     }
     selected = null;
     drag = null;
+    linkFrom = null;
+    history = [];
     hintStep = 0;
     particles = [];
     mode = 'build';
@@ -352,7 +354,7 @@
     e.preventDefault();
     drag = {
       spec: hit, fromToolbox: false, offX: hit.x - p.x, offY: hit.y - p.y,
-      prev: { x: hit.x, y: hit.y }, moved: false, startX: e.clientX, startY: e.clientY, valid: true, onBoard: true
+      prev: { x: hit.x, y: hit.y }, before: snapshot(), moved: false, startX: e.clientX, startY: e.clientY, valid: true, onBoard: true
     };
     select(hit);
   });
@@ -399,6 +401,7 @@
     var d = drag; drag = null;
     if (d.fromToolbox) {
       if (d.onBoard && d.valid) {
+        pushHistory();
         placed.push(d.spec);
         sfx('place');
         rebuild();
@@ -408,9 +411,11 @@
       }
     } else {
       if (!d.moved) { select(d.spec); rebuild(); return; }
+      if (!d.onBoard || d.valid) pushHistory(d.before);
       if (!d.onBoard) {
         // Dragged off the board: put it back in the toolbox.
         placed.splice(placed.indexOf(d.spec), 1);
+        unlinkAll(d.spec);
         select(null);
         sfx('turn');
       } else if (!d.valid) {
@@ -443,7 +448,11 @@
     bar.querySelector('[data-act=left]').hidden = !info.rotate;
     bar.querySelector('[data-act=right]').hidden = !info.rotate;
     bar.querySelector('[data-act=flip]').hidden = !info.flip;
-    bar.querySelector('[data-act=power]').hidden = !(selected.type === 'fan' && level.sandbox);
+    var pw = bar.querySelector('[data-act=power]');
+    pw.hidden = !(selected.type === 'fan' && level.sandbox);
+    pw.classList.toggle('on', selected.on !== false);
+    pw.classList.toggle('off', selected.on === false);
+    pw.title = selected.on === false ? 'Fan is OFF - tap to turn on' : 'Fan is ON - tap to turn off';
     bar.querySelector('[data-act=link]').hidden = !(level.sandbox && linkKind(selected.type));
     var b = it.bodies[0].bounds;
     var cr = canvas.getBoundingClientRect(), sr = stage.getBoundingClientRect();
@@ -470,12 +479,13 @@
     var spec = selected, info = C.PARTS[spec.type];
     if (act === 'link') { startLink(spec); return; }
     if (act === 'remove') {
+      pushHistory();
       placed.splice(placed.indexOf(spec), 1);
       unlinkAll(spec);
       select(null); rebuild(); updateToolbox(); updateButtons(); sfx('turn');
       return;
     }
-    var before = { angle: spec.angle, dir: spec.dir, on: spec.on };
+    var before = { angle: spec.angle, dir: spec.dir, on: spec.on }, snap = snapshot();
     if (act === 'left' && info.rotate) spec.angle = normAngle(spec.angle - info.rotate);
     else if (act === 'right' && info.rotate) spec.angle = normAngle(spec.angle + info.rotate);
     else if (act === 'flip' && info.flip) spec.dir = spec.dir === -1 ? 1 : -1;
@@ -486,10 +496,29 @@
       spec.angle = before.angle; spec.dir = before.dir; spec.on = before.on; rebuild();
       sfx('nope'); showToast('No room to turn it here!');
     } else {
+      pushHistory(snap);
       sfx('turn');
     }
     placePartBar();
   }
+  // ---------- undo ----------
+  var history = [];
+  function snapshot() { return JSON.stringify(placed.map(plain)); }
+  function pushHistory(snap) {
+    history.push(snap || snapshot());
+    if (history.length > 80) history.shift();
+    updateUndo();
+  }
+  function updateUndo() { $('btnUndo').disabled = mode !== 'build' || !history.length; }
+  function undo() {
+    if (mode !== 'build' || !history.length) return;
+    placed = JSON.parse(history.pop()).map(function (sp) { var c = plain(sp); c.uid = uid++; return c; });
+    linkFrom = null;
+    select(null);
+    rebuild(); updateToolbox(); updateButtons();
+    sfx('turn');
+  }
+
   // ---------- connecting parts (Free Build) ----------
   var linkFrom = null, pointerWorld = null;
   function linkKind(type) {
@@ -526,6 +555,7 @@
     var pr = linkPair(x, y);
     if (!pr) { sfx('nope'); showToast('Those two can\u2019t be connected. Ropes tie to balls and crates, wires go from batteries and solar panels to bulbs, motors and cars, and buttons connect to things they can switch.', 6000); return; }
     var a = pr.a, b = pr.b, on;
+    pushHistory();
     if (!b.id) b.id = newId();
     if (pr.kind === 'rope') {
       on = a.holds !== b.id;
@@ -577,6 +607,7 @@
   }
 
   function updateButtons() {
+    updateUndo();
     var btn = $('btnGo');
     if (mode === 'build') { btn.innerHTML = '&#9654; GO!'; btn.classList.remove('stop'); }
     else { btn.innerHTML = '&#9632; Stop'; btn.classList.add('stop'); }
@@ -587,6 +618,7 @@
   }
 
   $('btnGo').addEventListener('click', go);
+  $('btnUndo').addEventListener('click', undo);
   var clearArmed = 0;
   $('btnClear').addEventListener('click', function () {
     if (mode !== 'build') return;
@@ -596,6 +628,7 @@
       return;
     }
     clearArmed = 0;
+    if (placed.length) pushHistory();
     placed = []; select(null); rebuild(); updateToolbox(); updateButtons(); sfx('turn');
   });
   $('btnHint').addEventListener('click', function () {
@@ -628,6 +661,7 @@
   window.addEventListener('keydown', function (e) {
     if (!$('menu').hidden) return;
     var k = e.key.toLowerCase();
+    if (k === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
     if (k === ' ' || k === 'enter') { e.preventDefault(); if ($('win').hidden) go(); }
     else if (k === 'q' || k === 'arrowleft') partAction('left');
     else if (k === 'e' || k === 'r' || k === 'arrowright') partAction('right');

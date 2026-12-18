@@ -16,7 +16,9 @@ Made for about age 10 and up. It works with a mouse or a touchscreen, so phones 
 3. Press **GO!** and watch. If it doesn't work, press **Stop**, change something, and try again.
 4. Stuck? Press **💡 Hint**. Press it again to see where a part could go.
 
-Keyboard: `Space` = GO/Stop, `Q`/`E` = turn, `F` = flip conveyor, `Delete` = remove.
+Made a mistake? Press **Undo** (or `Ctrl+Z`) to step back.
+
+Keyboard: `Space` = GO/Stop, `Q`/`E` = turn, `F` = flip conveyor, `Delete` = remove, `Ctrl+Z` = undo.
 
 ## 🎨 Free Build
 

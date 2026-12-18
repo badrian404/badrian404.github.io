@@ -23,12 +23,12 @@
     <main id="stage">
       <canvas id="board" aria-label="Game board"></canvas>
       <div id="partBar" hidden>
-        <button data-act="left" title="Turn left (Q)">&#10226;</button>
-        <button data-act="right" title="Turn right (E)">&#10227;</button>
-        <button data-act="flip" title="Change direction (F)">&#8644;</button>
-        <button data-act="power" title="Turn fan on/off">&#9211;</button>
-        <button data-act="link" title="Connect: wires and ropes">&#128279;</button>
-        <button data-act="remove" class="danger" title="Put back (Delete)">&#128465;</button>
+        <button data-act="left" title="Turn left (Q)" aria-label="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 3.5v5h5"/></svg></button>
+        <button data-act="right" title="Turn right (E)" aria-label="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M20 3.5v5h-5"/></svg></button>
+        <button data-act="flip" title="Change direction (F)" aria-label="Change direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15"/><path d="M15 4l4 4-4 4"/><path d="M20 16H5"/><path d="M9 12l-4 4 4 4"/></svg></button>
+        <button data-act="power" title="Turn fan on/off" aria-label="Turn fan on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg></button>
+        <button data-act="link" title="Connect: wires and ropes" aria-label="Connect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg></button>
+        <button data-act="remove" class="danger" title="Put back (Delete)" aria-label="Put back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><path d="M10.5 11v5M13.5 11v5"/></svg></button>
       </div>
       <div id="toast" hidden></div>
       <div id="rotateTip" hidden>&#128260; Turn your device sideways for a bigger board!</div>
@@ -40,7 +40,8 @@
         <div id="toolbox"></div>
       </div>
       <div id="controls">
-        <button id="btnClear" class="ctl" title="Put all parts back">&#129529; Clear</button>
+        <button id="btnUndo" class="ctl" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
+        <button id="btnClear" class="ctl" title="Put all parts back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Clear</span></button>
         <button id="btnGo" class="go">&#9654; GO!</button>
       </div>
     </footer>

@@ -135,7 +135,14 @@ header {
   font-size: 24px;
   line-height: 1;
 }
-#partBar button.danger { background: #ffd6d6; }
+#partBar button.danger { background: #ffd6d6; color: #c23a3e; }
+#partBar button { color: var(--ink); display: flex; align-items: center; justify-content: center; }
+#partBar button[hidden] { display: none; }
+#partBar button svg { width: 28px; height: 28px; }
+#partBar button[data-act=power].on { background: #c9f7dc; color: #1f8f52; }
+#partBar button[data-act=power].off { background: #e3e6ec; color: #8a93a6; }
+.ctl { display: inline-flex; align-items: center; gap: 6px; }
+.ctl svg { width: 20px; height: 20px; flex: none; }
 #partBar button:active { transform: scale(0.92); }
 
 #toast {
@@ -451,6 +458,7 @@ footer {
   .go { font-size: 18px; padding: 10px 14px; min-width: 90px; }
   .ctl { font-size: 14px; padding: 9px 10px; }
   #partBar button { width: 40px; height: 40px; font-size: 20px; }
+  #partBar button svg { width: 24px; height: 24px; }
 }
 
 /* Tall screens (phones held upright): stack toolbox above the buttons. */
