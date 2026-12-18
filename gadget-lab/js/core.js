@@ -50,8 +50,15 @@
     beachball:  { name: 'Beach Ball', rotate: 0,  icon: 'beachball' },
     bouncy:     { name: 'Bouncy Ball', rotate: 0, icon: 'bouncy' },
     steel:      { name: 'Steel Ball', rotate: 0,  icon: 'steel' },
-    basketball: { name: 'Basketball', rotate: 0,  icon: 'basketball' }
+    basketball: { name: 'Basketball', rotate: 0,  icon: 'basketball' },
+    rope:       { name: 'Rope',       rotate: 0,  icon: 'rope' }
   };
+
+  // What can be connected to what (Free Build wiring).
+  var POWER_SOURCES = { battery: 1, solar: 1 };
+  var POWERED = { bulb: 1, motor: 1, car: 1 };
+  var SWITCHABLE = { gate: 1, fan: 1, lamp: 1, bulb: 1, motor: 1, car: 1 };
+  var TIEABLE = { ball: 1, bowling: 1, beachball: 1, bouncy: 1, steel: 1, basketball: 1, balloon: 1, crate: 1, domino: 1 };
 
   // Radius, weight and bounciness of every kind of ball.
   var BALLS = {
@@ -143,6 +150,17 @@
       if (this.items[i].goalRect) { this.goal = this.items[i]; break; }
     }
     this._hookEvents();
+    // Free Build wiring: a device with a button wired to it waits for the button.
+    this.wired = !!level.wired;
+    for (i = 0; i < this.items.length; i++) this.items[i].switchOn = true;
+    for (i = 0; i < this.items.length; i++) {
+      var btnItem = this.items[i];
+      if (btnItem.type !== 'button' || !btnItem.spec.triggers) continue;
+      for (var tj = 0; tj < btnItem.spec.triggers.length; tj++) {
+        var tgt = this.byId(btnItem.spec.triggers[tj]);
+        if (tgt && POWERED[tgt.type]) tgt.switchOn = false;
+      }
+    }
     this.updateLight(false);
   }
 
@@ -300,7 +318,10 @@
         break;
       }
       case 'rope':
-        // Tied up later in _tieRope (needs the thing it holds).
+        // The peg is a "sensor" (nothing bumps into it). The rope itself is
+        // tied up later in _tieRope, because it needs the thing it holds.
+        b = Bodies.circle(x, y, 8, { isStatic: true, isSensor: true });
+        item.bodies.push(b);
         item.burnt = false;
         break;
       case 'balloon':
@@ -321,7 +342,7 @@
 
   Sim.prototype._tieRope = function (rope) {
     var held = this.byId(rope.spec.holds);
-    if (!held || !held.bodies.length) return;
+    if (!held || !held.bodies.length || held === rope) return;
     var hb = held.bodies[0];
     var top = { x: 0, y: -(held.radius || (hb.bounds.max.y - hb.bounds.min.y) / 2) };
     var ax = rope.spec.x, ay = rope.spec.y;
@@ -363,9 +384,9 @@
     for (var m = 0; m < this.items.length; m++) {
       var it = this.items[m];
       if (it.type === 'motor') {
-        if (this.powered) { Body.setAngularVelocity(it.arm, it.dir * MOTOR_SPEED); it.holdAngle = it.arm.angle; }
+        if (it.running) { Body.setAngularVelocity(it.arm, it.dir * MOTOR_SPEED); it.holdAngle = it.arm.angle; }
         else { Body.setAngle(it.arm, it.holdAngle); Body.setAngularVelocity(it.arm, 0); }
-      } else if (it.type === 'car' && this.powered) {
+      } else if (it.type === 'car' && it.running) {
         Body.setAngularVelocity(it.wheels[0], it.dir * CAR_SPEED);
         Body.setAngularVelocity(it.wheels[1], it.dir * CAR_SPEED);
       }
@@ -508,6 +529,9 @@
         } else if (tItem.type === 'lamp') {
           tItem.on = !tItem.on;
           this.fx.push({ type: 'click', x: tItem.spec.x, y: tItem.spec.y });
+        } else if (POWERED[tItem.type]) {
+          tItem.switchOn = !tItem.switchOn;   // a button works like a light switch
+          this.fx.push({ type: 'click', x: tItem.spec.x, y: tItem.spec.y });
         }
       }
     }
@@ -613,15 +637,30 @@
     }
     this.beams = beams;
 
-    // Power: any battery, or any solar panel with enough light.
-    var power = false;
+    // Power. In the levels every battery or lit solar panel powers everything.
+    // In Free Build ("wired"), a device only gets power through its own wires.
+    var power = false, j, src;
+    var active = function (x) { return x.type === 'battery' || (x.type === 'solar' && x.light >= PANEL_NEED); };
+    for (i = 0; i < this.items.length; i++) if (active(this.items[i])) { power = true; break; }
+    var anyRunning = false;
     for (i = 0; i < this.items.length; i++) {
       it = this.items[i];
-      if (it.type === 'battery' || (it.type === 'solar' && it.light >= PANEL_NEED)) { power = true; break; }
+      if (!POWERED[it.type]) continue;
+      var fed = false;
+      if (!this.wired) fed = power;
+      else {
+        for (j = 0; j < this.items.length && !fed; j++) {
+          src = this.items[j];
+          if (POWER_SOURCES[src.type] && src.spec.wires && src.spec.wires.indexOf(it.spec.id) >= 0 && active(src)) fed = true;
+        }
+      }
+      it.fed = fed;
+      it.running = fed && it.switchOn !== false;
+      if (it.type === 'bulb') it.powered = it.running;
+      if (it.running) anyRunning = true;
     }
-    if (live && power !== this.powered) this.fx.push({ type: power ? 'powerOn' : 'powerOff' });
-    this.powered = power;
-    for (i = 0; i < this.items.length; i++) if (this.items[i].type === 'bulb') this.items[i].powered = power;
+    if (live && anyRunning !== this.powered) this.fx.push({ type: anyRunning ? 'powerOn' : 'powerOff' });
+    this.powered = anyRunning;
   };
 
   Sim.prototype.start = function () { this.state = 'running'; };
@@ -694,6 +733,7 @@
   return {
     W: W, H: H, GROUND: GROUND, PARTS: PARTS, SIZES: SIZES, STEP_MS: STEP_MS,
     WIND_LENGTH: WIND_LENGTH, WIND_WIDTH: WIND_WIDTH, BALLS: BALLS,
+    POWER_SOURCES: POWER_SOURCES, POWERED: POWERED, SWITCHABLE: SWITCHABLE, TIEABLE: TIEABLE,
     LIGHT_RANGE: LIGHT_RANGE, LENS_FOCUS: LENS_FOCUS, PANEL_NEED: PANEL_NEED,
     Sim: Sim, runHeadless: runHeadless, Matter: Matter
   };

@@ -22,10 +22,20 @@ Keyboard: `Space` = GO/Stop, `Q`/`E` = turn, `F` = flip conveyor, `Delete` = rem
 
 Pick **Free Build** at the top of the level menu to make your own crazy machine.
 Every part is there and you can use as many as you like, sorted into groups (Moving, Balls & things,
-Switches, Light & Power): planks, trampolines, conveyors, fans, six kinds of balls, balloons, crates,
-dominoes, blocks, baskets, buttons, gates, seesaws, spikes, lamps, magnifiers, solar panels, batteries,
-light bulbs, motors and electric cars. In Free Build a button opens **every** gate and switches **every**
-fan and lamp, and you can tap a fan to turn it on or off. Your machine is saved in the browser automatically.
+Switches & Ropes, Light & Power): planks, trampolines, conveyors, fans, six kinds of balls, balloons,
+crates, dominoes, blocks, baskets, buttons, gates, seesaws, spikes, ropes, lamps, magnifiers, solar panels,
+batteries, light bulbs, motors and electric cars. Your machine is saved in the browser automatically.
+
+**Connecting things (🔗).** Tap a part, press the 🔗 button, then tap the part to connect it to.
+Do the same again to undo a connection.
+
+- **Wires (yellow):** from a **battery** or a **solar panel** to a **light bulb**, **motor** or
+  **electric car**. Only wired things get electricity. Wires glow and move when power flows.
+- **Button wires (blue):** from a **button** to a **gate** (opens it), a **fan** or **lamp** (switches it
+  on/off), or a **bulb, motor or car** (works like a light switch: it waits until the button is pressed,
+  and it still needs its power wire). They turn green when the button is pressed.
+- **Ropes:** drop a **rope** peg, then connect it to a ball, crate, balloon or domino to hang it up.
+  Focused light from a magnifier can burn the rope.
 
 ## The puzzles (81)
 

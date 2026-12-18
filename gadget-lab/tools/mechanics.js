@@ -42,7 +42,7 @@ s = new C.Sim(L([{ type: 'battery', x: 50, y: 550 }, { type: 'car', id: 'c', x: 
 run(s, 120);
 check('car drives left when flipped', s.byId('c').bodies[0].position.x < 350);
 // 8. button switches a lamp on
-s = new C.Sim(L([{ type: 'lamp', id: 'lamp', x: 100, y: 300, on: false }, { type: 'solar', x: 300, y: 300, angle: 90 }, { type: 'button', x: 600, y: 564, triggers: ['lamp'] }, { type: 'steel', x: 600, y: 400 }], 'x'));
+s = new C.Sim(L([{ type: 'lamp', id: 'lamp', x: 100, y: 300, on: false }, { type: 'solar', x: 300, y: 300, angle: 90 }, { type: 'button', x: 600, y: 564, triggers: ['lamp'] }, { type: 'steel', x: 600, y: 400 }, { type: 'bulb', id: 'bu', x: 800, y: 200 }], 'x'));
 check('lamp starts off -> no power', !s.powered);
 run(s, 60);
 check('steel ball presses button, lamp turns on, power flows', s.powered);
@@ -50,4 +50,27 @@ check('steel ball presses button, lamp turns on, power flows', s.powered);
 const drop = t => { const q = new C.Sim(L([{ type: t, id: 'b', x: 500, y: 100 }], 'b')); q.start(); let top = 999, landed = false; for (let i = 0; i < 300; i++) { q.step(); const y = q.byId('b').bodies[0].position.y; if (y > 520) landed = true; if (landed) top = Math.min(top, y); } return top; };
 const hB = drop('bouncy'), hS = drop('steel'), hR = drop('ball');
 check(`bouncy ball bounces higher (${hB.toFixed(0)}) than red ball (${hR.toFixed(0)}) than steel (${hS.toFixed(0)})`, hB < hR && hR < hS);
+// 10. Free Build wiring: only wired devices get power
+const W = (parts) => ({ parts, target: null, tools: {}, wired: true });
+s = new C.Sim(W([{ type: 'battery', id: 'bat', x: 50, y: 550, wires: ['b1'] }, { type: 'bulb', id: 'b1', x: 300, y: 300 }, { type: 'bulb', id: 'b2', x: 500, y: 300 }]));
+check('wired: only the bulb with a wire lights up', s.byId('b1').powered && !s.byId('b2').powered);
+s = new C.Sim(W([{ type: 'battery', id: 'bat', x: 50, y: 550 }, { type: 'car', id: 'c', x: 300, y: 540 }]));
+run(s, 90);
+check('wired: a car with no wire stays still', Math.abs(s.byId('c').bodies[0].position.x - 300) < 20);
+// 11. A button wired to a powered motor works like a switch
+s = new C.Sim(W([{ type: 'battery', x: 50, y: 550, wires: ['m'] }, { type: 'motor', id: 'm', x: 500, y: 300 }, { type: 'button', x: 800, y: 564, triggers: ['m'] }, { type: 'steel', x: 800, y: 300 }]));
+check('wired: motor waits for its button', !s.byId('m').running);
+run(s, 60);
+check('wired: pressing the button starts the motor', s.byId('m').running && Math.abs(s.byId('m').arm.angle) > 0.5);
+// 12. A button wired only to one gate opens just that gate
+s = new C.Sim(W([{ type: 'button', x: 300, y: 564, triggers: ['g1'] }, { type: 'steel', x: 300, y: 400 }, { type: 'gate', id: 'g1', x: 600, y: 300 }, { type: 'gate', id: 'g2', x: 800, y: 300 }]));
+run(s, 60);
+check('wired: button opens only its own gate', s.byId('g1').open && !s.byId('g2').open);
+// 13. Free Build rope: a peg tied to a crate holds it up, and burns
+s = new C.Sim(W([{ type: 'rope', id: 'rp', x: 500, y: 60, holds: 'cr' }, { type: 'crate', id: 'cr', x: 500, y: 250 }]));
+run(s, 60);
+check('rope holds a crate up', s.byId('cr').bodies[0].position.y < 300);
+s = new C.Sim(W([{ type: 'rope', id: 'rp', x: 500, y: 60 }, { type: 'crate', id: 'cr', x: 500, y: 250 }]));
+run(s, 90);
+check('untied rope peg does nothing (crate falls)', s.byId('cr').bodies[0].position.y > 500);
 process.exitCode = fails ? 1 : 0;

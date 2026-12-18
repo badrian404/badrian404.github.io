@@ -7,20 +7,21 @@
 
   // Free Build: every part, as many as you like, nothing to win.
   var SANDBOX = {
-    name: 'Free Build', sandbox: true, target: null, parts: [], solution: [],
+    name: 'Free Build', sandbox: true, wired: true, target: null, parts: [], solution: [],
     goal: 'Build any machine you like, then press GO!',
-    tip: 'Buttons open gates and switch fans and lamps. Solar panels in bright light (or a battery) power every bulb, motor and car!',
+    tip: 'Tap a part and press \uD83D\uDD17 to connect it: wire batteries and solar panels to bulbs, motors and cars, wire buttons to what they should switch, and tie ropes to balls and crates.',
     tools: {}
   };
+  function newId() { return 'p' + Math.random().toString(36).slice(2, 9); }
   ['plank', 'trampoline', 'conveyor', 'fan', 'ball', 'bowling', 'balloon', 'crate', 'domino',
     'wall', 'basket', 'button', 'gate', 'seesaw', 'spikes',
     'lamp', 'lens', 'solar', 'battery', 'bulb', 'motor', 'car',
-    'beachball', 'bouncy', 'steel', 'basketball'].forEach(function (k) { SANDBOX.tools[k] = Infinity; });
+    'beachball', 'bouncy', 'steel', 'basketball', 'rope'].forEach(function (k) { SANDBOX.tools[k] = Infinity; });
   var CATEGORIES = [
     { name: 'All', types: null },
     { name: 'Moving', types: ['plank', 'trampoline', 'conveyor', 'fan', 'seesaw', 'wall', 'basket'] },
     { name: 'Balls & things', types: ['ball', 'bowling', 'beachball', 'bouncy', 'steel', 'basketball', 'balloon', 'crate', 'domino'] },
-    { name: 'Switches', types: ['button', 'gate', 'spikes'] },
+    { name: 'Switches & Ropes', types: ['button', 'gate', 'spikes', 'rope'] },
     { name: '\u26A1 Light & Power', types: ['lamp', 'lens', 'solar', 'battery', 'bulb', 'motor', 'car'] }
   ];
   var toolCat = 0;
@@ -137,7 +138,7 @@
     if (sandbox) {
       levelIndex = -1;
       level = SANDBOX;
-      placed = (progress.sandbox || []).map(function (s) { var c = Object.assign({}, s); c.uid = uid++; return c; });
+      placed = (progress.sandbox || []).map(function (s) { var c = Object.assign({}, s); c.uid = uid++; if (!c.id) c.id = newId(); return c; });
     } else {
       levelIndex = Math.max(0, Math.min(LEVELS.length - 1, +i || 0));
       level = LEVELS[levelIndex];
@@ -301,6 +302,11 @@
     e.preventDefault();
     ac();
     var spec = { type: type, x: -1000, y: -1000, angle: type === 'lens' ? 90 : 0, dir: 1, uid: uid++ };
+    if (level.sandbox) {
+      spec.id = newId();
+      if (type === 'button') spec.triggers = [];
+      if (type === 'battery' || type === 'solar') spec.wires = [];
+    }
     drag = { spec: spec, fromToolbox: true, offX: 0, offY: e.pointerType === 'touch' ? -60 / Math.max(scale, 0.2) : 0, valid: false, onBoard: false };
     select(null);
     sfx('pick');
@@ -332,6 +338,15 @@
     ac();
     var p = toWorld(e);
     if (mode !== 'build') return;
+    if (linkFrom) { // finishing a connection
+      e.preventDefault();
+      var target = hitTest(p), from = linkFrom;
+      linkFrom = null;
+      if (!target || target === from) { showToast('Connecting cancelled.'); select(from); return; }
+      doLink(from, target);
+      select(from);
+      return;
+    }
     var hit = hitTest(p);
     if (!hit) { select(null); return; }
     e.preventDefault();
@@ -342,7 +357,10 @@
     select(hit);
   });
 
-  window.addEventListener('pointermove', function (e) { if (drag) moveDrag(e); });
+  window.addEventListener('pointermove', function (e) {
+    if (drag) moveDrag(e);
+    if (linkFrom) pointerWorld = toWorld(e);
+  });
   window.addEventListener('pointerup', function (e) { if (drag) endDrag(e); });
   window.addEventListener('pointercancel', function () {
     if (!drag) return;
@@ -426,6 +444,7 @@
     bar.querySelector('[data-act=right]').hidden = !info.rotate;
     bar.querySelector('[data-act=flip]').hidden = !info.flip;
     bar.querySelector('[data-act=power]').hidden = !(selected.type === 'fan' && level.sandbox);
+    bar.querySelector('[data-act=link]').hidden = !(level.sandbox && linkKind(selected.type));
     var b = it.bodies[0].bounds;
     var cr = canvas.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     var border = (cr.width - canvas.clientWidth) / 2;
@@ -449,8 +468,10 @@
   function partAction(act) {
     if (!selected || mode !== 'build') return;
     var spec = selected, info = C.PARTS[spec.type];
+    if (act === 'link') { startLink(spec); return; }
     if (act === 'remove') {
       placed.splice(placed.indexOf(spec), 1);
+      unlinkAll(spec);
       select(null); rebuild(); updateToolbox(); updateButtons(); sfx('turn');
       return;
     }
@@ -469,6 +490,67 @@
     }
     placePartBar();
   }
+  // ---------- connecting parts (Free Build) ----------
+  var linkFrom = null, pointerWorld = null;
+  function linkKind(type) {
+    if (type === 'rope') return 'rope';
+    if (C.POWER_SOURCES[type]) return 'source';
+    if (type === 'button') return 'button';
+    if (C.POWERED[type] || C.SWITCHABLE[type] || C.TIEABLE[type]) return 'thing';
+    return null;
+  }
+  // Can these two be connected? Returns { kind, a, b } with a = rope/source/button.
+  function linkPair(x, y) {
+    var pairs = [[x, y], [y, x]];
+    for (var i = 0; i < 2; i++) {
+      var a = pairs[i][0], b = pairs[i][1];
+      if (a.type === 'rope' && C.TIEABLE[b.type]) return { kind: 'rope', a: a, b: b };
+      if (C.POWER_SOURCES[a.type] && C.POWERED[b.type]) return { kind: 'wire', a: a, b: b };
+      if (a.type === 'button' && C.SWITCHABLE[b.type]) return { kind: 'signal', a: a, b: b };
+    }
+    return null;
+  }
+  function startLink(spec) {
+    linkFrom = spec;
+    pointerWorld = null;
+    hidePartBar();
+    var msg = {
+      rope: 'Now tap a ball, crate or balloon to tie the rope to it.',
+      source: 'Now tap a light bulb, motor or car to wire it up.',
+      button: 'Now tap what this button should switch: a gate, fan, lamp, bulb, motor or car.'
+    }[linkKind(spec.type)] || 'Now tap the part to connect it to.';
+    showToast('\uD83D\uDD17 ' + msg + ' (Tap empty space to cancel.)', 6000);
+    sfx('pick');
+  }
+  function doLink(x, y) {
+    var pr = linkPair(x, y);
+    if (!pr) { sfx('nope'); showToast('Those two can\u2019t be connected. Ropes tie to balls and crates, wires go from batteries and solar panels to bulbs, motors and cars, and buttons connect to things they can switch.', 6000); return; }
+    var a = pr.a, b = pr.b, on;
+    if (!b.id) b.id = newId();
+    if (pr.kind === 'rope') {
+      on = a.holds !== b.id;
+      a.holds = on ? b.id : undefined;
+      showToast(on ? 'Tied! \uD83E\uDEA2' : 'Untied.');
+    } else {
+      var key = pr.kind === 'wire' ? 'wires' : 'triggers';
+      a[key] = (a[key] || []).slice();
+      var k = a[key].indexOf(b.id);
+      on = k < 0;
+      if (on) a[key].push(b.id); else a[key].splice(k, 1);
+      showToast(on ? (pr.kind === 'wire' ? 'Wired up! \u26A1' : 'Connected to the button!') : 'Connection removed.');
+    }
+    sfx(on ? 'place' : 'turn');
+    rebuild();
+  }
+  function unlinkAll(spec) {
+    if (!spec.id) return;
+    placed.forEach(function (o) {
+      if (o.holds === spec.id) o.holds = undefined;
+      if (o.wires) o.wires = o.wires.filter(function (id) { return id !== spec.id; });
+      if (o.triggers) o.triggers = o.triggers.filter(function (id) { return id !== spec.id; });
+    });
+  }
+
   function normAngle(a) {
     a = ((a + 180) % 360 + 360) % 360 - 180;
     return a;
@@ -476,6 +558,7 @@
 
   // ---------- play / stop ----------
   function go() {
+    linkFrom = null;
     if (mode === 'build') {
       ac();
       select(null);
@@ -550,7 +633,7 @@
     else if (k === 'e' || k === 'r' || k === 'arrowright') partAction('right');
     else if (k === 'f') partAction('flip');
     else if (k === 'delete' || k === 'backspace') partAction('remove');
-    else if (k === 'escape') select(null);
+    else if (k === 'escape') { if (linkFrom) { linkFrom = null; showToast('Connecting cancelled.'); } select(null); }
   });
 
   // ---------- menu ----------
@@ -736,6 +819,7 @@
       var si = itemFor(selected);
       if (si) outline(ctx, si, '#ffcf3f');
     }
+    drawLinking(ctx);
     // part being dragged
     if (drag && drag.item && drag.onBoard && (drag.fromToolbox || drag.moved)) {
       ctx.save(); ctx.globalAlpha = 0.85;
@@ -1165,7 +1249,7 @@
           rr(g, -armLen / 2, -6, armLen, 12, 6); g.fill();
           g.strokeStyle = '#a3243b'; g.lineWidth = 2; rr(g, -armLen / 2, -6, armLen, 12, 6); g.stroke();
         });
-        g.fillStyle = sim.powered ? '#4cc9f0' : '#7d8aa3';
+        g.fillStyle = item.running ? '#4cc9f0' : '#7d8aa3';
         g.beginPath(); g.arc(hub.x, hub.y, 18, 0, 7); g.fill();
         g.strokeStyle = '#23314d'; g.lineWidth = 2.5; g.stroke();
         g.fillStyle = '#23314d'; g.beginPath(); g.arc(hub.x, hub.y, 5, 0, 7); g.fill();
@@ -1192,7 +1276,7 @@
           g.beginPath(); g.moveTo(-26, -11); g.lineTo(-18, -26); g.lineTo(14, -26); g.lineTo(24, -11); g.closePath(); g.fill();
           g.fillStyle = '#bfe9ff';
           g.beginPath(); g.moveTo(-20, -12); g.lineTo(-15, -22); g.lineTo(10, -22); g.lineTo(18, -12); g.closePath(); g.fill();
-          g.fillStyle = sim.powered ? '#ffcf3f' : '#fff6b0';
+          g.fillStyle = item.running ? '#ffcf3f' : '#fff6b0';
           g.beginPath(); g.arc(38, -3, 4, 0, 7); g.fill();
           g.strokeStyle = '#1f8f52'; g.lineWidth = 2; rr(g, -42, -11, 84, 22, 6); g.stroke();
           g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1202,6 +1286,13 @@
         break;
       }
       case 'rope': {
+        if (!item.burnt && !item.constraint) { // a peg with nothing tied to it yet
+          g.strokeStyle = '#a0703c'; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(s.x, s.y);
+          g.quadraticCurveTo(s.x + 8 * Math.sin(t * 2), s.y + 20, s.x + 2, s.y + 34); g.stroke();
+          g.fillStyle = '#5b6478'; g.beginPath(); g.arc(s.x, s.y, 6, 0, 7); g.fill();
+          break;
+        }
         if (item.burnt || !item.constraint) break;
         var hb = item.held.bodies[0], pb = item.constraint.pointB;
         var tx = hb.position.x + pb.x, ty = hb.position.y + pb.y;
@@ -1271,8 +1362,60 @@
     g.restore();
   }
 
+  // Free Build: draw exactly the wires the player made.
+  function drawLinks(g) {
+    g.save();
+    g.lineCap = 'round';
+    sim.items.forEach(function (src) {
+      var s = src.spec;
+      var list = [];
+      if (C.POWER_SOURCES[src.type] && s.wires) list = s.wires.map(function (id) { return { id: id, kind: 'wire' }; });
+      if (src.type === 'button' && s.triggers) list = s.triggers.map(function (id) { return { id: id, kind: 'signal' }; });
+      list.forEach(function (l) {
+        var dst = sim.byId(l.id);
+        if (!dst || !dst.bodies.length) return;
+        var a = src.bodies[0].position, b = dst.bodies[0].position;
+        var live = l.kind === 'wire' ? (src.type === 'battery' || src.light >= C.PANEL_NEED) : src.pressed;
+        if (l.kind === 'wire') {
+          g.strokeStyle = live ? 'rgba(255,190,40,0.95)' : 'rgba(60,70,90,0.55)';
+          g.lineWidth = 3.5; g.setLineDash(live ? [8, 6] : []);
+        } else {
+          g.strokeStyle = live ? 'rgba(47,191,113,0.95)' : 'rgba(77,141,255,0.8)';
+          g.lineWidth = 2.5; g.setLineDash([3, 6]);
+        }
+        g.lineDashOffset = live ? -t * 40 : 0;
+        var midY = Math.max(a.y, b.y) + 24;
+        g.beginPath(); g.moveTo(a.x, a.y);
+        g.bezierCurveTo(a.x, midY, b.x, midY, b.x, b.y);
+        g.stroke();
+        g.setLineDash([]);
+        g.fillStyle = g.strokeStyle;
+        g.beginPath(); g.arc(b.x, b.y, 4, 0, 7); g.fill();
+      });
+    });
+    g.restore();
+  }
+
+  // While connecting: highlight what can be connected, and draw a wire to the finger.
+  function drawLinking(g) {
+    if (!linkFrom) return;
+    var from = itemFor(linkFrom);
+    if (!from) { linkFrom = null; return; }
+    sim.items.forEach(function (it) {
+      if (it === from || it.fixed || it.hidden || !it.bodies.length) return;
+      if (linkPair(linkFrom, it.spec)) outline(g, it, '#2fbf71');
+    });
+    outline(g, from, '#ffcf3f');
+    if (pointerWorld) {
+      var a = from.bodies[0].position;
+      g.save(); g.strokeStyle = 'rgba(255,190,40,0.9)'; g.lineWidth = 3; g.setLineDash([6, 6]);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(pointerWorld.x, pointerWorld.y); g.stroke(); g.restore();
+    }
+  }
+
   // Wires from every electric thing to the nearest power source.
   function drawWires(g) {
+    if (sim.wired) { drawLinks(g); return; }
     var sources = [], users = [];
     sim.items.forEach(function (it) {
       if (it.type === 'solar' || it.type === 'battery') sources.push(it);
