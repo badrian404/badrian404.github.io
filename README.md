@@ -26,6 +26,13 @@ One-sentence descriptions live in [`descriptions.json`](descriptions.json), keye
 name. Edit a line there (or add a new repo) and the next run picks it up. A repo not listed
 in that file falls back to its GitHub "About" description.
 
+## Logos, screenshots and hiding a site
+
+- `home/icons/<name>.svg` is the small logo and `home/shots/<name>.webp` (800x500) is the
+  screenshot for the site with that name. Both are optional.
+- Names listed in [`hidden.json`](hidden.json) are left off the welcome page. The sites
+  themselves stay online; remove the name to list one again.
+
 ## Run it locally
 
 ```bash

@@ -9,6 +9,8 @@ on:
     paths:
       - "scripts/generate.mjs"
       - "descriptions.json"
+      - "hidden.json"
+      - "home/**"
       - ".github/workflows/update.yml"
 
 permissions:

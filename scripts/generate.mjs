@@ -40,6 +40,21 @@ try {
   overrides = {};
 }
 
+// Sites named in hidden.json stay published but are left off the welcome page.
+let hidden = new Set();
+try {
+  hidden = new Set(JSON.parse(readFileSync(join(ROOT, "hidden.json"), "utf8")));
+} catch {
+  hidden = new Set();
+}
+
+// Optional artwork: home/icons/<name>.svg (logo) and home/shots/<name>.webp (800x500 screenshot).
+// A site without them still gets a card, with its first letter as the logo.
+function art(dir, name, ext) {
+  const path = `home/${dir}/${name}.${ext}`;
+  return existsSync(join(ROOT, path)) ? path : null;
+}
+
 function escapeHtml(s) {
   return String(s)
     .replace(/&/g, "&amp;")
@@ -76,11 +91,22 @@ function describe(repo) {
 }
 
 function card(site) {
+  const shot = art("shots", site.name, "webp");
+  const icon = art("icons", site.name, "svg");
+  const picture = shot
+    ? `<img class="shot" src="${escapeHtml(shot)}" width="800" height="500" loading="lazy" alt="Screenshot of ${escapeHtml(site.title)}" />
+          `
+    : "";
+  const logo = icon
+    ? `<img class="logo" src="${escapeHtml(icon)}" width="44" height="44" alt="" />`
+    : `<span class="logo" aria-hidden="true">${escapeHtml(site.title[0].toUpperCase())}</span>`;
   return `      <li class="card">
         <a class="card-link" href="${escapeHtml(site.url)}">
-          <h2>${escapeHtml(site.title)}</h2>
-          <p>${escapeHtml(site.description)}</p>
-          <span class="go">Open site &rarr;</span>
+          ${picture}<div class="body">
+            <div class="head">${logo}<h2>${escapeHtml(site.title)}</h2></div>
+            <p>${escapeHtml(site.description)}</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>`;
 }
@@ -117,17 +143,22 @@ function render(sites) {
       font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       padding: 16px;
     }
-    .wrap { max-width: 760px; margin: 0 auto; padding: 48px 0 64px; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 0 64px; }
     header { margin-bottom: 36px; }
     h1 { font-size: clamp(28px, 6vw, 40px); margin: 0 0 8px; letter-spacing: -0.02em; }
     .lede { color: var(--muted); margin: 0; font-size: 17px; }
-    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-    .card { border: 1px solid var(--border); border-radius: 14px; background: var(--card); transition: background .15s, border-color .15s, transform .15s; }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+    .card { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--card); transition: background .15s, border-color .15s, transform .15s; }
     .card:hover { background: var(--card-hover); border-color: var(--accent); transform: translateY(-2px); }
-    .card-link { display: block; padding: 20px 22px; text-decoration: none; color: inherit; }
-    .card h2 { margin: 0 0 6px; font-size: 20px; }
+    .card-link { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+    .shot { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-bottom: 1px solid var(--border); }
+    .body { display: flex; flex-direction: column; flex: 1; padding: 16px 20px 18px; }
+    .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .logo { flex: none; width: 44px; height: 44px; border-radius: 11px; }
+    span.logo { display: grid; place-items: center; background: var(--border); font-size: 22px; font-weight: 700; }
+    .card h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
     .card p { margin: 0 0 10px; color: var(--muted); }
-    .go { color: var(--accent); font-size: 14px; font-weight: 600; }
+    .go { margin-top: auto; color: var(--accent); font-size: 14px; font-weight: 600; }
     footer { margin-top: 40px; color: var(--muted); font-size: 13px; text-align: center; }
     footer a { color: var(--accent); }
   </style>
@@ -158,6 +189,7 @@ async function main() {
   const sites = [];
   for (const repo of repos) {
     if (repo.name.toLowerCase() === SELF) continue; // don't list the home page itself
+    if (hidden.has(repo.name)) continue;
     const url = repo.homepage?.startsWith("http") ? repo.homepage : await pagesUrl(repo);
     if (!url) continue;
     sites.push({ name: repo.name, title: repo.name, url, description: describe(repo) });
@@ -167,6 +199,7 @@ async function main() {
   for (const entry of readdirSync(ROOT, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "scripts") continue;
     if (!existsSync(join(ROOT, entry.name, "index.html"))) continue;
+    if (hidden.has(entry.name)) continue;
     sites.push({
       name: entry.name,
       title: entry.name,

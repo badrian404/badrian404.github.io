@@ -27,17 +27,22 @@
       font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       padding: 16px;
     }
-    .wrap { max-width: 760px; margin: 0 auto; padding: 48px 0 64px; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 0 64px; }
     header { margin-bottom: 36px; }
     h1 { font-size: clamp(28px, 6vw, 40px); margin: 0 0 8px; letter-spacing: -0.02em; }
     .lede { color: var(--muted); margin: 0; font-size: 17px; }
-    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-    .card { border: 1px solid var(--border); border-radius: 14px; background: var(--card); transition: background .15s, border-color .15s, transform .15s; }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+    .card { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--card); transition: background .15s, border-color .15s, transform .15s; }
     .card:hover { background: var(--card-hover); border-color: var(--accent); transform: translateY(-2px); }
-    .card-link { display: block; padding: 20px 22px; text-decoration: none; color: inherit; }
-    .card h2 { margin: 0 0 6px; font-size: 20px; }
+    .card-link { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; }
+    .shot { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-bottom: 1px solid var(--border); }
+    .body { display: flex; flex-direction: column; flex: 1; padding: 16px 20px 18px; }
+    .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .logo { flex: none; width: 44px; height: 44px; border-radius: 11px; }
+    span.logo { display: grid; place-items: center; background: var(--border); font-size: 22px; font-weight: 700; }
+    .card h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
     .card p { margin: 0 0 10px; color: var(--muted); }
-    .go { color: var(--accent); font-size: 14px; font-weight: 600; }
+    .go { margin-top: auto; color: var(--accent); font-size: 14px; font-weight: 600; }
     footer { margin-top: 40px; color: var(--muted); font-size: 13px; text-align: center; }
     footer a { color: var(--accent); }
   </style>
@@ -51,91 +56,107 @@
     <ul>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/blipscope/">
-          <h2>blipscope</h2>
-          <p>A browser-only internet latency and packet-loss monitor — a rebuild of apenwarr's blip.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/blipscope.webp" width="800" height="500" loading="lazy" alt="Screenshot of blipscope" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/blipscope.svg" width="44" height="44" alt="" /><h2>blipscope</h2></div>
+            <p>A browser-only internet latency and packet-loss monitor — a rebuild of apenwarr's blip.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/block-builder-typing-quest/">
-          <h2>block-builder-typing-quest</h2>
-          <p>A blocky, building-themed typing game that teaches kids proper finger placement.</p>
-          <span class="go">Open site &rarr;</span>
-        </a>
-      </li>
-      <li class="card">
-        <a class="card-link" href="https://badrian404.github.io/Carl/">
-          <h2>Carl</h2>
-          <p>Carl &amp; Princess Donut: Basement of Worse Decisions — a browser mini-game with its own music playlist.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/block-builder-typing-quest.webp" width="800" height="500" loading="lazy" alt="Screenshot of block-builder-typing-quest" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/block-builder-typing-quest.svg" width="44" height="44" alt="" /><h2>block-builder-typing-quest</h2></div>
+            <p>A blocky, building-themed typing game that teaches kids proper finger placement.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/fluxel/">
-          <h2>fluxel</h2>
-          <p>A browser falling-sand pixel simulation with lifelike, GPU-accelerated fluid motion.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/fluxel.webp" width="800" height="500" loading="lazy" alt="Screenshot of fluxel" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/fluxel.svg" width="44" height="44" alt="" /><h2>fluxel</h2></div>
+            <p>A browser falling-sand pixel simulation with lifelike, GPU-accelerated fluid motion.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/gadget-lab/">
-          <h2>gadget-lab</h2>
-          <p>Gadget Lab — an Incredible Machine-style physics puzzle game for kids: 81 puzzles with planks, trampolines, fans, lamps, magnifiers, solar panels, motors and cars, multi-stage Big Builds, plus a Free Build mode.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/gadget-lab.webp" width="800" height="500" loading="lazy" alt="Screenshot of gadget-lab" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/gadget-lab.svg" width="44" height="44" alt="" /><h2>gadget-lab</h2></div>
+            <p>Gadget Lab — an Incredible Machine-style physics puzzle game for kids: 81 puzzles with planks, trampolines, fans, lamps, magnifiers, solar panels, motors and cars, multi-stage Big Builds, plus a Free Build mode.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/lost-in-space/">
-          <h2>lost-in-space</h2>
-          <p>Lost in /Space — a pixel-art spaceship adventure where kids learn real Linux commands to bring a stranded ship back to life.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/lost-in-space.webp" width="800" height="500" loading="lazy" alt="Screenshot of lost-in-space" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/lost-in-space.svg" width="44" height="44" alt="" /><h2>lost-in-space</h2></div>
+            <p>Lost in /Space — a pixel-art spaceship adventure where kids learn real Linux commands to bring a stranded ship back to life.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/roadside-wonders/">
-          <h2>roadside-wonders</h2>
-          <p>Roadside Wonders — a treasure hunt for car passengers, made for the Tesla screen, phones and tablets: GPS turns your real drive into a toy-world map where you follow hints to hidden animals and shiny treasures full of science, math and art facts, dress up the car with dragon wings and more, and lead a parade of animals. Includes a practice island to play at home.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/roadside-wonders.webp" width="800" height="500" loading="lazy" alt="Screenshot of roadside-wonders" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/roadside-wonders.svg" width="44" height="44" alt="" /><h2>roadside-wonders</h2></div>
+            <p>Roadside Wonders — a treasure hunt for car passengers, made for the Tesla screen, phones and tablets: GPS turns your real drive into a toy-world map where you follow hints to hidden animals and shiny treasures full of science, math and art facts, dress up the car with dragon wings and more, and lead a parade of animals. Includes a practice island to play at home.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/sprocketville/">
-          <h2>sprocketville</h2>
-          <p>Sprocketville - a cozy pixel-art city builder inspired by SimCity/Micropolis, made for the Tesla screen: zone homes, shops and factories, watch traffic lights, trains, crossings and planes, and survive a goofy giant lizard.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/sprocketville.webp" width="800" height="500" loading="lazy" alt="Screenshot of sprocketville" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/sprocketville.svg" width="44" height="44" alt="" /><h2>sprocketville</h2></div>
+            <p>Sprocketville - a cozy pixel-art city builder inspired by SimCity/Micropolis, made for the Tesla screen: zone homes, shops and factories, watch traffic lights, trains, crossings and planes, and survive a goofy giant lizard.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/voxfall/">
-          <h2>voxfall</h2>
-          <p>Voxfall — a cyberpunk falling-block game you play by talking: say “flip four” or “flat eight” and the block goes there, in English or Polish. Say “slide left” at the last moment to tuck a block under a ledge. Neon effects, perks like the Line Buster, and a pace that follows your voice.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/voxfall.webp" width="800" height="500" loading="lazy" alt="Screenshot of voxfall" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/voxfall.svg" width="44" height="44" alt="" /><h2>voxfall</h2></div>
+            <p>Voxfall — a cyberpunk falling-block game you play by talking: say “flip four” or “flat eight” and the block goes there, in English or Polish. Say “slide left” at the last moment to tuck a block under a ledge. Neon effects, perks like the Line Buster, and a pace that follows your voice.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/warbrush/">
-          <h2>warbrush</h2>
-          <p>Warbrush — paint armies of soldiers, snipers, cavalry, wizards, dragons and monsters, build walls, water, ice and lava, then watch them battle it out.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/warbrush.webp" width="800" height="500" loading="lazy" alt="Screenshot of warbrush" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/warbrush.svg" width="44" height="44" alt="" /><h2>warbrush</h2></div>
+            <p>Warbrush — paint armies of soldiers, snipers, cavalry, wizards, dragons and monsters, build walls, water, ice and lava, then watch them battle it out.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
       <li class="card">
         <a class="card-link" href="https://badrian404.github.io/warfield/">
-          <h2>warfield</h2>
-          <p>Warfield — top-down army battles on a clean white field: paint soldiers, snipers, cavalry, wizards, dragons and monsters, raise hills, walls, woods, water, ice and lava, then lead them with an AI or hands-on general who takes high ground, hides behind trees and routes around lava.</p>
-          <span class="go">Open site &rarr;</span>
-        </a>
-      </li>
-      <li class="card">
-        <a class="card-link" href="https://badrian404.github.io/Wyscig_Na_Szczyt/">
-          <h2>Wyscig_Na_Szczyt</h2>
-          <p>Wyścig na szczyt — a simple logic race-to-the-top game.</p>
-          <span class="go">Open site &rarr;</span>
+          <img class="shot" src="home/shots/warfield.webp" width="800" height="500" loading="lazy" alt="Screenshot of warfield" />
+          <div class="body">
+            <div class="head"><img class="logo" src="home/icons/warfield.svg" width="44" height="44" alt="" /><h2>warfield</h2></div>
+            <p>Warfield — top-down army battles on a clean white field: paint soldiers, snipers, cavalry, wizards, dragons and monsters, raise hills, walls, woods, water, ice and lava, then lead them with an AI or hands-on general who takes high ground, hides behind trees and routes around lava.</p>
+            <span class="go">Open site &rarr;</span>
+          </div>
         </a>
       </li>
     </ul>
     <footer>
-      12 sites · updated 2026-12-18 ·
+      10 sites · updated 2026-12-18 ·
       <a href="https://github.com/badrian404">github.com/badrian404</a>
     </footer>
   </main>
