@@ -73,4 +73,27 @@ check('rope holds a crate up', s.byId('cr').bodies[0].position.y < 300);
 s = new C.Sim(W([{ type: 'rope', id: 'rp', x: 500, y: 60 }, { type: 'crate', id: 'cr', x: 500, y: 250 }]));
 run(s, 90);
 check('untied rope peg does nothing (crate falls)', s.byId('cr').bodies[0].position.y > 500);
+// 14. Spikes pop balloons and beach balls
+s = new C.Sim(W([{ type: 'spikes', x: 500, y: 60, w: 300, angle: 180 }, { type: 'balloon', id: 'bl', x: 500, y: 300 }]));
+run(s, 200);
+check('spikes pop a balloon', s.byId('bl').popped);
+s = new C.Sim(W([{ type: 'spikes', x: 500, y: 550, w: 300 }, { type: 'beachball', id: 'bb', x: 500, y: 300 }]));
+run(s, 120);
+check('spikes pop a beach ball', s.byId('bb').popped);
+s = new C.Sim(W([{ type: 'spikes', x: 500, y: 550, w: 300 }, { type: 'ball', id: 'r', x: 500, y: 300 }]));
+run(s, 120);
+check('spikes do not pop a normal ball', !s.byId('r').popped && s.byId('r').bodies[0].position.y < 560);
+s = new C.Sim(L([{ type: 'lamp', x: 100, y: 300 }, { type: 'wall', x: 500, y: 250, w: 200, h: 16 }, { type: 'beachball', id: 'bb', x: 480, y: 300 }], 'x'), [{ type: 'lens', x: 300, y: 300, angle: 90 }]);
+run(s, 60);
+check('focused light pops a beach ball', s.byId('bb').popped);
+s = new C.Sim({ parts: [{ type: 'spikes', x: 500, y: 550, w: 300 }, { type: 'beachball', id: 'bb', x: 500, y: 300 }], target: 'bb', tools: {} });
+run(s, 120);
+check('popping the target beach ball loses the level', s.state === 'lost' && /beach ball/.test(s.message));
+// 15. Conveyor on/off
+const beltRun = (on) => { const q = new C.Sim(W([{ type: 'conveyor', id: 'c', x: 500, y: 400, on: on }, { type: 'ball', id: 'r', x: 500, y: 300 }])); run(q, 90); return q.byId('r').bodies[0].position.x; };
+check('a switched-on conveyor carries the ball', beltRun(true) > 560);
+check('a switched-off conveyor does not carry the ball', Math.abs(beltRun(false) - 500) < 40);
+s = new C.Sim(W([{ type: 'conveyor', id: 'c', x: 500, y: 400, on: false }, { type: 'ball', id: 'r', x: 450, y: 300 }, { type: 'button', x: 800, y: 564, triggers: ['c'] }, { type: 'steel', x: 800, y: 400 }]));
+run(s, 150);
+check('a wired button switches the conveyor on', s.byId('c').on && s.byId('r').bodies[0].position.x > 520);
 process.exitCode = fails ? 1 : 0;

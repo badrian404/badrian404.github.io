@@ -449,10 +449,12 @@
     bar.querySelector('[data-act=right]').hidden = !info.rotate;
     bar.querySelector('[data-act=flip]').hidden = !info.flip;
     var pw = bar.querySelector('[data-act=power]');
-    pw.hidden = !(selected.type === 'fan' && level.sandbox);
+    var switchable = selected.type === 'fan' || selected.type === 'conveyor';
+    var nm = selected.type === 'fan' ? 'Fan' : 'Conveyor';
+    pw.hidden = !(switchable && level.sandbox);
     pw.classList.toggle('on', selected.on !== false);
     pw.classList.toggle('off', selected.on === false);
-    pw.title = selected.on === false ? 'Fan is OFF - tap to turn on' : 'Fan is ON - tap to turn off';
+    pw.title = selected.on === false ? nm + ' is OFF - tap to turn on' : nm + ' is ON - tap to turn off';
     bar.querySelector('[data-act=link]').hidden = !(level.sandbox && linkKind(selected.type));
     var b = it.bodies[0].bounds;
     var cr = canvas.getBoundingClientRect(), sr = stage.getBoundingClientRect();
@@ -489,7 +491,7 @@
     if (act === 'left' && info.rotate) spec.angle = normAngle(spec.angle - info.rotate);
     else if (act === 'right' && info.rotate) spec.angle = normAngle(spec.angle + info.rotate);
     else if (act === 'flip' && info.flip) spec.dir = spec.dir === -1 ? 1 : -1;
-    else if (act === 'power' && spec.type === 'fan') spec.on = spec.on === false;
+    else if (act === 'power' && (spec.type === 'fan' || spec.type === 'conveyor')) spec.on = spec.on === false;
     else return;
     rebuild();
     if (sim.isBlocked(itemFor(spec))) {
@@ -546,14 +548,14 @@
     var msg = {
       rope: 'Now tap a ball, crate or balloon to tie the rope to it.',
       source: 'Now tap a light bulb, motor or car to wire it up.',
-      button: 'Now tap what this button should switch: a gate, fan, lamp, bulb, motor or car.'
+      button: 'Now tap what this button should switch: a gate, fan, conveyor, lamp, bulb, motor or car.'
     }[linkKind(spec.type)] || 'Now tap the part to connect it to.';
     showToast('\uD83D\uDD17 ' + msg + ' (Tap empty space to cancel.)', 6000);
     sfx('pick');
   }
   function doLink(x, y) {
     var pr = linkPair(x, y);
-    if (!pr) { sfx('nope'); showToast('Those two can\u2019t be connected. Ropes tie to balls and crates, wires go from batteries and solar panels to bulbs, motors and cars, and buttons connect to things they can switch.', 6000); return; }
+    if (!pr) { sfx('nope'); showToast('Those two can\u2019t be connected. Ropes tie to balls and crates, wires go from batteries and solar panels to bulbs, motors and cars, and buttons connect to gates, fans, conveyors, lamps and electric things.', 6000); return; }
     var a = pr.a, b = pr.b, on;
     pushHistory();
     if (!b.id) b.id = newId();
@@ -998,12 +1000,13 @@
           var w = s.w || sz.w, h = sz.h, dir = item.dir;
           g.fillStyle = '#3a3f4b';
           rr(g, -w / 2, -h / 2, w, h, h / 2); g.fill();
-          // moving chevrons
-          var running = mode !== 'build' || opt.icon;
+          // moving chevrons (grey and still when the belt is switched off)
+          var beltOn = item.on !== false;
+          var running = (mode !== 'build' || opt.icon) && beltOn;
           var off = running ? ((t * 60 * 4.5) % 24) * dir : 0;
           g.save();
           rr(g, -w / 2 + 6, -h / 2 + 3, w - 12, h - 6, (h - 6) / 2); g.clip();
-          g.strokeStyle = '#ffcf3f'; g.lineWidth = 3;
+          g.strokeStyle = beltOn ? '#ffcf3f' : '#7d8aa3'; g.lineWidth = 3;
           for (var x = -w / 2 - 24; x < w / 2 + 24; x += 24) {
             var cx = x + off;
             g.beginPath(); g.moveTo(cx - 4 * dir, -5); g.lineTo(cx + 3 * dir, 0); g.lineTo(cx - 4 * dir, 5); g.stroke();
@@ -1013,6 +1016,15 @@
           g.beginPath(); g.arc(-w / 2 + h / 2, 0, h / 2 - 3, 0, 7); g.arc(w / 2 - h / 2, 0, h / 2 - 3, 0, 7); g.fill();
           g.fillStyle = '#3a3f4b';
           g.beginPath(); g.arc(-w / 2 + h / 2, 0, 3, 0, 7); g.arc(w / 2 - h / 2, 0, 3, 0, 7); g.fill();
+          if (!opt.icon) { // power light, like the fan's
+            g.fillStyle = beltOn ? '#2fbf71' : '#ff5a5f';
+            g.beginPath(); g.arc(0, -h / 2 - 5, 4, 0, 7); g.fill();
+            g.strokeStyle = '#23314d'; g.lineWidth = 1.5; g.stroke();
+          }
+          if (!beltOn && !opt.icon) {
+            g.fillStyle = '#fff'; g.font = 'bold 11px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText('OFF', 0, 1);
+          }
         });
         break;
       case 'fan':
@@ -1164,6 +1176,7 @@
         drawBalloon(g, b, isTarget(item));
         break;
       case 'beachball':
+        if (item.popped) break;
         local(g, b, function () {
           var cols = ['#ff5a5f', '#fff', '#ffcf3f', '#fff', '#4d8dff', '#fff'];
           for (var k = 0; k < 6; k++) {

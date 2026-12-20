@@ -57,7 +57,9 @@
   // What can be connected to what (Free Build wiring).
   var POWER_SOURCES = { battery: 1, solar: 1 };
   var POWERED = { bulb: 1, motor: 1, car: 1 };
-  var SWITCHABLE = { gate: 1, fan: 1, lamp: 1, bulb: 1, motor: 1, car: 1 };
+  var SWITCHABLE = { gate: 1, fan: 1, lamp: 1, bulb: 1, motor: 1, car: 1, conveyor: 1 };
+  // Things that burst on spikes or in a magnifier's hot spot.
+  var POPPABLE = { balloon: 'balloon', beachball: 'beach ball' };
   var TIEABLE = { ball: 1, bowling: 1, beachball: 1, bouncy: 1, steel: 1, basketball: 1, balloon: 1, crate: 1, domino: 1 };
 
   // Radius, weight and bounciness of every kind of ball.
@@ -204,6 +206,7 @@
         s = SIZES.conveyor;
         b = Bodies.rectangle(x, y, spec.w || s.w, s.h, { isStatic: true, angle: a, friction: 0.6, restitution: 0.05, chamfer: { radius: 9 } });
         item.dir = spec.dir === -1 ? -1 : 1;
+        item.on = spec.on !== false;
         item.bodies.push(b);
         break;
       case 'fan':
@@ -429,7 +432,7 @@
       if (body.isStatic) continue;
       if (me.type === 'trampoline') this.pendingBounces.push({ tramp: me, body: body });
       if (me.type === 'button' && !me.pressed) this.pendingPresses.push(me);
-      if (me.type === 'spikes' && them.type === 'balloon') this._pop(them);
+      if (me.type === 'spikes' && POPPABLE[them.type]) this._pop(them);
       if (me.type === 'basket') {
         this.pendingSoft.push(body);
         // A basket with "triggers" works like a button when something lands in it.
@@ -452,6 +455,7 @@
 
   // Conveyor belts are grippy: they stop things bouncing off and carry them along.
   Sim.prototype._applyBelt = function (conv, body) {
+    if (conv.on === false) return; // a switched-off belt is just a still surface
     var cb = conv.bodies[0], a = cb.angle;
     var t = { x: Math.cos(a) * conv.dir, y: Math.sin(a) * conv.dir };
     var n = { x: Math.sin(a), y: -Math.cos(a) };
@@ -471,7 +475,8 @@
     Composite.remove(this.world, b);
     if (this.target === balloonItem && this.state === 'running') {
       this.state = 'lost';
-      this.message = balloonItem.burntPop ? 'Pop! The hot light burst the balloon.' : 'Pop! The balloon hit the spikes.';
+      var what = POPPABLE[balloonItem.type] || 'balloon';
+      this.message = balloonItem.burntPop ? 'Pop! The hot light burst the ' + what + '.' : 'Pop! The ' + what + ' hit the spikes.';
     }
   };
 
@@ -526,6 +531,9 @@
         } else if (tItem.type === 'fan') {
           tItem.on = !tItem.on;
           this.fx.push({ type: 'whoosh', x: tItem.spec.x, y: tItem.spec.y });
+        } else if (tItem.type === 'conveyor') {
+          tItem.on = !tItem.on;   // buttons flip a conveyor on/off, like a fan
+          this.fx.push({ type: 'click', x: tItem.spec.x, y: tItem.spec.y });
         } else if (tItem.type === 'lamp') {
           tItem.on = !tItem.on;
           this.fx.push({ type: 'click', x: tItem.spec.x, y: tItem.spec.y });
@@ -619,7 +627,7 @@
       if (beam.hit) {
         var hg = beam.hit.body.gadget;
         if (hg.type === 'solar') hg.light = Math.max(hg.light, beam.hit.intensity);
-        if (live && beam.hit.hot && hg.type === 'balloon') { hg.burntPop = true; this._pop(hg); }
+        if (live && beam.hit.hot && POPPABLE[hg.type]) { hg.burntPop = true; this._pop(hg); }
       }
       if (live && beam.hot) {
         for (var r = 0; r < this.items.length; r++) {
@@ -733,7 +741,7 @@
   return {
     W: W, H: H, GROUND: GROUND, PARTS: PARTS, SIZES: SIZES, STEP_MS: STEP_MS,
     WIND_LENGTH: WIND_LENGTH, WIND_WIDTH: WIND_WIDTH, BALLS: BALLS,
-    POWER_SOURCES: POWER_SOURCES, POWERED: POWERED, SWITCHABLE: SWITCHABLE, TIEABLE: TIEABLE,
+    POWER_SOURCES: POWER_SOURCES, POWERED: POWERED, SWITCHABLE: SWITCHABLE, TIEABLE: TIEABLE, POPPABLE: POPPABLE,
     LIGHT_RANGE: LIGHT_RANGE, LENS_FOCUS: LENS_FOCUS, PANEL_NEED: PANEL_NEED,
     Sim: Sim, runHeadless: runHeadless, Matter: Matter
   };
