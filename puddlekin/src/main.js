@@ -30,20 +30,24 @@ function pdown(e) {
   pad.on = false; padHold = false;
   wake(); if (state !== 'play' || panel) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { }
   if (e.pointerType === 'mouse') { aim.touch = false; mouse(e); if (e.button === 2) act.dash = true; else { aim.on = true; aim.id = e.pointerId; act.hold = true; } return; }
-  if (onStick(e.clientX) && !joy.on) Object.assign(joy, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
-  else if (!aim.on) { Object.assign(aim, { id: e.pointerId, x0: e.clientX, y0: e.clientY, touch: true, moved: false, on: false, t: performance.now() }); act.hold = true; }
+  if (onStick(e.clientX) && !joy.on) Object.assign(joy, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0, tx: e.clientX, ty: e.clientY, t: performance.now() });
+  else if (!aim.on) { Object.assign(aim, { id: e.pointerId, x0: e.clientX, y0: e.clientY, touch: true, moved: false, on: false, tx: e.clientX, ty: e.clientY, t: performance.now() }); point(e.clientX, e.clientY); act.hold = true; }
 }
-function mouse(e) { const X = (w.p.x - view.x) * view.z + view.w / 2, Y = (w.p.y - view.y) * view.z + view.h / 2, d = hyp(e.clientX - X, e.clientY - Y) || 1; aim.x = (e.clientX - X) / d; aim.y = (e.clientY - Y) / d; }
+// aim from your creature towards a place on the screen
+function point(x, y) { const X = (w.p.x - view.x) * view.z + view.w / 2, Y = (w.p.y - view.y) * view.z + view.h / 2, d = hyp(x - X, y - Y) || 1; aim.x = (x - X) / d; aim.y = (y - Y) / d; return d; }
+const mouse = e => point(e.clientX, e.clientY);
+// dragging aims like a stick; even a short flick counts
+function drag(e) { const dx = e.clientX - aim.x0, dy = e.clientY - aim.y0, d = hyp(dx, dy); if (d > (aim.moved ? 4 : 9)) { aim.on = aim.moved = true; aim.x = dx / d; aim.y = dy / d; } }
 let padHold = false;
 function pmove(e) {
   if (state !== 'play' || !w) return;
   if (e.pointerType === 'mouse') { if (pad.on && hyp(e.movementX, e.movementY) < 3) return; pad.on = false; mouse(e); return; }
   if (e.pointerId === joy.id && joy.on) { let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0; const d = hyp(dx, dy); if (d > 74) { joy.x0 += dx / d * (d - 74); joy.y0 += dy / d * (d - 74); dx *= 74 / d; dy *= 74 / d; } joy.x = clamp(dx / 52, -1, 1); joy.y = clamp(dy / 52, -1, 1); const l = hyp(joy.x, joy.y); if (l > 1) { joy.x /= l; joy.y /= l; } }
-  if (e.pointerId === aim.id && aim.touch) { const dx = e.clientX - aim.x0, dy = e.clientY - aim.y0, d = hyp(dx, dy); if (d > 14) { aim.on = true; aim.moved = true; aim.x = dx / d; aim.y = dy / d; } }
+  if (e.pointerId === aim.id && aim.touch) drag(e);
 }
 function pup(e, cancel) {
-  if (e.pointerId === joy.id) { joy.on = false; joy.id = -1; joy.x = joy.y = 0; }
-  if (e.pointerId === aim.id) { if (!cancel && act.hold && state === 'play') { act.fire = true; act.auto = aim.touch && !aim.moved; } aim.on = false; aim.id = -1; act.hold = false; }
+  if (e.pointerId === joy.id) { if (!cancel && state === 'play' && !panel && aim.id === -1 && performance.now() - joy.t < 200 && hyp(e.clientX - joy.tx, e.clientY - joy.ty) < 9) { aim.moved = false; act.fire = true; act.auto = point(e.clientX, e.clientY) < w.p.r * view.z; } joy.on = false; joy.id = -1; joy.x = joy.y = 0; }
+  if (e.pointerId === aim.id) { if (!cancel && act.hold && state === 'play') { act.fire = true; act.auto = false; if (aim.touch) { drag(e); if (!aim.moved) act.auto = point(e.clientX, e.clientY) < w.p.r * view.z; } } aim.on = false; aim.id = -1; act.hold = false; }
 }
 cv.addEventListener('pointerdown', pdown); addEventListener('pointermove', pmove); addEventListener('pointerup', e => pup(e)); addEventListener('pointercancel', e => pup(e, true)); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -96,7 +100,7 @@ function toastStep(dt) { toastT -= dt; if (toastT <= 0) { const n = toastQ.shift
 const HINTS = [
   [() => how('Slide your left thumb to swim', 'Swim with W A S D or the arrow keys', () => 'Swim with the left stick'), () => hyp(w.p.vx, w.p.vy) > 90],
   [() => `Eat ${{ herb: 'the green plants', carn: 'the pink meat', omni: 'plants and meat' }[w.sv.diet]} to grow`, () => w.sv.eaten >= 4],
-  [() => how('Drag your right thumb to aim, let go to shoot. Hold longer for a big shot!', 'Aim with the mouse. Click to shoot, hold for a big shot!', () => `Aim with the right stick and press ${key('rt')} to shoot. Hold it for a big shot!`), () => w.sv.kills >= 1],
+  [() => how('Tap where you want to shoot. Or drag your right thumb to aim, and hold for a big shot!', 'Aim with the mouse. Click to shoot, hold for a big shot!', () => `Aim with the right stick and press ${key('rt')} to shoot. Hold it for a big shot!`), () => w.sv.kills >= 1],
   [() => how('Tap 💨 to dash away from danger', 'Press Space to dash away from danger', () => `Press ${key('a')} to dash away from danger`), () => w.dashed],
   [() => 'Swim home 🏠 and open your nest to grow new body parts', () => w.opened, () => w.sv.dna >= 14],
   [() => 'Follow the ❓ to find an adventure', () => w.adv.some(a => a.seen)],
@@ -161,7 +165,7 @@ function create(had) {
 }
 function pauseMenu() {
   if (panel || state !== 'play' || w.extinct) return; save();
-  const n = el(`<div class="panel"><div class="center scroll" style="width:min(100%,420px)"><h2 style="font-size:32px;margin:0 0 6px">Paused</h2><p class="lede">${esc(w.sv.name)} · ${esc(w.S.n)} · ${Math.floor(w.sv.time / 60)} min</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="btn" id="r">Keep swimming</button><button class="btn alt sm" data-o="sound"></button><button class="btn alt sm" data-o="music"></button><button class="btn alt sm" data-o="auto"></button>${pad.seen ? '<button class="btn alt sm" data-o="rumble"></button>' : ''}<button class="btn alt sm" id="q">Save and quit to title</button></div><p class="lede" style="font-size:14px">${how('Left thumb swims. Drag the right thumb to aim and let go to shoot. A quick tap shoots at the nearest enemy.', 'WASD to swim, mouse to aim, click to shoot, hold for a big shot, Space to dash, Q to change weapon, E for the nest, B to build one.', () => `Left stick swims, right stick aims. ${key('rt')} shoots, hold it for a big shot. ${key('a')} or ${key('lt')} dashes, ${key('y')} or ${key('rb')} changes weapon, ${key('x')} opens the nest or swims on, D-pad up builds a nest.`)} Kelp hides you.</p></div></div>`);
+  const n = el(`<div class="panel"><div class="center scroll" style="width:min(100%,420px)"><h2 style="font-size:32px;margin:0 0 6px">Paused</h2><p class="lede">${esc(w.sv.name)} · ${esc(w.S.n)} · ${Math.floor(w.sv.time / 60)} min</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="btn" id="r">Keep swimming</button><button class="btn alt sm" data-o="sound"></button><button class="btn alt sm" data-o="music"></button><button class="btn alt sm" data-o="auto"></button>${pad.seen ? '<button class="btn alt sm" data-o="rumble"></button>' : ''}<button class="btn alt sm" id="q">Save and quit to title</button></div><p class="lede" style="font-size:14px">${how('Left thumb swims. Drag the right thumb to aim and let go to shoot. A quick tap shoots right where you tap.', 'WASD to swim, mouse to aim, click to shoot, hold for a big shot, Space to dash, Q to change weapon, E for the nest, B to build one.', () => `Left stick swims, right stick aims. ${key('rt')} shoots, hold it for a big shot. ${key('a')} or ${key('lt')} dashes, ${key('y')} or ${key('rb')} changes weapon, ${key('x')} opens the nest or swims on, D-pad up builds a nest.`)} Kelp hides you.</p></div></div>`);
   const lab = () => n.querySelectorAll('[data-o]').forEach(b => b.textContent = { sound: 'Sounds', music: 'Music', auto: 'Keep shooting while aiming', rumble: 'Controller rumble' }[b.dataset.o] + (opt[b.dataset.o] ? ': on' : ': off')); lab();
   n.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { opt[b.dataset.o] = !opt[b.dataset.o]; store.set('opt', opt); setAudio(opt.sound, opt.music); lab(); sfx('click'); });
   openPanel(n, { back: () => closePanel(), pause: 1 }); $('#r', n).onclick = () => closePanel(); $('#q', n).onclick = title;
@@ -240,6 +244,7 @@ function frame(now) {
   if (state === 'play' && w) {
     if (!panel) {
       slow = slow * .98 + (dt > .03 ? 1 : 0) * .02; if (slow > .6 && !view.lowres && w.t > 6) { view.lowres = true; resize(); }
+      if (aim.touch && aim.id !== -1 && !aim.moved) { point(aim.tx, aim.ty); if (performance.now() - aim.t > 160) aim.on = true; }   // holding still aims at your finger
       const k = (a, b) => (keys[a] || keys[b] ? 1 : 0); let mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); if (joy.on) { mx = joy.x; my = joy.y; } else if (pad.on && (pad.mx || pad.my)) { mx = pad.mx; my = pad.my; }
       acc = Math.min(acc + dt, .06);
       while (acc >= 1 / 60) { acc -= 1 / 60; const rapid = opt.auto && aim.on && act.hold; w.step(1 / 60, { mx, my, ax: aim.x, ay: aim.y, hold: act.hold && !opt.auto, fire: act.fire && !(opt.auto && !act.auto && aim.moved && !pad.on) || rapid && w.p.cd <= 0, auto: act.auto, dash: act.dash }); act.fire = act.dash = act.auto = false; }

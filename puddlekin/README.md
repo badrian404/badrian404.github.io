@@ -3,7 +3,7 @@
 Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts, build nests, raise young and grow into a real animal. Works on phones, tablets and computers.
 
 - About 20 minutes to reach land, then about an hour of deeper, harder water, then endless tides.
-- Touch: left thumb swims, drag the right thumb to aim, let go to shoot, hold for a big shot. A quick tap shoots at the nearest enemy.
+- Touch: left thumb swims, drag the right thumb to aim, let go to shoot, hold for a big shot. A quick tap shoots right where you tap.
 - Keyboard and mouse: WASD, mouse, Space to dash, Q to change weapon, E for the nest, B to build a nest.
 - Controller: left stick swims, right stick aims, right trigger shoots (hold for a big shot), A or left trigger dashes, Y changes weapon, X opens the nest or swims on, D-pad up builds a nest, Menu pauses. All menus work with the controller too.
 - The game saves itself in the browser.
