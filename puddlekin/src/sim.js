@@ -38,9 +38,13 @@ export const newSave = (name, diet, mode = 1) => ({
   weapon: 0, nestLv: 1, time: 0, kills: 0, eaten: 0, deaths: 0, bosses: 0, advDone: 0, landed: false,
 });
 
+// Food does not last: it breaks into smaller and smaller crumbs, then it is gone. 0 = whole, 1 to 3 = crumbs
+export const CRUMBLE = 9;
+export const crumbs = f => { const left = f.life - f.t; return left > CRUMBLE ? 0 : clamp(3 - Math.floor(left / 3), 1, 3); };
+
 export class World {
   constructor(sv) {
-    this.sv = sv; this.t = 0; this.ev = [];
+    this.sv = sv; this.t = 0; this.ev = []; this.mouthDiet();
     this.load();
   }
   load() {
@@ -66,7 +70,7 @@ export class World {
     this.p = { player: 1, x: 0, y: 70, vx: 0, vy: 0, a: -Math.PI / 2, hp: this.st.maxHp, en: this.st.maxEn, cd: 0, dashCd: 0, dashT: 0, inv: 2, hold: 0, biteCd: 0, fx: {}, seed: 1, calm: 9, podT: 0, r: 18 };
     this.sizeUp();
     sv.kin.forEach(k => this.addKin(k.role));
-    for (let i = 0; i < 46; i++) this.spawnFood(true);
+    for (let i = 0; i < 54; i++) this.spawnFood(true); this.food.forEach(f => f.t = rnd(0, 16));
     for (let i = 0; i < S.n0; i++) this.spawnMob(true);
   }
   mkNest(x, y, lv = 1) { const hp = 260 * this.M * (.7 + .5 * lv); return { x, y, lv, r: 135 + lv * 22, hp, maxHp: hp, down: 0, k: R() * 1e4 | 0 }; }
@@ -101,10 +105,16 @@ export class World {
   }
   spawnFood(first) {
     const near = first ? this.ring(160, 1000) : this.ring(420, 950); if (!near) return;
-    const eats = DIETS[this.sv.diet].food, k = R() < .14 ? pick(['plant', 'meat']) : pick(eats);
-    const n = R() < .3 ? (k === 'meat' ? 2 : 4) : 1; for (let i = 0; i < n; i++) this.addFood(k, near[0] + rnd(-34, 34) * (n > 1), near[1] + rnd(-34, 34) * (n > 1));
+    // the same amount of green and red for everybody: always add the one there is less of
+    let b = 0; for (const f of this.food) b += f.k === 'plant' ? 1 : f.k === 'meat' ? -1 : 0; const k = b > 0 ? 'meat' : b < 0 ? 'plant' : pick(['plant', 'meat']);
+    const n = R() < .3 ? 3 : 1; for (let i = 0; i < n; i++) this.addFood(k, near[0] + rnd(-34, 34) * (n > 1), near[1] + rnd(-34, 34) * (n > 1));
   }
-  addFood(k, x, y, v = 1, burst = 0) { const a = rnd(0, TAU); this.food.push({ k, x, y, v, r: k === 'dna' ? 7 : k === 'meat' ? 9 : 9 + v, vx: Math.cos(a) * burst, vy: Math.sin(a) * burst, seed: R() * 1e3, t: 0 }); }
+  foodEven() { // tops up the colour there is less of, and tidies away far-off leftovers of the other
+    const n = { plant: 0, meat: 0, dna: 0 }; for (const f of this.food) n[f.k]++;
+    if (Math.min(n.plant, n.meat) < 42) this.spawnFood();
+    const k = n.plant > n.meat ? 'plant' : 'meat'; if (Math.abs(n.plant - n.meat) > 8) { let b = -1, bd = 560; this.food.forEach((f, i) => { const d = f.k === k ? hyp(f.x - this.p.x, f.y - this.p.y) : 0; if (d > bd) { bd = d; b = i; } }); if (b >= 0) this.food.splice(b, 1); }
+  }
+  addFood(k, x, y, v = 1, burst = 0) { const a = rnd(0, TAU); this.food.push({ k, x, y, v, r: k === 'dna' ? 7 : k === 'meat' ? 9 : 9 + v, vx: Math.cos(a) * burst, vy: Math.sin(a) * burst, seed: R() * 1e3, t: 0, life: k === 'dna' ? 60 : rnd(26, 40) }); }
   addKin(role) { const n = this.nests[0], a = rnd(0, TAU); const hp = 50 * this.KM * this.st.kinX; this.kin.push({ kin: 1, role, x: n.x + Math.cos(a) * 60, y: n.y + Math.sin(a) * 60, vx: 0, vy: 0, a, r: 11, hp, maxHp: hp, cd: 0, bag: 0, seed: R() * 1e3, fx: {}, hitCd: 0, t: rnd(0, 3) }); }
   say(kind, o = {}) { this.ev.push({ t: kind, ...o }); }
   inNest(o) { return this.nests.find(n => n.down <= 0 && hyp(n.x - o.x, n.y - o.y) < n.r); }
@@ -120,7 +130,7 @@ export class World {
     this.t += dt; this.sv.time += dt;
     this.player(dt, inp); this.stepFood(dt); this.stepMobs(dt); this.stepKin(dt); this.stepShots(dt); this.stepNests(dt); this.stepHazards(dt); this.stepAdv(dt);
     this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = .55; if (this.mobs.filter(m => !m.boss && !m.adv && !m.raid && !m.stalker).length < this.S.n0) this.spawnMob(); }
-    this.foodT -= dt; if (this.foodT <= 0) { this.foodT = .3; if (this.food.length < 62) this.spawnFood(); }
+    this.foodT -= dt; if (this.foodT <= 0) { this.foodT = .3; this.foodEven(); }
     const p = this.p;
     if (p.hp <= 0) this.die();
   }
@@ -202,8 +212,7 @@ export class World {
   kill(m) {
     m.dead = 1; this.sv.kills++; this.say('kill', { x: m.x, y: m.y, r: m.r, hue: m.look ? m.look.hue : 330, boss: m.boss, elite: m.elite });
     if (m.boss) { this.sv.bosses++; for (let i = 0; i < 26; i++) this.addFood('dna', m.x, m.y, 4, rnd(80, 420)); this.portal = { x: m.hx, y: m.hy, r: 70 }; this.unlock(m.look.prize, m.x, m.y); this.boss = null; for (const s of this.shots) if (s.foe) s.life = 0; this.say('bossdead', { n: m.n, x: m.x, y: m.y }); return; }
-    const left = this.sv.diet === 'herb' ? 'plant' : 'meat'; // what was in its tummy
-    for (let i = 0; i < (m.meat || 0); i++) this.addFood(left, m.x, m.y, 1, rnd(20, 90));
+    for (let i = 0; i < (m.meat || 0) * 2; i++) this.addFood(i % 2 ? 'meat' : 'plant', m.x, m.y, 1, rnd(20, 90));
     for (let v = m.dna || 0; v > 0; v -= 3) this.addFood('dna', m.x, m.y, Math.min(3, v), rnd(30, 120));
     if (m.ai === 'puff') { for (let i = 0; i < 8; i++) this.enemyShot(m, 'spit', i / 8 * TAU, { life: .7, col: '#ffe27a' }); this.say('puff', { x: m.x, y: m.y }); }
   }
@@ -233,11 +242,11 @@ export class World {
       if (ok && f.t > .3 && d < pull) { const v = 380 * (1 - d / pull) + 130; f.x += dx / d * v * dt; f.y += dy / d * v * dt; }
       if (!ok && f.t > .3 && d < p.r + f.r * .6) { f.vx = -dx / d * 170 + p.vx * .4; f.vy = -dy / d * 170 + p.vy * .4; if (!(this.yuckT > this.t)) { this.yuckT = this.t + .9; this.say('yuck', { x: p.x, y: p.y - p.r, k: f.k }); } }   // wrong food bounces off
       if (ok && d < p.r + f.r) {
-        if (f.k === 'dna') { this.give(f.v, f.x, f.y); this.grow(f.v * .2); this.say('orb'); }
-        else { this.sv.eaten++; const q = DIETS[this.sv.diet].meal || 1, v = (f.k === 'plant' ? 1 + st.plantX : 1.9) * q; this.give(v, f.x, f.y); this.grow((f.k === 'meat' ? 1.45 : 1.55) * q); p.hp = Math.min(st.maxHp, p.hp + (st.maxHp * .012 + st.mealHeal * st.D) * q); this.say('eat', { x: f.x, y: f.y, k: f.k }); }
+        if (f.k === 'dna') { const q = 1 - crumbs(f) * .25; this.give(f.v * q, f.x, f.y); this.grow(f.v * .2 * q); this.say('orb'); }
+        else { this.sv.eaten++; const q = (DIETS[this.sv.diet].meal || 1) * (1 - crumbs(f) * .25), v = (f.k === 'plant' ? 1.3 + st.plantX : 1.6) * q; this.give(v, f.x, f.y); this.grow(1.5 * q); p.hp = Math.min(st.maxHp, p.hp + (st.maxHp * .012 + st.mealHeal * st.D) * q); this.say('eat', { x: f.x, y: f.y, k: f.k }); }
         continue;
       }
-      if (f.t > (f.k === 'plant' ? 90 : 60) || d > 1500) continue;
+      if (f.t > f.life || d > 1500) continue;
       out.push(f);
     }
     this.food = out;
@@ -406,7 +415,8 @@ export class World {
   upNestCost(n) { return Math.round(40 * n.lv * this.G); }
   upNest(n) { const c = this.upNestCost(n); if (n.lv >= 3 || this.sv.dna < c) return false; this.sv.dna -= c; n.lv++; Object.assign(n, { ...this.mkNest(n.x, n.y, n.lv), k: n.k }); if (n === this.nests[0]) this.sv.nestLv = n.lv; this.say('nest', { x: n.x, y: n.y }); return true; }
   isOpen(id) { const P = PARTS[id]; return this.sv.unlocked[id] || !P.rare && P.t <= this.sv.stage; }
-  put(slot, id) { const sv = this.sv, old = sv.body[slot], P = PARTS[id]; if (!this.isOpen(id) || P.slot !== slotType(slot) || !slotsFor(sv.segs).includes(slot)) return false; const c = partCost(id, sv.diet), back = old ? old.paid : 0; if (sv.dna + back < c) return false; sv.dna += back - c; sv.body[slot] = { id, lv: 1, paid: c }; this.recalc(); return true; }
+  put(slot, id) { const sv = this.sv, old = sv.body[slot], P = PARTS[id]; if (!this.isOpen(id) || P.slot !== slotType(slot) || !slotsFor(sv.segs).includes(slot)) return false; const c = partCost(id, sv.diet), back = old ? old.paid : 0; if (sv.dna + back < c) return false; sv.dna += back - c; sv.body[slot] = { id, lv: 1, paid: c }; this.mouthDiet(); this.recalc(); return true; }
+  mouthDiet() { const m = this.sv.body.mouth, d = m && PARTS[m.id].diet; if (!d || d === this.sv.diet) return false; this.sv.diet = d; return true; }
   remove(slot) { const o = this.sv.body[slot]; if (!o || slot === 'mouth') return false; this.sv.dna += o.paid; delete this.sv.body[slot]; this.recalc(); return true; }
   levelUp(slot) { const sv = this.sv, o = sv.body[slot]; if (!o || o.lv >= maxLv(sv.stage)) return false; const c = levelCost(o.id, o.lv, sv.diet); if (sv.dna < c) return false; sv.dna -= c; o.paid += c; o.lv++; this.recalc(); return true; }
   longer() { const sv = this.sv, c = BODY_COST[sv.segs + 1]; if (sv.segs >= segCap(sv.stage) || sv.dna < c) return false; sv.dna -= c; sv.segs++; this.p.sp = null; this.recalc(); return true; }

@@ -116,7 +116,7 @@ function events() {
     if (opt.rumble && pad.on) { if (e.t === 'ouch') rumble(.7, .5, 180); else if (e.t === 'fire' && e.c > .9) rumble(.25, .5, 110); else if (e.t === 'bossdead' || e.t === 'die') rumble(1, 1, 500); else if (e.t === 'grown') rumble(.4, .7, 260); }
     if (e.t === 'grown') toast('Fully grown!', `Now you are big enough to fight ${w.boss ? w.boss.n : 'anything'}. Follow the 👑`, 4.5);
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
-    if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); toastQ.unshift({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}`, t: 3.4 }); }
+    if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); toastQ.unshift({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}, or grow a different mouth.`, t: 3.8 }); }
     if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
     if (e.t === 'advdone') toast('Adventure complete!', '', 2);
     if (e.t === 'part') { toast(`New part: ${PARTS[e.id].n}`, PARTS[e.id].d + ' Add it at your nest.', 4); }
@@ -155,7 +155,7 @@ function title() {
 }
 function create(had) {
   let diet = 'herb', mode = 1;
-  const n = el(`<div class="panel"><div class="center scroll"><h2 style="margin:4px 0;font-size:28px">What will you eat?</h2><div class="cards">${Object.entries(DIETS).map(([k, d]) => `<button class="card" data-d="${k}" aria-pressed="${k === diet}"><canvas></canvas><b>${d.icon} ${d.n}</b>${d.d}</button>`).join('')}</div>
+  const n = el(`<div class="panel"><div class="center scroll"><h2 style="margin:4px 0;font-size:28px">What will you eat?</h2><div class="cards">${Object.entries(DIETS).map(([k, d]) => `<button class="card" data-d="${k}" aria-pressed="${k === diet}"><canvas></canvas><b>${d.icon} ${d.n}</b>${d.d}</button>`).join('')}</div><p class="lede" style="font-size:14px;margin:0 auto 10px">You can change your diet later by growing another mouth.</p>
   <div class="row"><label for="nm">Name your species</label><input type="text" id="nm" maxlength="14" autocomplete="off" value="${NAMES[Math.random() * NAMES.length | 0]}"></div>
   <div class="row" style="margin:12px 0"><div class="seg" role="group" aria-label="Difficulty">${['Relaxed', 'Normal', 'Wild'].map((x, i) => `<button data-m="${i}" aria-pressed="${i === mode}">${x}</button>`).join('')}</div></div>
   ${had ? '<p class="lede" style="font-size:14px">This replaces your saved species.</p>' : ''}<div class="row"><button class="btn alt" id="bk">Back</button><button class="btn" id="st">Dive in!</button></div></div></div>`);
@@ -181,7 +181,7 @@ function legendPanel() { sfx('part'); story('You are a legend!', `Grandmother De
 // ---------- the nest
 let tab = 'body', slot = 'mouth';
 function openNest() {
-  if (!w.atNest) return; w.opened = true; sfx('click');
+  if (!w.atNest) return; w.opened = true; const was = w.sv.diet; sfx('click');
   const n = el(`<div class="panel"><div class="nh"><div class="tabs" role="tablist">${[['body', '🧬 Body'], ['family', '🥚 Family'], ['mind', '✨ Instincts'], ['looks', '🎨 Looks']].map(([k, t]) => `<button class="tab" role="tab" data-t="${k}">${t}</button>`).join('')}</div><div class="pill"></div><button class="btn sm" id="x">Swim! 🌊</button></div><div class="nb"><div class="pv"><canvas></canvas><button class="btn sm grow"></button><div class="hint"></div></div><div class="list scroll"></div></div></div>`);
   const c = $('.pv canvas', n), list = $('.list', n), growB = $('.grow', n); let marks = [];
   const paint = t => canvasFor(c, (g, W, H) => {
@@ -202,9 +202,10 @@ function openNest() {
       list.append(el(`<p class="stat">❤️ ${w.st.maxHp} &nbsp; 💨 ${Math.round(w.st.speed)} &nbsp; 🎯 x${w.st.shot.toFixed(1)} &nbsp; 🛡️ ${Math.round(w.st.arm * 100)}% &nbsp;·&nbsp; <b>${SL[ty]}${ty === 'side' && sv.segs > 1 ? ` (${{ front: 'front', mid: 'middle', back: 'rear' }[fz]})` : ''}</b></p>`));
       const ids = Object.keys(PARTS).filter(id => PARTS[id].slot === ty).sort((a, b) => (cur?.id === b) - (cur?.id === a) || w.isOpen(b) - w.isOpen(a) || PARTS[a].t - PARTS[b].t);
       for (const id of ids) { const P = PARTS[id], open = w.isOpen(id), on = cur && cur.id === id, best = fits(slot, sv.segs, P); if (!open && P.t > sv.stage + 2 && !P.rare) continue;
-        const it = el(`<div class="item ${on ? 'on' : ''} ${open ? '' : 'lock'}"><canvas data-p="${id}"></canvas><div><b>${P.n}${on ? ` · level ${cur.lv}` : ''}</b>${P.w ? '<span class="tag w">weapon</span>' : ''}${best && sv.segs > 1 ? '<span class="tag">great spot</span>' : ''}<p>${open ? P.d : P.rare ? 'Rare. Win it from a boss or an adventure.' : 'Grows in: ' + stageName(P.t)}</p></div><div class="row" style="flex-direction:column;gap:6px"></div></div>`), box = it.lastChild, B = (t, f, o = {}) => { const b = el(`<button class="btn sm ${o.alt ? 'alt' : ''}">${t}</button>`); b.disabled = !!o.off; b.onclick = f; box.append(b); };
+        const it = el(`<div class="item ${on ? 'on' : ''} ${open ? '' : 'lock'}"><canvas data-p="${id}"></canvas><div><b>${P.n}${on ? ` · level ${cur.lv}` : ''}</b>${P.w ? '<span class="tag w">weapon</span>' : ''}${P.diet ? `<span class="tag ${P.diet}">${DIETS[P.diet].icon} ${DIETS[P.diet].n}</span>` : ''}${best && sv.segs > 1 ? '<span class="tag">great spot</span>' : ''}<p>${open ? P.d : P.rare ? 'Rare. Win it from a boss or an adventure.' : 'Grows in: ' + stageName(P.t)}</p></div><div class="row" style="flex-direction:column;gap:6px"></div></div>`), box = it.lastChild, B = (t, f, o = {}) => { const b = el(`<button class="btn sm ${o.alt ? 'alt' : ''}">${t}</button>`); b.disabled = !!o.off; b.onclick = f; box.append(b); };
         if (on) { const m = maxLv(sv.stage), c = levelCost(id, cur.lv, sv.diet); if (cur.lv < m) B(`Level up<br>🧬 ${num(c)}`, () => did(w.levelUp(slot)), { off: sv.dna < c }); else B(cur.lv >= 5 ? 'Top level' : 'Next water', () => { }, { off: 1 }); if (ty !== 'mouth') B(`Remove +${num(cur.paid)}`, () => did(w.remove(slot)), { alt: 1 }); }
         else if (open) { const c = partCost(id, sv.diet), back = cur ? cur.paid : 0; B(`Grow<br>🧬 ${num(c)}`, () => did(w.put(slot, id)), { off: sv.dna + back < c }); } list.append(it); }
+      if (ty === 'mouth') list.children[0].after(el(`<p class="stat">Your mouth decides what you eat. Now: <b>${DIETS[sv.diet].icon} ${DIETS[sv.diet].n}</b>. ${DIETS[sv.diet].d}</p>`));
       if (cur && cur.paid) list.append(el('<p class="stat">Swapping a part gives back all the DNA you spent on it.</p>'));
     }
     if (tab === 'family') {
@@ -219,7 +220,7 @@ function openNest() {
   }
   growB.onclick = () => did(w.longer()); n.querySelectorAll('.tab').forEach(t => t.onclick = () => { tab = t.dataset.t; sfx('click'); fill(true); }); $('#x', n).onclick = () => closePanel();
   const step = (list, cur, d) => list[(list.indexOf(cur) + d + list.length) % list.length];
-  openPanel(n, { tick: paint, onclose: save, first: '.list .btn', back: () => closePanel(), tabStep: d => { tab = step(['body', 'family', 'mind', 'looks'], tab, d); sfx('click'); fill(true); refocus(); }, slotStep: d => { if (tab !== 'body') return; const L = slotsFor(w.sv.segs), order = ['mouth', 'head', ...L.filter(s => /^side/.test(s)), 'tail', ...L.filter(s => /^back/.test(s))]; slot = step(order, slot, d); sfx('click'); fill(true); refocus(); } }); fill(true);
+  openPanel(n, { tick: paint, onclose: () => { save(); if (w.sv.diet !== was) { const d = DIETS[w.sv.diet]; w.yuckN = 0; w.yuckTold = 0; toast(`You are now ${w.sv.diet === 'omni' ? 'an' : 'a'} ${d.n} ${d.icon}`, { herb: 'Eat green plants. Red meat gives you nothing now.', carn: 'Eat red meat. Green plants give you nothing now.', omni: 'You can eat green and red. Each bite gives only a third as much.' }[w.sv.diet], 4); } }, first: '.list .btn', back: () => closePanel(), tabStep: d => { tab = step(['body', 'family', 'mind', 'looks'], tab, d); sfx('click'); fill(true); refocus(); }, slotStep: d => { if (tab !== 'body') return; const L = slotsFor(w.sv.segs), order = ['mouth', 'head', ...L.filter(s => /^side/.test(s)), 'tail', ...L.filter(s => /^back/.test(s))]; slot = step(order, slot, d); sfx('click'); fill(true); refocus(); } }); fill(true);
 }
 
 // ---------- controller

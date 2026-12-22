@@ -1,5 +1,5 @@
 // Draws the water world.
-import { hyp, clamp, TAU, spine, angDiff } from './sim.js';
+import { hyp, clamp, TAU, spine, angDiff, crumbs, CRUMBLE } from './sim.js';
 import { WEAPONS, ADV } from './data.js';
 import { creature, glow, hsl } from './draw.js';
 const cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
@@ -127,7 +127,12 @@ function hazards(w, t, top) {
   }
 }
 function kelpDraw(k, t, front) { if (!on(k.x, k.y, k.r + 40)) return; const n = 9; for (let i = front ? 1 : 0; i < n; i += 2) { const a = i / n * TAU + k.k, d = k.r * (.25 + (i * 37 % 10) / 16), x = k.x + Math.cos(a) * d, y = k.y + Math.sin(a) * d * .9 + 26, H = 74 + (i * 53 % 30), s = Math.sin(t * 1.1 + i + k.k) * 14; line(15, front ? 'rgba(46,120,72,.62)' : '#1f5a3e'); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + s, y - H * .35, x - s, y - H * .7, x + s * 1.3, y - H); g.stroke(); line(6, front ? 'rgba(130,210,120,.6)' : '#37855a'); g.stroke(); } }
-function foodDraw(f, t, mine) { const s = f.r * 2 * (1 + Math.sin(t * 3 + f.seed) * .06); if (f.k === 'dna') { const q = s * 1.5; g.drawImage(DNA(), f.x - q, f.y - q, q * 2, q * 2); return; } g.globalAlpha = mine.includes(f.k) ? 1 : .45; g.drawImage(f.k === 'meat' ? MEAT() : PLANT[(f.seed | 0) % 3](), f.x - s, f.y - s + Math.sin(t * 1.5 + f.seed) * 2, s * 2, s * 2); g.globalAlpha = 1; }
+const CR = [[[0, 0, 1]], [[-.42, -.12, .66], [.44, .16, .58]], [[-.7, -.42, .4], [.6, -.52, .36], [.76, .46, .42], [-.46, .66, .36]], [[-.95, -.3, .24], [-.25, -.95, .2], [.62, -.8, .24], [1.05, .1, .2], [.5, .82, .24], [-.45, .85, .2], [-1.0, .5, .17], [.08, .02, .22]]];
+function foodDraw(f, t, mine) { // whole at first, then crumbs that drift apart and fade
+  const c = crumbs(f), left = f.life - f.t, k = c ? 1 - (left - (3 - c) * 3) / 3 : 0, dna = f.k === 'dna', s = f.r * 2 * (1 + Math.sin(t * 3 + f.seed) * .06) * (dna ? 1.5 : 1) * Math.min(1, .3 + f.t * 3), img = dna ? DNA() : f.k === 'meat' ? MEAT() : PLANT[(f.seed | 0) % 3]();
+  g.globalAlpha = (dna || mine.includes(f.k) ? 1 : .45) * (c === 3 ? Math.max(0, 1 - k * k) : 1); const sp = f.r * (.8 + c * .35 + k * .5), a = f.seed + (c ? (CRUMBLE - left) * .12 : 0), ca = Math.cos(a), sa = Math.sin(a), y0 = dna ? 0 : Math.sin(t * 1.5 + f.seed) * 2;
+  for (const [x, y, q] of CR[c]) { const z = s * q * (c ? 1.12 - k * .15 : 1); g.drawImage(img, f.x + (x * ca - y * sa) * sp - z, f.y + (x * sa + y * ca) * sp - z + y0, z * 2, z * 2); } g.globalAlpha = 1;
+}
 function shotDraw(s, t) {
   if (s.delay > 0) return; const r = s.r, a = Math.atan2(s.vy, s.vx);
   if (s.w === 'epoison') { glow(g, s.x, s.y, r * 1.8, '#c06bff', Math.min(1, s.life) * .8); return; } if (s.w === 'trail') { glow(g, s.x, s.y, r * 1.8, '#ff9a3c', s.life); return; }

@@ -10,7 +10,7 @@ export function play(diet, seed, stages = 10, skill = .75, log = true) {
     let go = true; while (go) { go = false;
       if (w.kin.length < Math.min(w.st.broodMax, 2 + sv.stage) && sv.dna > w.hatchCost() * 1.1) { go = w.hatch(['hunter', 'gatherer', 'hunter', 'guard'][w.kin.length % 4]); if (go) continue; }
       if (sv.segs < segCap(sv.stage) && w.longer()) { go = true; continue; }
-      for (const s of slotsFor(sv.segs)) { const cur = sv.body[s], best = Object.keys(PARTS).filter(id => PARTS[id].slot === slotType(s) && w.isOpen(id) && partCost(id, diet) <= sv.dna + (cur?.paid || 0) && (!cur || partCost(id, diet) > cur.paid * 1.2 || partCost(id, diet) > partCost(cur.id, diet) * 1.5)).sort((a, b) => PARTS[b].c - PARTS[a].c)[slotType(s) === 'side' ? Math.floor(rr() * 1.6) : 0]; if (best && best !== cur?.id && w.put(s, best)) { go = true; break; } }
+      for (const s of slotsFor(sv.segs)) { const cur = sv.body[s], best = Object.keys(PARTS).filter(id => PARTS[id].slot === slotType(s) && w.isOpen(id) && (!PARTS[id].diet || PARTS[id].diet === diet) && partCost(id, diet) <= sv.dna + (cur?.paid || 0) && (!cur || partCost(id, diet) > cur.paid * 1.2 || partCost(id, diet) > partCost(cur.id, diet) * 1.5)).sort((a, b) => PARTS[b].c - PARTS[a].c)[slotType(s) === 'side' ? Math.floor(rr() * 1.6) : 0]; if (best && best !== cur?.id && w.put(s, best)) { go = true; break; } }
       if (go) continue;
       for (const s in sv.body) if (sv.body[s].lv < maxLv(sv.stage) && w.levelUp(s)) { go = true; break; }
       if (!go) for (const t in TRAITS) if (traitCost(t, sv.traits[t] || 0) < sv.dna * .5 && w.trait(t)) { go = true; break; }

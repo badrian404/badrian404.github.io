@@ -1,20 +1,22 @@
 // Everything you can tune: body parts, weapons, creatures, waters and bosses.
 export const DIETS = {
-  herb: { n: 'Herbivore', icon: '🌿', d: 'Eats plants. Tougher skin and a bigger family.', food: ['plant'], hue: 130, mod: { hp: .3, brood: 2 }, start: { mouth: 'nibbler', side0: 'cilia' } },
-  carn: { n: 'Carnivore', icon: '🍖', d: 'Eats meat. Faster, with stronger bites and shots.', food: ['meat'], hue: 350, mod: { spd: .12, dmg: .2, biteX: .5 }, start: { mouth: 'snapper', side0: 'cilia' } },
-  omni: { n: 'Omnivore', icon: '🍱', d: 'Eats everything, but each bite gives a quarter less. Body parts cost more.', food: ['plant', 'meat'], hue: 265, meal: .75, mod: { cost: .15 }, start: { mouth: 'slurper', side0: 'cilia' } },
+  herb: { n: 'Herbivore', icon: '🌿', d: 'Eats plants. Tougher skin and a bigger family.', food: ['plant'], hue: 130, meal: 1.25, mod: { hp: .3, brood: 2, dmg: .1 }, start: { mouth: 'nibbler', side0: 'cilia' } },
+  carn: { n: 'Carnivore', icon: '🍖', d: 'Eats meat. Faster, with stronger bites and shots.', food: ['meat'], hue: 350, meal: 1.25, mod: { spd: .12, dmg: .2, biteX: .5 }, start: { mouth: 'snapper', side0: 'cilia' } },
+  omni: { n: 'Omnivore', icon: '🍱', d: 'Eats everything, but each bite gives only a third as much.', food: ['plant', 'meat'], hue: 265, meal: .42, mod: {}, start: { mouth: 'slurper', side0: 'cilia' } },
 };
 
+// The mouth decides what you eat, so growing another mouth changes your diet.
 // slot: where it can grow. t: water where it unlocks. c: DNA cost. s: what it changes. fit: best place along the sides.
 export const PARTS = {
   // mouths
-  nibbler: { n: 'Nibbler', slot: 'mouth', t: 1, c: 8, d: 'Plants give more DNA.', s: { bite: 4, plantX: .3 } },
-  snapper: { n: 'Snapper', slot: 'mouth', t: 1, c: 8, d: 'Bites whatever is in front of you.', s: { bite: 12 } },
-  slurper: { n: 'Slurper', slot: 'mouth', t: 1, c: 8, d: 'Sucks in food from further away.', s: { bite: 5, pull: 45 } },
-  grinder: { n: 'Grinder', slot: 'mouth', t: 3, c: 70, d: 'Every meal heals you. Plants give much more DNA.', s: { bite: 8, plantX: .6, mealHeal: 3 } },
-  fangs: { n: 'Fang Ring', slot: 'mouth', t: 3, c: 75, d: 'Big bites that heal you.', s: { bite: 26, leech: .25 } },
-  vacuum: { n: 'Whirlmouth', slot: 'mouth', t: 5, c: 170, d: 'A tiny whirlpool that pulls in food from everywhere.', s: { bite: 18, pull: 150, mealHeal: 2 } },
-  megajaw: { n: 'Megajaw', slot: 'mouth', t: 8, c: 420, rare: 1, d: 'The jaw of the ice king. Crunch!', s: { bite: 70, leech: .15 } },
+  nibbler: { n: 'Nibbler', slot: 'mouth', diet: 'herb', t: 1, c: 8, d: 'Plants give more DNA.', s: { bite: 4, plantX: .3 } },
+  snapper: { n: 'Snapper', slot: 'mouth', diet: 'carn', t: 1, c: 8, d: 'Bites whatever is in front of you.', s: { bite: 12 } },
+  slurper: { n: 'Slurper', slot: 'mouth', diet: 'omni', t: 1, c: 8, d: 'Sucks in food from further away.', s: { bite: 5, pull: 45 } },
+  grinder: { n: 'Grinder', slot: 'mouth', diet: 'herb', t: 3, c: 70, d: 'Every meal heals you. Plants give much more DNA.', s: { bite: 8, plantX: .6, mealHeal: 3 } },
+  fangs: { n: 'Fang Ring', slot: 'mouth', diet: 'carn', t: 3, c: 75, d: 'Big bites that heal you.', s: { bite: 26, leech: .25 } },
+  vacuum: { n: 'Whirlmouth', slot: 'mouth', diet: 'omni', t: 5, c: 170, d: 'A tiny whirlpool that pulls in food from everywhere.', s: { bite: 18, pull: 150, mealHeal: 2 } },
+  petal: { n: 'Petal Beak', slot: 'mouth', diet: 'herb', t: 6, c: 240, d: 'A flower that munches. Plants give loads of DNA and every meal heals a lot.', s: { bite: 20, plantX: 1, mealHeal: 6 } },
+  megajaw: { n: 'Megajaw', slot: 'mouth', diet: 'carn', t: 8, c: 420, rare: 1, d: 'The jaw of the ice king. Crunch!', s: { bite: 70, leech: .15 } },
   // heads
   bigeyes: { n: 'Big Eyes', slot: 'head', t: 1, c: 14, d: 'See further around you.', s: { see: .16 } },
   feelers: { n: 'Feelers', slot: 'head', t: 1, c: 16, d: 'Shots are stronger, and you feel food nearby.', s: { dmg: .12, pull: 25 } },
@@ -111,13 +113,13 @@ export const STAGES = [
   { n: 'Glow Trench', sub: 'It is dark. Something down there is glowing.', pal: ['#0d2350', '#050a20', '#5cf2ff'], R: 1900, grow: 950, P: 6.3, dark: 1,
     mobs: { wigglet: 4, zoomlet: 4, swarmie: 3, sparkler: 4, lurker: 3, gooper: 2, shellback: 2 }, n0: 31, rocks: 18, kelp: 10, adv: ['guard', 'babies', 'rings'], rare: ['lure', 'bubbler'],
     boss: B('Lady Lantern', 'Queen of the Dark', 250, 3, { mouth: 'fangs', head: 'lure', side0: 'fins', tail: 'fluke' }, ['suck', 'ring', 'charge', 'spawn'], 'battery', { r: 84, hp: 12000, add: 'sparkler' }) },
-  { n: 'Hot Vents', sub: 'The sea floor is blowing bubbles. Hot ones.', pal: ['#6a2a35', '#210d24', '#ff9a4d'], R: 1950, grow: 1250, P: 9.5, vents: 10,
+  { n: 'Hot Vents', sub: 'The sea floor is blowing bubbles. Hot ones.', pal: ['#6a2a35', '#210d24', '#ff9a4d'], R: 1950, grow: 1000, P: 9.5, vents: 10,
     mobs: { wigglet: 4, zoomlet: 4, emberfin: 4, dartle: 3, shellback: 3, puffle: 3 }, n0: 32, rocks: 22, kelp: 6, adv: ['trapped', 'rival', 'golden'], rare: ['sharder', 'podback'],
     boss: B('Emberback', 'the Walking Volcano', 10, 4, { back0: 'shell', side0: 'plates', side1: 'legs', side2: 'legs', tail: 'club' }, ['mines', 'spray', 'ring', 'charge'], 'comet', { r: 92, hp: 24000, shot: 'ember' }) },
-  { n: 'The Purple Bloom', sub: 'Pretty clouds. Do not breathe them in.', pal: ['#5a3a86', '#1c1040', '#d58bff'], R: 2000, grow: 1500, P: 14, clouds: 9,
+  { n: 'The Purple Bloom', sub: 'Pretty clouds. Do not breathe them in.', pal: ['#5a3a86', '#1c1040', '#d58bff'], R: 2000, grow: 1050, P: 14, clouds: 9,
     mobs: { wigglet: 4, zoomlet: 4, mirkle: 4, gooper: 3, swarmie: 3, lurker: 3, spitling: 2 }, n0: 34, rocks: 16, kelp: 18, adv: ['guard', 'babies', 'rival'], rare: ['wings', 'crest'],
     boss: B('Madame Murk', 'Mother of Clouds', 285, 2, { back0: 'moss', side0: 'whiskers', side1: 'whiskers', head: 'crest' }, ['ring', 'spawn', 'mines', 'ring'], 'thirdeye', { r: 94, hp: 38000, add: 'mirkle', shot: 'goo' }) },
-  { n: 'Under the Ice', sub: 'Everything is slippery. Wheee!', pal: ['#5fa6cf', '#1b3f74', '#e6fbff'], R: 2050, grow: 1600, P: 20, ice: 1,
+  { n: 'Under the Ice', sub: 'Everything is slippery. Wheee!', pal: ['#5fa6cf', '#1b3f74', '#e6fbff'], R: 2050, grow: 1100, P: 20, ice: 1,
     mobs: { wigglet: 4, zoomlet: 5, frostling: 4, dartle: 3, eelio: 2, swarmie: 3, shellback: 2 }, n0: 35, rocks: 24, kelp: 6, adv: ['rings', 'trapped', 'golden'], rare: ['urchin', 'sail'],
     boss: B('King Frostwhisker', 'Under the Ice', 200, 4, { head: 'horn', mouth: 'megajaw', side0: 'fins', side2: 'fins', tail: 'fluke' }, ['charge', 'spray', 'charge', 'ring'], 'megajaw', { r: 98, hp: 60000, shot: 'shard' }) },
   { n: 'The Sunken Ship', sub: 'Lost treasure, and the ones who guard it.', pal: ['#2f6150', '#0c1f2c', '#ffd75e'], R: 2100, grow: 1250, P: 28, zaps: 7,

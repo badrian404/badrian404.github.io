@@ -73,6 +73,7 @@ input[type=text]{background:#04182b;border:2px solid #2c6f96;border-radius:12px;
 .item .btn{min-width:88px}
 .tag{display:inline-block;font-size:12px;font-weight:600;background:#ffd75e;color:#4a2c05;border-radius:7px;padding:0 6px;margin-left:6px;vertical-align:2px}
 .tag.w{background:#8fe3ff;color:#063149}
+.tag.herb{background:#a5f08a;color:#143d0c}.tag.carn{background:#ffb0b5;color:#5a1020}.tag.omni{background:#dcc8ff;color:#321a5e}
 .stat{font-size:14px;color:#cfeefa;margin:0 0 2px}
 .sw{width:42px;height:42px;border-radius:50%;border:3px solid #04182b}.sw[aria-pressed=true]{border-color:#fff}
 @media (orientation:portrait){.tab{padding:9px 9px;font-size:14px}#toast{top:calc(180px + var(--st))}.nb{grid-template-columns:1fr;grid-template-rows:38% 1fr}#goal{top:calc(98px + var(--st));max-width:92vw}#boss{top:calc(136px + var(--st))}.nh{flex-wrap:wrap}.nh .tabs{order:3;flex-basis:100%}.nh .pill{flex:1}#ctx{bottom:calc(200px + var(--sb))}}
