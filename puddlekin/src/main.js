@@ -99,7 +99,7 @@ function toastStep(dt) { toastT -= dt; if (toastT <= 0) { const n = toastQ.shift
 // ---------- first steps
 const HINTS = [
   [() => how('Slide your left thumb to swim', 'Swim with W A S D or the arrow keys', () => 'Swim with the left stick'), () => hyp(w.p.vx, w.p.vy) > 90],
-  [() => `Eat ${{ herb: 'the green plants', carn: 'the pink meat', omni: 'plants and meat' }[w.sv.diet]} to grow`, () => w.sv.eaten >= 4],
+  [() => `Eat ${{ herb: 'the green plants', carn: 'the red meat', omni: 'green plants and red meat' }[w.sv.diet]} to grow${{ herb: '. Red meat gives you nothing', carn: '. Green plants give you nothing', omni: '' }[w.sv.diet]}`, () => w.sv.eaten >= 4],
   [() => how('Tap where you want to shoot. Or drag your right thumb to aim, and hold for a big shot!', 'Aim with the mouse. Click to shoot, hold for a big shot!', () => `Aim with the right stick and press ${key('rt')} to shoot. Hold it for a big shot!`), () => w.sv.kills >= 1],
   [() => how('Tap 💨 to dash away from danger', 'Press Space to dash away from danger', () => `Press ${key('a')} to dash away from danger`), () => w.dashed],
   [() => 'Swim home 🏠 and open your nest to grow new body parts', () => w.opened, () => w.sv.dna >= 14],
@@ -116,6 +116,7 @@ function events() {
     if (opt.rumble && pad.on) { if (e.t === 'ouch') rumble(.7, .5, 180); else if (e.t === 'fire' && e.c > .9) rumble(.25, .5, 110); else if (e.t === 'bossdead' || e.t === 'die') rumble(1, 1, 500); else if (e.t === 'grown') rumble(.4, .7, 260); }
     if (e.t === 'grown') toast('Fully grown!', `Now you are big enough to fight ${w.boss ? w.boss.n : 'anything'}. Follow the 👑`, 4.5);
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
+    if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); toastQ.unshift({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}`, t: 3.4 }); }
     if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
     if (e.t === 'advdone') toast('Adventure complete!', '', 2);
     if (e.t === 'part') { toast(`New part: ${PARTS[e.id].n}`, PARTS[e.id].d + ' Add it at your nest.', 4); }

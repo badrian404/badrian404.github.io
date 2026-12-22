@@ -47,7 +47,8 @@ export function onEvent(e, w) {
     case 'hit': if (e.weak) float(e.x, e.y, 'too small!', '#cfe', 13); else float(e.x + (Math.random() - .5) * 14, e.y, Math.max(1, Math.round(e.v)), e.crit ? '#ffe04a' : '#fff', e.crit ? 24 : 15); break;
     case 'kill': spark(e.x, e.y, e.boss ? 60 : e.elite ? 22 : 11, hsl(e.hue, 85, 70), e.boss ? 380 : 170, e.boss ? 10 : 5, .7); effect('pop', { x: e.x, y: e.y, r: e.r * 1.8, col: hsl(e.hue, 90, 80) }); if (e.boss) view.shake = 14; break;
     case 'eat': spark(e.x, e.y, 5, e.k === 'plant' ? '#a5f08a' : '#ffb0b5', 80, 3.5, .4); break;
-    case 'dna': if (e.v >= 2) float(e.x, e.y, '+' + Math.round(e.v), '#ffe27a', 14); break;
+    case 'yuck': float(e.x, e.y - 8, 'Yuck!', '#c5ff6e', 20); break;
+    case 'dna': if (e.v >= .95) float(e.x, e.y, '+' + Math.round(e.v), '#ffe27a', 14); break;
     case 'dash': spark(e.x, e.y, 9, '#e6fbff', 130, 5, .5); break;
     case 'fire': spark(e.x + Math.cos(e.a) * 20, e.y + Math.sin(e.a) * 20, 3, WEAPONS[e.w].col, 70, 3, .3); if (e.c > .9) view.shake = Math.max(view.shake, 3); break;
     case 'zap': effect('zap', { pts: e.pts, T: .22 }); break;

@@ -231,6 +231,7 @@ export class World {
       f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 1 - 2.4 * dt; f.vy *= 1 - 2.4 * dt;
       const ok = f.k === 'dna' || eats.includes(f.k), dx = p.x - f.x, dy = p.y - f.y, d = hyp(dx, dy) || 1, pull = (f.k === 'dna' ? 70 : 0) + st.pull + p.r;
       if (ok && f.t > .3 && d < pull) { const v = 380 * (1 - d / pull) + 130; f.x += dx / d * v * dt; f.y += dy / d * v * dt; }
+      if (!ok && f.t > .3 && d < p.r + f.r * .6) { f.vx = -dx / d * 170 + p.vx * .4; f.vy = -dy / d * 170 + p.vy * .4; if (!(this.yuckT > this.t)) { this.yuckT = this.t + .9; this.say('yuck', { x: p.x, y: p.y - p.r, k: f.k }); } }   // wrong food bounces off
       if (ok && d < p.r + f.r) {
         if (f.k === 'dna') { this.give(f.v, f.x, f.y); this.grow(f.v * .2); this.say('orb'); }
         else { this.sv.eaten++; const v = f.k === 'plant' ? 1 + st.plantX : 1.9; this.give(v, f.x, f.y); this.grow(f.k === 'meat' ? 1.45 : 1.55); p.hp = Math.min(st.maxHp, p.hp + st.maxHp * .012 + st.mealHeal * st.D); this.say('eat', { x: f.x, y: f.y, k: f.k }); }
