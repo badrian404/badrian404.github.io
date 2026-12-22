@@ -3,6 +3,7 @@ import { World, newSave, partCost, levelCost, traitCost, TAU, hyp, clamp, spine 
 import { DIETS, PARTS, WEAPONS, TRAITS, STAGES, ADV, ROLES, MOBS, slotsFor, slotType, fitOf, fits, maxLv, segCap, BODY_COST, LAND, stageInfo } from './data.js';
 import { creature, partIcon, slotPos, hsl } from './draw.js';
 import { view, resize, draw, drawMenu, onEvent, effect, clearFx } from './render.js';
+import { pad, poll, menu, key, rumble, refocus } from './pad.js';
 import { sfx, wake, setAudio, setMood, tune, sleep } from './audio.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
@@ -12,8 +13,9 @@ const $ = (q, r = ui) => r.querySelector(q);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('puddlekin.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('puddlekin.' + k, JSON.stringify(v)); } catch { } } };
-const opt = { sound: true, music: true, auto: false, ...store.get('opt', {}) }; setAudio(opt.sound, opt.music);
+const opt = { sound: true, music: true, auto: false, rumble: true, ...store.get('opt', {}) }; setAudio(opt.sound, opt.music);
 const touchy = matchMedia('(pointer: coarse)').matches;
+const how = (t, k, p) => pad.on ? p() : touchy ? t : k;   // words for the way you are playing right now
 let w = null, state = 'title', panel = null, saveT = 0, hintI = 0, hintT = 0, toastQ = [], toastT = 0;
 const joy = { on: false, id: -1, x: 0, y: 0 }, aim = { on: false, id: -1, x: 1, y: 0 }, keys = {}, act = { fire: false, dash: false, hold: false, auto: false };
 const rui = { joy, aim, eats: [], look: null, kidParts: {} };
@@ -25,15 +27,17 @@ const save = () => { if (w && !w.extinct) store.set('save', { ...w.sv, dna: Math
 // ---------- input
 const onStick = x => x < innerWidth * .42;
 function pdown(e) {
+  pad.on = false; padHold = false;
   wake(); if (state !== 'play' || panel) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { }
   if (e.pointerType === 'mouse') { aim.touch = false; mouse(e); if (e.button === 2) act.dash = true; else { aim.on = true; aim.id = e.pointerId; act.hold = true; } return; }
   if (onStick(e.clientX) && !joy.on) Object.assign(joy, { on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 });
   else if (!aim.on) { Object.assign(aim, { id: e.pointerId, x0: e.clientX, y0: e.clientY, touch: true, moved: false, on: false, t: performance.now() }); act.hold = true; }
 }
 function mouse(e) { const X = (w.p.x - view.x) * view.z + view.w / 2, Y = (w.p.y - view.y) * view.z + view.h / 2, d = hyp(e.clientX - X, e.clientY - Y) || 1; aim.x = (e.clientX - X) / d; aim.y = (e.clientY - Y) / d; }
+let padHold = false;
 function pmove(e) {
   if (state !== 'play' || !w) return;
-  if (e.pointerType === 'mouse') { mouse(e); return; }
+  if (e.pointerType === 'mouse') { if (pad.on && hyp(e.movementX, e.movementY) < 3) return; pad.on = false; mouse(e); return; }
   if (e.pointerId === joy.id && joy.on) { let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0; const d = hyp(dx, dy); if (d > 74) { joy.x0 += dx / d * (d - 74); joy.y0 += dy / d * (d - 74); dx *= 74 / d; dy *= 74 / d; } joy.x = clamp(dx / 52, -1, 1); joy.y = clamp(dy / 52, -1, 1); const l = hyp(joy.x, joy.y); if (l > 1) { joy.x /= l; joy.y /= l; } }
   if (e.pointerId === aim.id && aim.touch) { const dx = e.clientX - aim.x0, dy = e.clientY - aim.y0, d = hyp(dx, dy); if (d > 14) { aim.on = true; aim.moved = true; aim.x = dx / d; aim.y = dy / d; } }
 }
@@ -43,7 +47,7 @@ function pup(e, cancel) {
 }
 cv.addEventListener('pointerdown', pdown); addEventListener('pointermove', pmove); addEventListener('pointerup', e => pup(e)); addEventListener('pointercancel', e => pup(e, true)); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; wake(); keys[e.code] = true; if (state !== 'play') return; if (panel) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; wake(); pad.on = false; keys[e.code] = true; if (state !== 'play') return; if (panel) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
   if (e.code === 'Space') { act.dash = true; e.preventDefault(); } if (e.code === 'KeyQ') swap(); if (/^Digit[1-9]$/.test(e.code)) { const i = +e.code[5] - 1; if (i < w.st.weapons.length) { w.sv.weapon = i; sfx('click'); } } if (e.code === 'KeyE') context(); if (e.code === 'KeyB') build(); if (e.code === 'Escape' || e.code === 'KeyP') pauseMenu(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const calm = () => { for (const k in keys) keys[k] = false; joy.on = aim.on = act.hold = act.fire = act.dash = false; joy.x = joy.y = 0; joy.id = aim.id = -1; };
@@ -81,6 +85,7 @@ function hudStep() {
   const W = st.weapons[sv.weapon] || st.weapons[0]; set('wep', W.id + st.weapons.length, () => H.wep.firstChild.innerHTML = `${WEAPONS[W.id].icon}<small>${WEAPONS[W.id].n}</small>`);
   set('dash', Math.round(clamp(p.dashCd / st.dashCd, 0, 1) * 30), x => H.dash.firstChild.style.transform = `scaleY(${x / 30})`);
   const b = w.boss && w.boss.awake > 0 ? w.boss : null; set('boss', b ? Math.ceil(b.hp / b.maxHp * 200) : -1, x => { H.boss.hidden = x < 0; if (b) { H.boss.firstChild.textContent = sv.growth < 1 ? `${b.n} is too big for you. Swim away!` : `${b.n}, ${b.title}`; H.boss.lastChild.firstChild.style.transform = `scaleX(${x / 200})`; } });
+  const pk = pad.on ? pad.kind : ''; set('pk', pk, () => { for (const [e, k] of [[H.wep, 'y'], [H.dash, 'a'], [$('#pause'), 'st'], [H.c, 'x'], [H.b, 'up']]) if (pk) e.dataset.key = k === 'up' ? '▲' : key(k); else delete e.dataset.key; });
   set('ctx', nearPortal() ? 'p' : w.atNest ? 'n' : '', x => { H.c.hidden = !x; H.c.textContent = x === 'p' ? '🌀 Swim on' : '🏠 Open nest'; });
   const c = w.nestCost(); set('bld', w.canBuild() && sv.dna >= c && !b && !w.atNest ? c : 0, x => { H.b.hidden = !x; H.b.textContent = `🏠 Build nest (${x})`; });
 }
@@ -89,10 +94,10 @@ function toastStep(dt) { toastT -= dt; if (toastT <= 0) { const n = toastQ.shift
 
 // ---------- first steps
 const HINTS = [
-  [() => touchy ? 'Slide your left thumb to swim' : 'Swim with W A S D or the arrow keys', () => hyp(w.p.vx, w.p.vy) > 90],
+  [() => how('Slide your left thumb to swim', 'Swim with W A S D or the arrow keys', () => 'Swim with the left stick'), () => hyp(w.p.vx, w.p.vy) > 90],
   [() => `Eat ${{ herb: 'the green plants', carn: 'the pink meat', omni: 'plants and meat' }[w.sv.diet]} to grow`, () => w.sv.eaten >= 4],
-  [() => touchy ? 'Drag your right thumb to aim, let go to shoot. Hold longer for a big shot!' : 'Aim with the mouse. Click to shoot, hold for a big shot!', () => w.sv.kills >= 1],
-  [() => touchy ? 'Tap 💨 to dash away from danger' : 'Press Space to dash away from danger', () => w.dashed],
+  [() => how('Drag your right thumb to aim, let go to shoot. Hold longer for a big shot!', 'Aim with the mouse. Click to shoot, hold for a big shot!', () => `Aim with the right stick and press ${key('rt')} to shoot. Hold it for a big shot!`), () => w.sv.kills >= 1],
+  [() => how('Tap 💨 to dash away from danger', 'Press Space to dash away from danger', () => `Press ${key('a')} to dash away from danger`), () => w.dashed],
   [() => 'Swim home 🏠 and open your nest to grow new body parts', () => w.opened, () => w.sv.dna >= 14],
   [() => 'Follow the ❓ to find an adventure', () => w.adv.some(a => a.seen)],
 ];
@@ -104,6 +109,7 @@ function events() {
     onEvent(e, w); const d = e.x !== undefined ? hyp(e.x - w.p.x, e.y - w.p.y) : 0, v = d > 900 ? 0 : 1 - d / 1100;
     if (e.t === 'fire') sfx(WEAPONS[e.w].line ? 'beam' : e.w === 'spit' ? 'fire' : e.w); else if (v > 0) sfx({ stalker: 'bosswind', grown: 'grown', adv: 'ring', babyhome: 'baby', nestdown: 'die', nestup: 'nest', raidwon: 'advdone', reborn: 'hatch', deliver: 'baby', puff: 'boom', nesthit: 'bite', kindead: 'die', ringfail: 'no' }[e.t] || e.t, v);
     if (e.t === 'dash') w.dashed = true;
+    if (opt.rumble && pad.on) { if (e.t === 'ouch') rumble(.7, .5, 180); else if (e.t === 'fire' && e.c > .9) rumble(.25, .5, 110); else if (e.t === 'bossdead' || e.t === 'die') rumble(1, 1, 500); else if (e.t === 'grown') rumble(.4, .7, 260); }
     if (e.t === 'grown') toast('Fully grown!', `Now you are big enough to fight ${w.boss ? w.boss.n : 'anything'}. Follow the 👑`, 4.5);
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
     if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
@@ -128,7 +134,7 @@ function next() {
 }
 
 // ---------- panels
-function openPanel(node, o = {}) { closePanel(true); calm(); panel = { node, ...o }; ui.append(node); hud.hidden = true; toastEl.style.opacity = 0; if (o.redraw) requestAnimationFrame(o.redraw); return node; }
+function openPanel(node, o = {}) { closePanel(true); calm(); panel = { node, t0: performance.now(), ...o }; ui.append(node); hud.hidden = true; toastEl.style.opacity = 0; if (o.redraw) requestAnimationFrame(o.redraw); return node; }
 function closePanel(quiet) { if (!panel) return; const p = panel; panel = null; p.node.remove(); if (state === 'play') hud.hidden = false; if (!quiet) { sfx('click'); p.onclose && p.onclose(); } for (const k in memo) delete memo[k]; }
 const canvasFor = (c, f, W, H) => { const d = Math.min(devicePixelRatio || 1, 2), b = c.getBoundingClientRect(), ww = W || b.width, hh = H || b.height; if (c.width !== Math.round(ww * d) || c.height !== Math.round(hh * d)) { c.width = Math.round(ww * d); c.height = Math.round(hh * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, ww, hh); f(g, ww, hh); };
 const posed = (look, x, y, a, r) => { const e = { x, y, a, seed: 2 }; spine(e, look.segs, r); return e; };
@@ -148,17 +154,17 @@ function create(had) {
   <div class="row"><label for="nm">Name your species</label><input type="text" id="nm" maxlength="14" autocomplete="off" value="${NAMES[Math.random() * NAMES.length | 0]}"></div>
   <div class="row" style="margin:12px 0"><div class="seg" role="group" aria-label="Difficulty">${['Relaxed', 'Normal', 'Wild'].map((x, i) => `<button data-m="${i}" aria-pressed="${i === mode}">${x}</button>`).join('')}</div></div>
   ${had ? '<p class="lede" style="font-size:14px">This replaces your saved species.</p>' : ''}<div class="row"><button class="btn alt" id="bk">Back</button><button class="btn" id="st">Dive in!</button></div></div></div>`);
-  openPanel(n, { tick: t => n.querySelectorAll('.card').forEach(c => canvasFor($('canvas', c), (g, W, H) => { const d = DIETS[c.dataset.d], look = { hue: d.hue, segs: 1, parts: { ...d.start } }; creature(g, posed(look, W / 2, H / 2, -.4, H * .27), look, H * .27, t); })) });
+  openPanel(n, { back: title, first: '.card[aria-pressed=true]', tick: t => n.querySelectorAll('.card').forEach(c => canvasFor($('canvas', c), (g, W, H) => { const d = DIETS[c.dataset.d], look = { hue: d.hue, segs: 1, parts: { ...d.start } }; creature(g, posed(look, W / 2, H / 2, -.4, H * .27), look, H * .27, t); })) });
   n.querySelectorAll('.card').forEach(c => c.onclick = () => { diet = c.dataset.d; sfx('click'); n.querySelectorAll('.card').forEach(x => x.setAttribute('aria-pressed', x === c)); });
   n.querySelectorAll('[data-m]').forEach(c => c.onclick = () => { mode = +c.dataset.m; sfx('click'); n.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === c)); });
   $('#bk', n).onclick = title; $('#st', n).onclick = () => begin(newSave($('#nm', n).value.trim() || 'Bloop', diet, mode), true);
 }
 function pauseMenu() {
   if (panel || state !== 'play' || w.extinct) return; save();
-  const n = el(`<div class="panel"><div class="center scroll" style="width:min(100%,420px)"><h2 style="font-size:32px;margin:0 0 6px">Paused</h2><p class="lede">${esc(w.sv.name)} · ${esc(w.S.n)} · ${Math.floor(w.sv.time / 60)} min</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="btn" id="r">Keep swimming</button><button class="btn alt sm" data-o="sound"></button><button class="btn alt sm" data-o="music"></button><button class="btn alt sm" data-o="auto"></button><button class="btn alt sm" id="q">Save and quit to title</button></div><p class="lede" style="font-size:14px">${touchy ? 'Left thumb swims. Drag the right thumb to aim and let go to shoot. A quick tap shoots at the nearest enemy.' : 'WASD to swim, mouse to aim, click to shoot, hold for a big shot, Space to dash, Q to change weapon, E for the nest, B to build one.'} Kelp hides you.</p></div></div>`);
-  const lab = () => n.querySelectorAll('[data-o]').forEach(b => b.textContent = { sound: 'Sounds', music: 'Music', auto: 'Keep shooting while aiming' }[b.dataset.o] + (opt[b.dataset.o] ? ': on' : ': off')); lab();
+  const n = el(`<div class="panel"><div class="center scroll" style="width:min(100%,420px)"><h2 style="font-size:32px;margin:0 0 6px">Paused</h2><p class="lede">${esc(w.sv.name)} · ${esc(w.S.n)} · ${Math.floor(w.sv.time / 60)} min</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="btn" id="r">Keep swimming</button><button class="btn alt sm" data-o="sound"></button><button class="btn alt sm" data-o="music"></button><button class="btn alt sm" data-o="auto"></button>${pad.seen ? '<button class="btn alt sm" data-o="rumble"></button>' : ''}<button class="btn alt sm" id="q">Save and quit to title</button></div><p class="lede" style="font-size:14px">${how('Left thumb swims. Drag the right thumb to aim and let go to shoot. A quick tap shoots at the nearest enemy.', 'WASD to swim, mouse to aim, click to shoot, hold for a big shot, Space to dash, Q to change weapon, E for the nest, B to build one.', () => `Left stick swims, right stick aims. ${key('rt')} shoots, hold it for a big shot. ${key('a')} or ${key('lt')} dashes, ${key('y')} or ${key('rb')} changes weapon, ${key('x')} opens the nest or swims on, D-pad up builds a nest.`)} Kelp hides you.</p></div></div>`);
+  const lab = () => n.querySelectorAll('[data-o]').forEach(b => b.textContent = { sound: 'Sounds', music: 'Music', auto: 'Keep shooting while aiming', rumble: 'Controller rumble' }[b.dataset.o] + (opt[b.dataset.o] ? ': on' : ': off')); lab();
   n.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { opt[b.dataset.o] = !opt[b.dataset.o]; store.set('opt', opt); setAudio(opt.sound, opt.music); lab(); sfx('click'); });
-  openPanel(n); $('#r', n).onclick = () => closePanel(); $('#q', n).onclick = title;
+  openPanel(n, { back: () => closePanel(), pause: 1 }); $('#r', n).onclick = () => closePanel(); $('#q', n).onclick = title;
 }
 function story(h, txt, btns, scene) { const n = el(`<div class="panel" style="background:#06233b99"><div class="center scroll"><canvas style="width:100%;height:min(34vh,260px);display:block"></canvas><h2 style="font-size:clamp(28px,7vw,46px);margin:6px 0 2px">${h}</h2><p class="lede">${txt}</p><div class="row">${btns.map((b, i) => `<button class="btn ${i ? 'alt' : ''}" data-i="${i}">${b[0]}</button>`).join('')}</div></div></div>`); openPanel(n, { tick: t => canvasFor($('canvas', n), (g, W, H) => scene(g, W, H, t)) }); n.querySelectorAll('[data-i]').forEach(b => b.onclick = btns[b.dataset.i][1]); }
 const me = (g, W, H, t, y = .55, k = .17) => { const look = lookOf(w.sv), r = H * k, e = posed(look, W / 2 + r * (look.segs - 1) * .35, H * y + Math.sin(t * 2) * 4, 0, r); creature(g, e, look, r, t); };
@@ -185,7 +191,7 @@ function openNest() {
   function fill(top) {
     const sv = w.sv, y = list.scrollTop; n.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.t === tab)); $('.pill', n).textContent = `🧬 ${num(sv.dna)}`; list.innerHTML = '';
     const SL = { mouth: 'Mouth', head: 'Head', side: 'Side', back: 'Back', tail: 'Tail' }, hint = $('.hint', n);
-    const nx = BODY_COST[sv.segs + 1], canGrow = sv.segs < 7; growB.hidden = tab !== 'body' || !canGrow; growB.textContent = sv.segs < segCap(sv.stage) ? `Longer body (${nx})` : 'Longer body: next water'; growB.disabled = sv.segs >= segCap(sv.stage) || sv.dna < nx; hint.textContent = tab === 'body' ? 'Tap a circle, then pick a part' : '';
+    const nx = BODY_COST[sv.segs + 1], canGrow = sv.segs < 7; growB.hidden = tab !== 'body' || !canGrow; growB.textContent = sv.segs < segCap(sv.stage) ? `Longer body (${nx})` : 'Longer body: next water'; growB.disabled = sv.segs >= segCap(sv.stage) || sv.dna < nx; hint.textContent = pad.on ? `${tab === 'body' ? `${key('lt')} / ${key('rt')} place · ` : ''}${key('lb')} / ${key('rb')} tabs · ${key('b')} swim` : tab === 'body' ? 'Tap a circle, then pick a part' : '';
     if (tab === 'body') {
       if (!slotsFor(sv.segs).includes(slot)) slot = 'mouth'; const ty = slotType(slot), cur = sv.body[slot], fz = fitOf(slot, sv.segs);
       list.append(el(`<p class="stat">❤️ ${w.st.maxHp} &nbsp; 💨 ${Math.round(w.st.speed)} &nbsp; 🎯 x${w.st.shot.toFixed(1)} &nbsp; 🛡️ ${Math.round(w.st.arm * 100)}% &nbsp;·&nbsp; <b>${SL[ty]}${ty === 'side' && sv.segs > 1 ? ` (${{ front: 'front', mid: 'middle', back: 'rear' }[fz]})` : ''}</b></p>`));
@@ -207,19 +213,36 @@ function openNest() {
     icons(); list.scrollTop = top ? 0 : y;
   }
   growB.onclick = () => did(w.longer()); n.querySelectorAll('.tab').forEach(t => t.onclick = () => { tab = t.dataset.t; sfx('click'); fill(true); }); $('#x', n).onclick = () => closePanel();
-  openPanel(n, { tick: paint, onclose: save }); fill(true);
+  const step = (list, cur, d) => list[(list.indexOf(cur) + d + list.length) % list.length];
+  openPanel(n, { tick: paint, onclose: save, first: '.list .btn', back: () => closePanel(), tabStep: d => { tab = step(['body', 'family', 'mind', 'looks'], tab, d); sfx('click'); fill(true); refocus(); }, slotStep: d => { if (tab !== 'body') return; const L = slotsFor(w.sv.segs), order = ['mouth', 'head', ...L.filter(s => /^side/.test(s)), 'tail', ...L.filter(s => /^back/.test(s))]; slot = step(order, slot, d); sfx('click'); fill(true); refocus(); } }); fill(true);
+}
+
+// ---------- controller
+function padStep(dt) {
+  poll(dt); document.body.classList.toggle('pad', pad.on);
+  if (pad.gone) { padHold = act.hold = aim.on = false; if (state === 'play' && !panel) { pauseMenu(); return; } }
+  if (!pad.on) { if (padHold) padHold = act.hold = aim.on = false; return; }
+  if (Object.keys(pad.hit).length) wake();
+  if (panel) { padHold = false; menu(panel, dt, { move: () => sfx('click', .6), name: i => { i.value = NAMES[Math.random() * NAMES.length | 0]; sfx('click'); } }); return; }
+  if (state !== 'play') return; const H = pad.hit;
+  aim.touch = false; aim.on = pad.aiming; if (pad.aiming) { aim.x = pad.ax; aim.y = pad.ay; }
+  if (H[7]) padHold = true;
+  if (padHold && !pad.fire) { padHold = false; if (!opt.auto) { act.fire = true; act.auto = !pad.aiming; } }
+  act.hold = padHold; if (opt.auto && padHold && w.p.cd <= 0) { act.fire = true; act.auto = !pad.aiming; }
+  if (H[0] || H[6] || H[4]) act.dash = true; if (H[3] || H[5] || H[15]) swap(); if (H[14] && w.st.weapons.length > 1) { w.sv.weapon = (w.sv.weapon + w.st.weapons.length - 1) % w.st.weapons.length; sfx('click'); }
+  if (H[2]) context(); else if (H[12]) build(); else if (H[9]) pauseMenu();
 }
 
 // ---------- the loop
 let last = performance.now(), acc = 0, T = 0, slow = 0;
 function frame(now) {
-  requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000); last = now; T += dt;
+  requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000); last = now; T += dt; padStep(dt);
   if (state === 'play' && w) {
     if (!panel) {
       slow = slow * .98 + (dt > .03 ? 1 : 0) * .02; if (slow > .6 && !view.lowres && w.t > 6) { view.lowres = true; resize(); }
-      const k = (a, b) => (keys[a] || keys[b] ? 1 : 0); let mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); if (joy.on) { mx = joy.x; my = joy.y; }
+      const k = (a, b) => (keys[a] || keys[b] ? 1 : 0); let mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); if (joy.on) { mx = joy.x; my = joy.y; } else if (pad.on && (pad.mx || pad.my)) { mx = pad.mx; my = pad.my; }
       acc = Math.min(acc + dt, .06);
-      while (acc >= 1 / 60) { acc -= 1 / 60; const rapid = opt.auto && aim.on && act.hold; w.step(1 / 60, { mx, my, ax: aim.x, ay: aim.y, hold: act.hold && !opt.auto, fire: act.fire && !(opt.auto && !act.auto && aim.moved) || rapid && w.p.cd <= 0, auto: act.auto, dash: act.dash }); act.fire = act.dash = act.auto = false; }
+      while (acc >= 1 / 60) { acc -= 1 / 60; const rapid = opt.auto && aim.on && act.hold; w.step(1 / 60, { mx, my, ax: aim.x, ay: aim.y, hold: act.hold && !opt.auto, fire: act.fire && !(opt.auto && !act.auto && aim.moved && !pad.on) || rapid && w.p.cd <= 0, auto: act.auto, dash: act.dash }); act.fire = act.dash = act.auto = false; }
       events(); hudStep(); hintStep(dt); toastStep(dt); setMood(w.sv.stage, !!(w.boss && w.boss.awake > 0 && w.sv.growth >= 1)); if ((saveT += dt) > 12) { saveT = 0; save(); }
     }
     draw(w, panel ? 0 : dt, rui);

@@ -5,6 +5,7 @@ Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts
 - About 20 minutes to reach land, then about an hour of deeper, harder water, then endless tides.
 - Touch: left thumb swims, drag the right thumb to aim, let go to shoot, hold for a big shot. A quick tap shoots at the nearest enemy.
 - Keyboard and mouse: WASD, mouse, Space to dash, Q to change weapon, E for the nest, B to build a nest.
+- Controller: left stick swims, right stick aims, right trigger shoots (hold for a big shot), A or left trigger dashes, Y changes weapon, X opens the nest or swims on, D-pad up builds a nest, Menu pauses. All menus work with the controller too.
 - The game saves itself in the browser.
 
 `index.html`, `game.js` and `icon.svg` are the finished game. The code is in `src/`: `data.js` has all the body parts, creatures, waters and bosses to tune, `sim.js` the rules, `draw.js` the creatures, `render.js` the water, `main.js` the controls and menus.

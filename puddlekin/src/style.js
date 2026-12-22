@@ -37,6 +37,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe27a;outline-offse
 #toast{position:absolute;left:50%;top:max(17%,calc(100px + var(--st)));transform:translateX(-50%);width:min(88vw,520px);text-align:center;transition:opacity .3s}
 #toast h2{margin:0;font-size:clamp(20px,3.4vw,30px);font-weight:700;text-shadow:0 3px 0 #04182b,0 0 18px #04182b}
 #toast p{margin:4px 0 0;font-size:clamp(14px,2vw,17px);text-shadow:0 1px 4px #04182b,0 0 10px #04182b}
+[data-key]{overflow:visible}
+[data-key]::after{content:attr(data-key);position:absolute;top:-9px;right:-7px;min-width:25px;height:25px;padding:0 6px;border-radius:13px;background:#fff;color:#04182b;font-size:14px;line-height:25px;font-weight:700;text-align:center;text-shadow:none;box-shadow:0 1px 4px #0008}
+#pause,#cbtn,#bbtn{position:relative}#pause[data-key]::after{top:auto;bottom:-15px;right:auto;left:50%;transform:translateX(-50%);font-size:11px;height:19px;line-height:19px}
+.round i{border-radius:50%}
+.pad :focus{outline:4px solid #fff;outline-offset:3px;box-shadow:0 0 0 9px #ffd75e88}
+.pad canvas#c,.pad #ui{cursor:none}
 /* panels */
 .panel{position:absolute;inset:0;pointer-events:auto;background:#06233bd9;display:flex;flex-direction:column;padding:calc(10px + var(--st)) calc(12px + var(--sr)) calc(10px + var(--sb)) calc(12px + var(--sl))}
 .scroll{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:0}
