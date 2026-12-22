@@ -234,7 +234,7 @@ export class World {
       if (!ok && f.t > .3 && d < p.r + f.r * .6) { f.vx = -dx / d * 170 + p.vx * .4; f.vy = -dy / d * 170 + p.vy * .4; if (!(this.yuckT > this.t)) { this.yuckT = this.t + .9; this.say('yuck', { x: p.x, y: p.y - p.r, k: f.k }); } }   // wrong food bounces off
       if (ok && d < p.r + f.r) {
         if (f.k === 'dna') { this.give(f.v, f.x, f.y); this.grow(f.v * .2); this.say('orb'); }
-        else { this.sv.eaten++; const v = f.k === 'plant' ? 1 + st.plantX : 1.9; this.give(v, f.x, f.y); this.grow(f.k === 'meat' ? 1.45 : 1.55); p.hp = Math.min(st.maxHp, p.hp + st.maxHp * .012 + st.mealHeal * st.D); this.say('eat', { x: f.x, y: f.y, k: f.k }); }
+        else { this.sv.eaten++; const q = DIETS[this.sv.diet].meal || 1, v = (f.k === 'plant' ? 1 + st.plantX : 1.9) * q; this.give(v, f.x, f.y); this.grow((f.k === 'meat' ? 1.45 : 1.55) * q); p.hp = Math.min(st.maxHp, p.hp + (st.maxHp * .012 + st.mealHeal * st.D) * q); this.say('eat', { x: f.x, y: f.y, k: f.k }); }
         continue;
       }
       if (f.t > (f.k === 'plant' ? 90 : 60) || d > 1500) continue;

@@ -2,7 +2,7 @@
 export const DIETS = {
   herb: { n: 'Herbivore', icon: '🌿', d: 'Eats plants. Tougher skin and a bigger family.', food: ['plant'], hue: 130, mod: { hp: .3, brood: 2 }, start: { mouth: 'nibbler', side0: 'cilia' } },
   carn: { n: 'Carnivore', icon: '🍖', d: 'Eats meat. Faster, with stronger bites and shots.', food: ['meat'], hue: 350, mod: { spd: .12, dmg: .2, biteX: .5 }, start: { mouth: 'snapper', side0: 'cilia' } },
-  omni: { n: 'Omnivore', icon: '🍱', d: 'Eats everything, so food is always near. Body parts cost a bit more.', food: ['plant', 'meat'], hue: 265, mod: { cost: .15, pull: 20 }, start: { mouth: 'slurper', side0: 'cilia' } },
+  omni: { n: 'Omnivore', icon: '🍱', d: 'Eats everything, but each bite gives a quarter less. Body parts cost more.', food: ['plant', 'meat'], hue: 265, meal: .75, mod: { cost: .15 }, start: { mouth: 'slurper', side0: 'cilia' } },
 };
 
 // slot: where it can grow. t: water where it unlocks. c: DNA cost. s: what it changes. fit: best place along the sides.
