@@ -10,6 +10,7 @@ on:
       - "scripts/generate.mjs"
       - "descriptions.json"
       - "hidden.json"
+      - "extra.json"
       - "home/**"
       - ".github/workflows/update.yml"
 

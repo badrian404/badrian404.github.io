@@ -48,6 +48,14 @@ try {
   hidden = new Set();
 }
 
+// Pages that live inside another project (name -> address), such as blipscope/drive.
+let extra = {};
+try {
+  extra = JSON.parse(readFileSync(join(ROOT, "extra.json"), "utf8"));
+} catch {
+  extra = {};
+}
+
 // Optional artwork: home/icons/<name>.svg (logo) and home/shots/<name>.webp (800x500 screenshot).
 // A site without them still gets a card, with its first letter as the logo.
 function art(dir, name, ext) {
@@ -206,6 +214,10 @@ async function main() {
       url: `https://${SELF}/${entry.name}/`,
       description: overrides[entry.name] || "A published site — no description yet.",
     });
+  }
+  for (const [name, url] of Object.entries(extra)) {
+    if (hidden.has(name)) continue;
+    sites.push({ name, title: name, url, description: overrides[name] || "A published site — no description yet." });
   }
   sites.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
   writeFileSync(join(ROOT, "index.html"), render(sites));
