@@ -1,0 +1,13 @@
+# Puddlekin
+
+Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts, build nests, raise young and grow into a real animal. Works on phones, tablets and computers.
+
+- About 20 minutes to reach land, then about an hour of deeper, harder water, then endless tides.
+- Touch: left thumb swims, drag the right thumb to aim, let go to shoot, hold for a big shot. A quick tap shoots at the nearest enemy.
+- Keyboard and mouse: WASD, mouse, Space to dash, Q to change weapon, E for the nest, B to build a nest.
+- The game saves itself in the browser.
+
+`index.html`, `game.js` and `icon.svg` are the finished game. The code is in `src/`: `data.js` has all the body parts, creatures, waters and bosses to tune, `sim.js` the rules, `draw.js` the creatures, `render.js` the water, `main.js` the controls and menus.
+`node test/bot.mjs omni 1` lets a bot play the whole game and prints how long each water takes. `game.js` is made from `src/` with esbuild.
+
+Font: Fredoka (SIL Open Font License, see `src/FONT-LICENSE.txt`). Sounds: ZzFX (MIT).
