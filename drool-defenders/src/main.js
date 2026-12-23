@@ -8,9 +8,10 @@ import * as audio from './audio.js';
 // The page is always at least 1280 x 720 and grows wider or taller to fill any screen. The board stretches with it.
 const INK = '#3a0d2a', MW = 1280, MH = 720;
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d'), notch = document.getElementById('notch');
-let W, H, K = 1, S = 1, ROT = false, SW = 1, PX, PY, PW, PH, SL, SR, X0, Y0, CW, CH, Z, OX, OY, backdrop = null, backFor = -1, cuts = new Map();
+const VERSION = '1.3'; // shown on the title screen; also change ?v= in index.html so browsers fetch the new game
+let seen = '', W, H, K = 1, S = 1, ROT = false, SW = 1, PX, PY, PW, PH, SL, SR, X0, Y0, CW, CH, Z, OX, OY, backdrop = null, backFor = -1, cuts = new Map();
 function resize() {
-  let w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); const dpr = devicePixelRatio || 1; SW = w;
+  const full = notch.getBoundingClientRect(); let w = Math.max(1, full.width), h = Math.max(1, full.height); seen = full.width + 'x' + full.height + '@' + devicePixelRatio; const dpr = devicePixelRatio || 1; SW = w;
   ROT = h > w * 1.1 && (w < 600 || matchMedia('(pointer: coarse)').matches); // phone held upright: lay the game on its side so it still fills the screen
   if (ROT) [w, h] = [h, w]; canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; canvas.style.transform = ROT ? `translateX(${SW}px) rotate(90deg)` : ''; S = Math.min(w / MW, h / MH); W = w / S; H = h / S;
   K = Math.max(.5, Math.min(2, S * dpr)); canvas.width = Math.round(W * K); canvas.height = Math.round(H * K);
@@ -18,7 +19,9 @@ function resize() {
   PW = Math.min(W, 2700); PH = Math.min(H, 960); PX = (W - PW) / 2; PY = (H - PH) / 2; // the part we play in: nearly always the whole screen
   X0 = PX + SL + 140; Y0 = PY + 98; CW = (PW - SL - SR - 155) / 9; CH = (PH - 110) / 5; Z = Math.min(CH / 122, CW / 125 * 1.15); OX = (W - MW) / 2; OY = (H - MH) / 2; backdrop = null; cuts.clear();
 }
-addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
+addEventListener('resize', resize); resize();
+// Some browsers forget to say that the window changed, so also look for ourselves.
+setInterval(() => { const f = notch.getBoundingClientRect(); if (f.width && f.width + 'x' + f.height + '@' + devicePixelRatio !== seen) resize(); }, 250);
 const img = {}; let loaded = 0; const names = Object.keys(SHEETS);
 const load = (k, src) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => { img[k] = i; loaded++; }); }; i.src = src; };
 load('board', boardUrl); for (const k of names) load(k, SHEETS[k]); const ready = () => loaded === names.length + 1;
@@ -286,7 +289,7 @@ function drawTitle() {
   const far = Math.max(0, OX - 40), L = -far + SL, E = far - SR;
   sprite('gland', t % 5 < .3 ? 6 : loop(4, 4), 130 + L, 520, 270); sprite('shield', loop(2, 1), 440 + L, 640, 260); sprite('molar', s < .2 ? 6 : loop(4, 5), 285 + L, 640, 290); sprite('ray', t % 3 < .3 ? 6 : loop(4, 4, 1), 60 + L, 690, 250); sprite('fairy', loop(4, 12), 620 + L * .4, 655, 250, { lift: 16 + Math.sin(t * 3) * 10 });
   sprite('gumball', loop(6, 8), 1085 + E, 470, 220); sprite('cane', loop(6, 8, 2), 1210 + E, 560, 290); sprite('bear', s > .5 && s < .65 ? 8 : loop(6, 8), 850 + E * .5 + Math.sin(t) * 10, 640, 290); for (const i of [2, 1]) sprite('germb', loop(4, 8, i), 1010 + E + i * 62, 670, 190); sprite('germ', loop(6, 9), 1010 + E, 670, 220);
-  if (s < .5) ell(360 + L + s * (900 + (E - L)), 560, 22, 22, 'rgba(190,240,255,.7)', 4, '#fff'); button('PLAY', 640 - 130, 330, 260, 96, () => go('map'), '#ff5c8a', 58); cornerMute();
+  if (s < .5) ell(360 + L + s * (900 + (E - L)), 560, 22, 22, 'rgba(190,240,255,.7)', 4, '#fff'); button('PLAY', 640 - 130, 330, 260, 96, () => go('map'), '#ff5c8a', 58); cornerMute(); shift(PX - OX + SL, OY - PY, () => text('v' + VERSION, 16, 704, 16, '#ffd7e2', 'left', 3));
 }
 const open = i => i === 0 || save.stars[i - 1] > 0, FACE = ['bear', 'gumball', 'toffee', 'rred', 'jaw0'], MAPC = ['#ff9db4', '#8fd0ff', '#ffc76a', '#c9a0ff', '#ff6f7f'];
 function drawMap() {
