@@ -49,7 +49,7 @@ body.pad kbd,#help kbd{display:inline-block}body.pad #cam{display:none}
 /* the Deck has a small, sharp screen, so the panels are drawn larger */
 body.pad.deck :is(#top,#bot,#bp,#toast){zoom:1.22}body.pad.deck kbd{font-size:15px}
 body.pad .pf,body.pad .ov button:focus{outline:4px solid #fff;outline-offset:2px}
-#map{position:fixed;left:10px;top:118px;width:150px;height:150px;border-radius:12px;border:3px solid var(--plum);touch-action:none;cursor:pointer}@media(max-width:620px){#map{width:112px;height:112px}body.b #map{width:78px;height:78px}}@media(max-height:520px){#map{width:90px;height:90px}}
+#ver{color:var(--dim);font-size:15px;margin-top:6px}#upd{position:fixed;z-index:9;top:12px;left:50%;transform:translateX(-50%);background:#f0b95b;color:#33200a;width:max-content;max-width:94vw;box-shadow:0 0 0 4px #2b1a35}#map{position:fixed;left:10px;top:118px;width:150px;height:150px;border-radius:12px;border:3px solid var(--plum);touch-action:none;cursor:pointer}@media(max-width:620px){#map{width:112px;height:112px}body.b #map{width:78px;height:78px}}@media(max-height:520px){#map{width:90px;height:90px}}
 #ret{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #2b1a3599,inset 0 0 0 2px #2b1a3599;pointer-events:none;display:none}
 #ret::after{content:"";position:absolute;inset:11px;border-radius:50%;background:#fff}body.pad #ret.s{display:block}
 #ph{display:none;flex-wrap:wrap;gap:6px 14px;font-size:15px;margin-top:8px}body.pad #ph{display:flex}body.pad #acts{display:none}#ph kbd{margin-right:5px}
@@ -94,7 +94,8 @@ body.pad .pf,body.pad .ov button:focus{outline:4px solid #fff;outline-offset:2px
  <div id="acts"><button id="qty">Place 1</button><button id="mv">Move</button><button id="rm">Remove</button><button id="un">Undo</button><button id="done">Done</button></div>
  <div id="ph"></div>
 </div></div>
-<div class="ov" id="start"><h1>Mendstone</h1><p>Rule open land. Cut forests, plough fields, dig mines and raise your own walls, then defend what you built. When walls break, amethyst pulls the stones back into place.</p><div class="seg" id="seg" role="group" aria-label="Difficulty"></div><p id="dd"></p><button id="play">New kingdom</button><button id="cont" hidden style="background:#f0b95b;color:#33200a;margin-top:10px">Continue</button><a href="siege.html">Play the first version, Siege</a></div>
+<div class="ov" id="start"><h1>Mendstone</h1><p>Rule open land. Cut forests, plough fields, dig mines and raise your own walls, then defend what you built. When walls break, amethyst pulls the stones back into place.</p><div class="seg" id="seg" role="group" aria-label="Difficulty"></div><p id="dd"></p><button id="play">New kingdom</button><button id="cont" hidden style="background:#f0b95b;color:#33200a;margin-top:10px">Continue</button><a href="siege.html">Play the first version, Siege</a><small id="ver"></small></div>
+<button id="upd" hidden>A new version is ready. Tap to refresh</button>
 <div class="ov" id="pick" hidden style="justify-content:center;background:#2b1a35cc"><h2 id="pt">Wave held</h2><div id="ps" style="margin-top:8px"></div><div id="cards"></div></div>
 <div class="ov" id="help" hidden style="justify-content:safe center;background:#2b1a35f2"><h2>Controller</h2><div id="keys"></div><button id="hx">Back to the game</button><button id="hk" style="background:var(--plum2);font-size:18px;min-height:48px;margin-top:10px">Button names: Automatic</button></div>
 <div class="ov" id="vil" hidden style="justify-content:center;background:#2b1a35cc"><h2 id="vt"></h2><p id="vp"></p><button id="vg"></button><button id="vx" style="background:var(--plum2);font-size:18px;min-height:52px;margin-top:10px">Not now</button></div>
@@ -669,6 +670,8 @@ const damaged=()=>B.filter(lost).length;
 function repairAll(){if(G.attack)return'Repairs wait until the attack is over. Heal the wall instead.';const n=damaged();if(!n)return'The walls are in good shape.';const p=pay({stone:Math.ceil(n/2)});if(p)return`${p} Repairs need ${Math.ceil(n/2)} stone.`;for(const b of B)if(lost(b))mend(b);changed();layout();resit();chime();return`${n} stones are back in place.`}
 /* ---------- save and load ---------- */
 const KEY='mendstone-realm',RES=['wood','stone','food','gold','shards'],KEEPS=['pop','tax','ration','keep','ups','healed','wave','next','day','dayT','diff','seed','cut','sides','won'];
+/* on loading, a soldier whose place is taken stands as near to it as he can */
+function settle(k,x,z,hi){if(!post(k,x,z,hi,1))return;for(let r=0;r<=40;r+=2)for(let i=0,n=r?r*4:1;i<n;i++)if(!post(k,x+Math.cos(i/n*6.283)*r,z+Math.sin(i/n*6.283)*r,0,1))return}
 const pack=()=>({v:2,...Object.fromEntries([...RES,...KEEPS].map(k=>[k,G[k]])),ppl:units.filter(u=>u.k==='vil'&&!u.dead).length,marks:trees.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),deps:deps.map(d=>d.left),lords:G.lords.map(l=>({alive:l.alive,mine:l.mine,hp:l.hp,gold:Math.round(l.gold),stage:l.stage})),vills:G.vills.map(v=>v.own),w:structs.filter(o=>!o.own).map(o=>[o.t,o.i,o.j,o.stones.map(b=>lost(b)?1:0).join('')]),bl:G.bl.map(b=>[b.k,b.i,b.j,Math.round(b.hp*10)/10]),gr:gnd.filter(Boolean).map(g=>[g.k,g.id,(g.water?1:0)+(g.bridge?2:0)+(g.v?4:0),Math.round((g.g||0)*100)/100]),army:G.army.map(a=>[a.k,+a.x.toFixed(1),+a.z.toFixed(1),a.hi?1:0]),mage:[mage.post.x,mage.post.z,mage.post.hi?1:0]});
 let saved=null,saveT=0;const save=()=>{if(G.mode!=='play'||G.attack)return;saved=pack();try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}},wipe=()=>{saved=null;try{localStorage.removeItem(KEY)}catch(e){}};
 /* ---------- attacks ---------- */
@@ -687,12 +690,12 @@ function over(win,all){shut();setAim(false);G.mode='end';$('et').textContent=all
 function ring_(v){G.bell=v;$('mt').textContent=v?'All clear':'Ring bell';$('mine').classList.toggle('on',v);mapVer++;fieldsDirty=true;drawGround();[523,523].forEach((f,i)=>tone(f,1.2,.12,i*.45,'triangle'))}
 /* saves from when the world was 61 squares wide */
 function older(s){if(!s||s.v>1)return s;const O=HC-30,q=k=>k%61+O+((k/61|0)+O)*N;return{...s,v:2,cut:s.cut.map(q),marks:s.marks.map(q),w:s.w.map(([k,i,j,m])=>[k,i+O,j+O,m]),bl:s.bl.map(([k,i,j,h])=>[k,i+O,j+O,h]),gr:s.gr.map(([k,c,f,g])=>[k,q(c),f,g]),sides:[]}}
-function reset(s){s=older(s);shut();parts.forEach(q=>q.t=Math.min(q.t,.01));paused=false;speed=1;for(const u of units)gone(u);units=[];shots.forEach(q=>sc.remove(q.m));shots=[];drops.forEach(q=>sc.remove(q.m));drops=[];clearRivals();for(const b of G.bl){sc.remove(b.m);if(b.bow)sc.remove(b.bow)}for(const o of structs.slice())unmake(o);structs=[];B.length=0;free.length=0;wall.count=0;pile.fill(0);falling.length=0;rise.L.length=0;undo=[];
+function reset(s){const grew=s&&!(s.v>1);s=older(s);shut();parts.forEach(q=>q.t=Math.min(q.t,.01));paused=false;speed=1;for(const u of units)gone(u);units=[];shots.forEach(q=>sc.remove(q.m));shots=[];drops.forEach(q=>sc.remove(q.m));drops=[];clearRivals();for(const b of G.bl){sc.remove(b.m);if(b.bow)sc.remove(b.bow)}for(const o of structs.slice())unmake(o);structs=[];B.length=0;free.length=0;wall.count=0;pile.fill(0);falling.length=0;rise.L.length=0;undo=[];
  G=fresh(s&&s.seed||(Math.random()*1e9|0),s&&s.diff||diff);const cut=s&&s.cut;if(s)for(const k of[...RES,...KEEPS])if(k!=='cut'&&s[k]!==undefined)G[k]=s[k];grow(G.seed,cut);navOK=false;layout();sites.forEach((q,i)=>foundLord(q,i,s&&s.lords&&s.lords[i]));spots.forEach((q,i)=>foundVill(q,i,s&&s.vills?s.vills[i]:null));
  if(s){(s.deps||[]).forEach((v,i)=>{if(deps[i])deps[i].left=v});const M=new Set(s.marks);trees.forEach(t=>t.mark=M.has(t.id));drawMarks();for(const[k,i,j,m]of s.w){const o=k==='tower'?makeTower(i,j):makeWall(k,i,j);o.stones.forEach((b,q)=>{if(m[q]==='1'){b.st=GONE;sync(b)}})}for(const[k,c,f,g]of s.gr){const q={k,id:c,water:!!(f&1),bridge:!!(f&2),v:f&4?1:0,g,hp:(T.item[k]||{}).hp||0};gnd[c]=q;if(k==='field')G.fields.push(q)}for(const b of s.bl)addBuild(...b)}
  layout();drawGround();for(let i=0;i<(s?s.ppl:T.startPeople);i++)villager(R(-4,4),R(5.4,8));
- if(s){for(const[k,x,z,hi]of s.army)post(k,x,z,hi,1);const m=s.mage;Object.assign(mage.post,{x:m[0],z:m[1],hi:!!m[2]})}else{Object.assign(mage.post,{x:2.5,z:7.5,hi:false});post('archer',-3,9,0,1);post('archer',3,9.5,0,1);pickSides();G.next=G.diff==='calm'?1e9:mode().first}
- if(!G.sides.length)pickSides();mage.away=false;mage.slot=null;goPost();navigate();assign();$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=$('map').hidden=false;$('mt').textContent='Ring bell';$('mine').classList.remove('on');G.mode='play';Object.assign(C,{x:0,z:3,yaw:.5,pitch:.72});fit();save()}
+ if(s){for(const q of s.army)settle(...q);const m=s.mage;Object.assign(mage.post,{x:m[0],z:m[1],hi:!!m[2]})}else{Object.assign(mage.post,{x:2.5,z:7.5,hi:false});post('archer',-3,9,0,1);post('archer',3,9.5,0,1);pickSides();G.next=G.diff==='calm'?1e9:mode().first}
+ if(!G.sides.length)pickSides();mage.away=false;mage.slot=null;goPost();navigate();assign();$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=$('map').hidden=false;$('mt').textContent='Ring bell';$('mine').classList.remove('on');G.mode='play';Object.assign(C,{x:0,z:3,yaw:.5,pitch:.72});fit();if(grew){C.d=190;toast('Your kingdom is now part of a much larger world. Rival castles and villages are on the map.',9)}save()}
 const fresh=(seed,d)=>({mode:'title',...T.start,pop:T.startPop,tax:1,ration:2,keep:100,ups:{},healed:0,magic:0,lost:0,wave:0,next:1e9,attack:false,spawn:[],t:0,quiet:0,sides:[],bell:false,army:[],lords:[],vills:[],bl:[],fields:[],cut:[],seed,diff:d,cast:null,time:0,dayT:0,day:1,won:false});
 /* what to do next, for a new ruler */
 const TIPS=[['Place a Woodcutter by the forest. (Build, Land)',()=>count('wood')],['Place a Farmhouse on open ground. (Build, Land)',()=>count('farm')],['Drag out some Farmland beside it. (Build, Land)',()=>G.fields.length>5],['Place a Quarry on grey rocks. (Build, Land)',()=>count('quarry')],['Build a House, so more people come. (Build, Town)',()=>count('house')],['Draw a wall around the keep. (Build, Walls)',()=>structs.filter(o=>o.t!=='tower'&&!o.own).length>20],['Add a Gate so your people can get out. (Build, Walls)',()=>structs.some(o=>o.t==='gate'&&!o.own)],['Post archers on a wall or tower. (Build, Army)',()=>G.army.some(a=>a.hi)],['Win over a village: tap one on the map, then tap its houses.',()=>G.vills.some(v=>v.own==='me')]];
@@ -866,6 +869,11 @@ function minimap(dt){if((mapT-=dt)>0)return;mapT=.3;const S=mc.width,k=S/N,q=v=>
 const mapGo=e=>{const r=mc.getBoundingClientRect();C.x=clamp(((e.clientX-r.left)/r.width-.5)*2*ED,-118,118);C.z=clamp(((e.clientY-r.top)/r.height-.5)*2*ED,-118,118);mapT=0};
 mc.addEventListener('pointerdown',e=>{e.preventDefault();try{mc.setPointerCapture(e.pointerId)}catch(_){}mapGo(e)});mc.addEventListener('pointermove',e=>{if(e.buttons)mapGo(e)});
 const vClose=()=>{$('vil').hidden=true;paused=wasP};$('vx').onclick=vClose;$('vg').onclick=()=>{const p=pay(GIFT);if(p)return;setVill(vAsk,'me');vClose()};
+/* ---------- new versions: browsers can keep an old copy for a while, so the game looks for a newer one itself ---------- */
+const VERSION='Dec 23, 12:29 PM';
+$('ver').textContent=`Version of ${VERSION}`;let checked=0;
+async function newer(){if(Date.now()-checked<60000||!/^https?:/.test(location.protocol))return;checked=Date.now();try{const t=await(await fetch(location.pathname,{cache:'reload'})).text(),m=t.match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('upd').hidden=false}catch(e){}}
+$('upd').onclick=()=>{save();location.reload()};newer();setInterval(newer,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
 
 /* ---------- game controller ---------- */
 /* standard layout: 0 bottom, 1 right, 2 left, 3 top, 4/5 shoulders, 6/7 triggers, 8 view, 9 menu, 10/11 sticks, 12-15 d-pad */
@@ -956,7 +964,7 @@ function pads(dt){let g=null;const all=navigator.getGamepads?[...navigator.getGa
  if(building||aiming)holdGo=0;$('gh').style.width=clamp(holdGo/.8,0,1)*100+'%';
  if(shake>lastShake+.12&&!paused)rumble(Math.min(1,shake*1.4),160);lastShake=shake;prev=now}
 
-G=fresh(Math.random()*1e9|0,'normal');grow(G.seed);drawGround();layout();view();fit();C.d=84;addEventListener('resize',view);
+G=fresh(Math.random()*1e9|0,'normal');grow(G.seed);drawGround();layout();sites.forEach((q,i)=>foundLord(q,i));spots.forEach((q,i)=>foundVill(q,i));layout();view();fit();Object.assign(C,{d:innerWidth<innerHeight?190:165,pitch:.5});addEventListener('resize',view);
 let lt=0,stop=false;
 function frame(t){if(stop)return;requestAnimationFrame(frame);const dt=Math.min(.05,(t-lt)/1000||0);lt=t;
  pads(dt);
