@@ -128,3 +128,9 @@ fieldset .fine { margin: 2px 0 0; } .range { display: grid; grid-template-column
 }
 @media (max-height: 760px) and (min-height: 501px) and (min-aspect-ratio: 1/1) { .cheat { display: none; } .next canvas:nth-of-type(3) { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- game controller: a clear highlight, and button names on the panels ---- */
+.pad button:focus, .pad input:focus { outline: 4px solid #fff; outline-offset: 3px; }
+.pad .big:focus { clip-path: none; }
+.pad fieldset input:focus + span { outline: 4px solid #fff; outline-offset: 2px; }
+.pad #coachSkip::before { content: attr(data-pad); margin-right: 8px; padding: 1px 8px; background: var(--gold); color: #14051f; font-weight: 700; display: inline-block; }

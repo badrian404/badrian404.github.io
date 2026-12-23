@@ -6,7 +6,7 @@ left edge goes in, in one breath, and it goes there.
 **Play:** https://badrian404.github.io/voxfall/
 
 Built for Chrome, Edge, Firefox and Safari on Mac, Windows and Android. It can be installed as an app from
-the browser menu and then opens offline. Keys and touch work too.
+the browser menu and then opens offline. Keys, touch, and Xbox and PS4 controllers work too.
 
 ## What you can say
 
@@ -46,6 +46,18 @@ Some gaps have a ledge over them, so nothing can drop straight in. Land the bloc
 - A block tucked under a ledge earns 50 points times the level and a little perk charge.
 - With keys, the arrows still move a block for a moment after it lands. With touch, keep dragging.
 
+## Controller
+
+| Xbox | PS4 | What it does |
+| --- | --- | --- |
+| D-pad or left stick | D-pad or left stick | Move; down speeds up |
+| A, B | ✕, ○ | Turn, turn back |
+| D-pad up or RT | D-pad up or R2 | Slam |
+| LB | L1 | Hold |
+| X, Y, RB | □, △, R1 | Perks 1, 2, 3 |
+| View | Share | Microphone on or off |
+| Menu | Options | Pause |
+
 ## How the pace works
 
 - The fall time per block comes from how long you usually take to call one, then tightens with each level.
@@ -67,7 +79,8 @@ browser's recogniser instead, which may send audio to the browser's maker.
 - `js/lang.js` every spoken word and every text, per language
 - `js/voice.js` microphone and recognisers
 - `js/render.js`, `js/sound.js` city, blocks, effects; synthesised music
-- `js/main.js` screens, keys, touch, warm-up
+- `js/main.js` screens, keys, controller, touch, warm-up
+- `js/pad.js` reads Xbox and PS4 controllers and moves through menus (same file as in Sprocketville)
 - `voice/` recogniser and its trimmed models. `words-*.fst` is the word list on its own, used to upgrade a pack
   that a player already has when only the words changed (`from` and `patch` in `js/lang.js`)
 - `tests/` run with `node --test voxfall/tests/*.mjs`

@@ -4,6 +4,7 @@ import * as W from './world.js';
 import { initRender, redrawAll, draw } from './render.js';
 import { update, resetAgents, startDisaster } from './agents.js';
 import { initInput, clampCam, edgePan, refreshPreview } from './input.js';
+import { initPad, tickPad } from './padplay.js';
 import { initUI, tickUI, setTool, inspect, toast, advisor, openTitle, loadSettings, doUndo } from './ui.js';
 
 const SAVE_KEY = 'sprocketville-save-v1';
@@ -87,6 +88,7 @@ function boot() {
     onCanvasDown: () => {},
     onBuilt: () => {},
   });
+  initPad(cv);
   // A living background map behind the title screen.
   let bg = null;
   if (api.hasSave()) { try { bg = W.deserialize(localStorage.getItem(SAVE_KEY)); } catch (e) { bg = null; } }
@@ -105,6 +107,7 @@ const SIM_RATE = [0, 1, 2, 4];
 const VIS_RATE = [0, 1, 1.35, 1.7];
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  tickPad(dt);
   const sp = G.started ? G.speed : 1;
   if (G.started && sp > 0) {
     simAcc += dt * SIM_RATE[sp];

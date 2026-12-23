@@ -4,6 +4,8 @@ import { Commander } from './commander.js';
 import { View, LOOK, COLOR } from './render.js';
 import { Sound } from './sound.js';
 import { Voice, canDevice, canBrowser } from './voice.js';
+import * as P from './pad.js';
+import { pad, label } from './pad.js';
 import { bestMove, phraseFor } from './bot.js';
 
 const $ = (id) => document.getElementById(id);
@@ -48,7 +50,7 @@ function translate() {
   document.querySelectorAll('[data-tl]').forEach((e) => e.setAttribute('aria-label', pick(e.dataset.tl)));
   const other = Object.keys(LANGS).find((l) => l !== lang);
   $('langBtn').textContent = LANGS[other]; $('langBtn').lang = other; $('langBtn').onclick = () => speak(other);
-  guide(); packNote(); cheat(); drawPerks(); if (game) $('best').textContent = past.best ? T.best(num(past.best)) : '';
+  padText(); guide(); packNote(); cheat(); drawPerks(); if (game) $('best').textContent = past.best ? T.best(num(past.best)) : '';
 }
 function speak(l) { // chosen by hand, so remember it
   const was = voice.state !== 'off' && voice.state !== 'error';
@@ -140,7 +142,7 @@ function begin() {
 function start() {
   overAt = 0; cmd.setGame(game); view.clearFx(); theme(false); said = ''; notice = null;
   show('play'); drawPerks(); cheat();
-  tell(voice.on ? T.startVoice : touch ? T.startTouch : T.startKeys, 7000);
+  tell(voice.on ? T.startVoice : pad.on ? T.startPad(label) : touch ? T.startTouch : T.startKeys, 7000);
   sound.unlock(); sound.play(game.district, 1); awake(true);
 }
 function pause() { if (mode !== 'play') return; show('paused'); sound.halt(); awake(false); }
@@ -211,14 +213,14 @@ function drawPerks(fresh) {
     if (id) b.style.setProperty('--c', PC[id]);
     b.disabled = !id; b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id || 'none']}</svg><span><strong></strong><small></small></span>`;
     b.querySelector('strong').textContent = id ? T.perk[id].name : T.empty;
-    b.querySelector('small').textContent = id ? (voice.on ? T.sayPerk(T.perk[id].say) : touch ? T.tapPerk : T.pressPerk('QWE'[i])) : T.clearLines;
+    b.querySelector('small').textContent = id ? (voice.on ? T.sayPerk(T.perk[id].say) : pad.on ? T.pressPad(label(PERK_BTN[i])) : touch ? T.tapPerk : T.pressPerk('QWE'[i])) : T.clearLines;
     if (id) { b.title = T.perk[id].what; b.onclick = () => perk(i); }
     box.append(b);
   }
 }
 function perk(i) { if (mode === 'play' && game.perks[i] && !game.usePerk(game.perks[i])) sound.fxPlay('no'); }
 function cheat() {
-  const rows = voice.on ? T.cheatVoice : T.cheatKeys;
+  const rows = voice.on ? T.cheatVoice : pad.on ? T.cheatPad(label) : T.cheatKeys;
   $('cheat').innerHTML = rows.map(([a, b]) => `<p><b>${a}</b>${b}</p>`).join('');
 }
 function packNote() { $('packNote').textContent = !canDevice && !canBrowser ? T.packNone : set.engine !== 'device' ? T.packBrowser : past.packs[lang] ? T.packHave : T.packFirst(WORDS[lang].mb); }
@@ -234,7 +236,7 @@ function panels() {
   // the strip: what it heard, or what to do
   const now = performance.now(), el = $('heard'), fresh = said && now - saidAt < 1500 && voice.on;
   if (notice && now > notice.until) notice = null;
-  const text = fresh && !notice?.bad ? said : notice ? notice.text : voice.on ? (voice.lagged ? T.lagging : T.listening) : touch ? T.tapMic : T.pressM;
+  const text = fresh && !notice?.bad ? said : notice ? notice.text : voice.on ? (voice.lagged ? T.lagging : T.listening) : pad.on ? T.padMic(label(P.VIEW)) : touch ? T.tapMic : T.pressM;
   put('heard', text); el.className = fresh && !notice?.bad ? 'said' : notice?.bad ? 'bad' : '';
   scope();
 }
@@ -261,7 +263,7 @@ function events() {
     if (!loud) continue;
     if (coach) coachEvent(e);
     if (game !== g) return;
-    const buzz = (n) => { if (set.fxmode !== 'calm') try { navigator.vibrate?.(n); } catch {} };
+    const buzz = (n) => { if (set.fxmode !== 'calm') { try { navigator.vibrate?.(n); } catch {} const ms = [].concat(n).reduce((a, b) => a + b); P.rumble(Math.min(1, ms / 110), Math.min(1, ms / 60), ms + 30); } };
     if (e.t === 'slide') sound.fxPlay('rotate');
     if (e.t === 'tuck') { sound.fxPlay('flow', { n: 6 }); buzz(20); past.tucks++; store.set('past', past); }
     if (e.t === 'clear') { sound.fxPlay(e.kind === 'buster' ? 'buster' : e.n === 4 ? 'quad' : 'clear', e); if (e.n === 4) sound.fxPlay('clear', e); buzz(e.n === 4 ? [40, 30, 90] : 25 + e.n * 12); }
@@ -282,6 +284,7 @@ let last = performance.now(), das = null;
 function tick(now) {
   requestAnimationFrame(tick);
   const raw = now - last, dt = Math.min(raw, 60); last = now;
+  padStep(dt);
   const live = mode === 'play' || mode === 'title' || mode === 'loading';
   if (live) {
     if (mode === 'play') { game.speaking = voice.on && (voice.loud || cmd.u.live); sound.setDuck(voice.on ? (cmd.u.live ? 0.25 : 0.55) : 1); repeat(dt); cmd.tick(dt); } else runBot(dt);
@@ -319,6 +322,44 @@ function press(k) {
   else if (k === 'slam') { if (game.state === 'play' && !coach) game.hardDrop(); } else if (k === 'hold') { if (!coach && !game.holdPiece()) sound.fxPlay('no'); } else perk(+k[1]);
 }
 function repeat(dt) { if (das && (das.t -= dt) <= 0) { das.t = 38; game.move(das.k === 'l' ? -1 : 1); } }
+
+// ------------------------------------------------------------------ Xbox and PS4 controllers
+const PERK_BTN = [P.X, P.Y, P.RB];
+function padText() { // whatever names a key or a button, for the device in hand
+  document.body.classList.toggle('pad', pad.on);
+  $('goKeys').textContent = pad.on ? T.goPad : T.goKeys; $('loadKeys').textContent = pad.on ? T.loadPad : T.loadKeys;
+  for (const [id, b] of [['holdBtn', P.LB], ['mic', P.VIEW], ['pauseBtn', P.MENU], ['coachSkip', P.Y]]) $(id).dataset.pad = label(b);
+}
+function padStep(dt) {
+  P.poll();
+  if (pad.changed) { padText(); cheat(); drawPerks(); }
+  if (pad.lost) { if (game) game.soft = false; das = null; pause(); return; }
+  if (!pad.on) return;
+  if (Object.keys(pad.hit).length) sound.unlock();
+  const dlg = document.querySelector('dialog[open]');
+  if (dlg || mode !== 'play') return padMenu(dlg, dt / 1000);
+  const h = pad.hit, side = pad.held[P.LEFT] || pad.lx < -0.55 ? 'l' : pad.held[P.RIGHT] || pad.lx > 0.55 ? 'r' : '', down = pad.held[P.DOWN] || (pad.ly > 0.65 && !side);
+  if (h[P.MENU]) return pause();
+  if (h[P.VIEW]) toggleMic();
+  if (coach && h[P.Y]) return endWarmup();
+  if (side !== padWas.side) { padWas.side = side; das = side ? { k: side, t: 170 } : null; if (side) press(side); }
+  if (down !== padWas.down) { padWas.down = down; if (down) press('d'); else game.soft = false; }
+  if (h[P.A]) press('cw'); if (h[P.B]) press('ccw'); if (h[P.LB]) press('hold');
+  if (h[P.UP] || h[P.RT]) press('slam');
+  PERK_BTN.forEach((b, i) => { if (h[b]) press('p' + i); });
+}
+const padWas = { side: '', down: false };
+function padMenu(dlg, dt) {
+  das = null; padWas.side = ''; padWas.down = false;
+  const root = dlg || $(mode); if (!root) return;
+  P.menu(root, dt, { first: dlg ? 'input:checked,[data-close]' : pad.on && mode === 'title' ? '#goKeys' : '.big', moved: () => sound.fxPlay('move') });
+  if (pad.hit[P.B]) { if (dlg) dlg.close(); else if (mode === 'paused') resume(); else if (mode === 'over' || mode === 'loading') $('quit').click(); }
+  else if (pad.hit[P.MENU] && !dlg && mode === 'paused') resume();
+}
+for (const t of ['pointerdown', 'pointermove', 'keydown']) addEventListener(t, (e) => {
+  if (!pad.on || !e.isTrusted || (t === 'pointermove' && !e.movementX && !e.movementY)) return;
+  P.release(); das = null; padWas.side = ''; padWas.down = false; if (game) game.soft = false; padText(); cheat(); drawPerks();
+}, true);
 
 // ------------------------------------------------------------------ touch and mouse on the well
 let grip = null;

@@ -7,6 +7,7 @@ import { confettiBurst, worldToScreen } from './render.js';
 import { startDisaster, floatText } from './agents.js';
 import { zoomAt } from './input.js';
 import { fmtMoney, pick } from './util.js';
+import { pad, label, A } from './pad.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -198,6 +199,16 @@ export function setTool(id) {
   $('#app').classList.toggle('building', id !== 'look');
 }
 
+// The next tool along the toolbar, for a controller's shoulder buttons. Groups give the one last used.
+export function stepTool(d) {
+  const list = TOOLS.filter((t) => t.group !== 'disaster');
+  let i = list.findIndex((t) => t.id === G.tool || (t.items && t.items.includes(G.tool)));
+  const t = list[(i + d + list.length) % list.length], id = t.id || groupSel[t.group];
+  closeTray(); SFX.tab(); setTool(id);
+  document.querySelector(`#tools .tool[data-id="${t.id || t.group}"]`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  hint(t.group ? `${SUB[id].name}: ${SUB[id].tip}` : `${t.name}: ${t.tip}`);
+}
+
 function openTray(t, btn) {
   openGroup = t.group;
   const tray = $('#tray');
@@ -227,15 +238,22 @@ function openTray(t, btn) {
   else { tray.style.left = (r.right + 10) + 'px'; tray.style.right = ''; tray.style.bottom = ''; tray.style.top = Math.max(8, Math.min(r.top, window.innerHeight - tray.offsetHeight - 8)) + 'px'; }
   for (const b of document.querySelectorAll('#tools .tool')) b.classList.toggle('open', b.dataset.id === t.group);
 }
-function closeTray() { openGroup = null; $('#tray').classList.remove('show'); for (const b of document.querySelectorAll('#tools .tool')) b.classList.remove('open'); }
+export function closeTray() { openGroup = null; $('#tray').classList.remove('show'); for (const b of document.querySelectorAll('#tools .tool')) b.classList.remove('open'); }
 
 export function toast(msg, good) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show'); t.classList.toggle('good', !!good); toastT = 3;
 }
-function hint(text) { if (text) { const h = $('#hint'); h.textContent = text; h.classList.add('show'); h.dataset.t = performance.now(); } }
+// The tips talk about fingers; with a controller in hand they talk about its buttons.
+function forPad(s) {
+  if (!pad.on) return s;
+  const a = label(A);
+  return s.replace(/drag your finger/g, `hold ${a} and move`).replace(/\bDrag\b/g, `Hold ${a} and move`).replace(/\bdrag\b/g, `hold ${a} and move`)
+    .replace(/Tap cars/g, `Press ${a} on cars`).replace(/Tap a building/g, `Press ${a} on a building`).replace(/Tap to build/g, `Press ${a} to build`).replace(/\bTap\b/g, 'Pick');
+}
+function hint(text) { if (text) { const h = $('#hint'); h.textContent = forPad(text); h.classList.add('show'); h.dataset.t = performance.now(); } }
 
 export function advisor(text, mood) {
-  $('#advText').textContent = text;
+  $('#advText').textContent = forPad(text);
   const a = $('#advisor');
   a.classList.add('show');
   a.classList.toggle('shock', mood === 'shock');
@@ -368,14 +386,16 @@ function modal(html, cls = '') {
 }
 export function closeModal() { $('#modal').className = ''; $('#modal').innerHTML = ''; }
 
+const CITIES = ['Sprocketville', 'Gearton', 'Rivet Bay', 'Cogsworth', 'Piston Falls', 'Boltwood', 'Steamhaven', 'Pixelburg'];
+export const randomName = (not) => pick(CITIES.filter((n) => n !== not));
+
 export function openTitle(api, hasSave) {
-  const names = ['Sprocketville', 'Gearton', 'Rivet Bay', 'Cogsworth', 'Piston Falls', 'Boltwood', 'Steamhaven', 'Pixelburg'];
   const m = modal(`
     <div class="logo"><img id="logoFox" alt=""><div><h1>SPROCKET<span>VILLE</span></h1><p>Build a cozy, busy city!</p></div></div>
     ${hasSave ? `<button class="big go" id="tContinue">Continue ${api.saveName()}</button>` : ''}
-    <div class="newRow"><input id="tName" maxlength="20" value="${pick(names)}" aria-label="City name"><button class="big ${hasSave ? '' : 'go'}" id="tNew">New city</button></div>
+    <div class="newRow"><input id="tName" maxlength="20" value="${randomName()}" aria-label="City name"><button class="big ${hasSave ? '' : 'go'}" id="tNew">New city</button></div>
     <button class="big shuffle" id="tShuffle">${SVG.dice} Shuffle map</button><p class="tiny" id="tMapHint">${hasSave ? 'Shuffle to preview a new random map for a new city.' : 'Every map is random. Shuffle until you find one you like!'}</p>
-    <p class="tiny">One finger builds. Two fingers move and zoom. Tap cars, ducks and trains to say hi!</p>`, 'title');
+    <p class="tiny">One finger builds. Two fingers move and zoom. Tap cars, ducks and trains to say hi! Xbox and PS4 controllers work too.</p>`, 'title');
   m.querySelector('#logoFox').src = foxPortrait().toDataURL();
   const start = (fn) => { audioInit(); SFX.goal(); fn(); closeModal(); };
   if (hasSave) m.querySelector('#tContinue').onclick = () => start(() => api.continueGame());

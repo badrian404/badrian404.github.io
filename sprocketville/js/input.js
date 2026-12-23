@@ -6,6 +6,7 @@ import { poke } from './agents.js';
 import { audioInit, SFX } from './audio.js';
 import { clamp, fmtMoney } from './util.js';
 
+export const PAD_ID = 990; // the game controller's cursor, see padplay.js
 export const ZMIN = 0.75, ZMAX = 7;
 let hooks = {};
 const ptrs = new Map();
@@ -53,7 +54,7 @@ function hoverPreview(sx, sy) {
 }
 
 export function edgePan(dt) {
-  if (mode !== 'stroke' || !st || st.px === undefined) return;
+  if (mode !== 'stroke' || !st || st.px === undefined || ptrs.has(PAD_ID)) return; // a controller moves the map itself
   const m = 50, sp = 260 * dt / G.cam.z;
   let dx = 0, dy = 0;
   if (st.px < m + 120) dx = -1; else if (st.px > G.view.w - m) dx = 1;
