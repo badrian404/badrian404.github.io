@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Mendstone</title>
-<meta name="description" content="A playable 3D castle building and defence game. Players pause to place houses, farms, taverns, moats, a drawbridge, wooden spikes and soldiers, enlarge the castle, then hold it against waves of soldiers, catapults, thieves, wizards and golems, healing broken walls with amethyst magic while keeping people fed, taxed and happy. Low-poly evening look with purple crystals. Also called a siege game, tower defence, or a Stronghold-style castle game.">
+<meta name="description" content="A playable 3D castle building and defence game. Players pause to place houses, farms, taverns, moats, a drawbridge, wooden spikes and soldiers, enlarge the castle, then hold it against waves of soldiers, catapults, thieves, wizards and golems, healing broken walls with amethyst magic while keeping people fed, taxed and happy. Plays with touch, mouse, keyboard or a game controller. Low-poly evening look with purple crystals. Also called a siege game, tower defence, or a Stronghold-style castle game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -40,10 +40,18 @@ h1,h2{font-family:"Grenze Gotisch",serif;font-weight:700;line-height:1;margin:0}
 #tabs{display:flex;gap:6px}#tabs button{flex:1;padding:0 6px;min-height:44px;background:var(--plum2);font-size:16px}#tabs button.on{background:var(--ink);color:#2b1a35}
 #items{display:flex;gap:8px;overflow-x:auto;padding:10px 0 8px;scrollbar-width:thin}
 #items button{flex:none;width:122px;min-height:64px;text-align:left;padding:8px 12px;background:var(--plum2);line-height:1.15}#items button.on{background:#7d35c9;outline:2px solid #e2c4ff}#items button.no{opacity:.55}#items small{display:block;font-size:14px;font-weight:500;color:#f3cf8a;margin-top:4px}
-#ppl{padding:10px 0 4px;font-size:15px}#ppl .row{display:flex;align-items:center;gap:6px;margin-bottom:6px}#ppl .row>span{width:62px;flex:none;font-weight:700}#ppl .row button{flex:1;min-height:44px;padding:0 4px;background:var(--plum2);font-size:15px}#ppl .row button.on{background:#7d35c9;outline:2px solid #e2c4ff}
+#ppl{padding:10px 0 4px;font-size:15px}#ppl .row{border-radius:12px;display:flex;align-items:center;gap:6px;margin-bottom:6px}#ppl .row>span{width:62px;flex:none;font-weight:700}#ppl .row button{flex:1;min-height:44px;padding:0 4px;background:var(--plum2);font-size:15px}#ppl .row button.on{background:#7d35c9;outline:2px solid #e2c4ff}
 #ppl p{margin:4px 0 0;line-height:1.35;color:var(--dim)}#ppl p b{color:var(--ink)}
 #info{min-height:42px;font-size:15px;line-height:1.35;color:var(--dim)}
 #acts{display:flex;gap:6px;margin-top:6px}#acts button{min-height:44px;padding:0 10px;background:var(--plum2);font-size:15px;flex:1}#acts button.on{background:#7d35c9}#acts #done{background:#f0b95b;color:#33200a}
+kbd{display:none;font:800 13px/1 "Alegreya Sans",system-ui,sans-serif;color:#2b1a35;background:#fbf3e6;border-radius:7px;padding:4px 7px;margin-right:7px;vertical-align:2px;white-space:nowrap}
+body.pad kbd,#help kbd{display:inline-block}body.pad #cam{display:none}
+body.pad .pf,body.pad .ov button:focus{outline:4px solid #fff;outline-offset:2px}
+#ret{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #2b1a3599,inset 0 0 0 2px #2b1a3599;pointer-events:none;display:none}
+#ret::after{content:"";position:absolute;inset:11px;border-radius:50%;background:#fff}body.pad #ret.s{display:block}
+#ph{display:none;flex-wrap:wrap;gap:6px 14px;font-size:15px;margin-top:8px}body.pad #ph{display:flex}body.pad #acts{display:none}#ph kbd{margin-right:5px}
+#go{position:relative;overflow:hidden}#go i{position:absolute;left:0;bottom:0;height:6px;width:0;background:#7d35c9}
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:4px 26px;width:min(760px,100%);margin:16px 0 20px;text-align:left;font-size:16px}#keys b{grid-column:1/-1;font-size:20px;margin-top:8px}
 .ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:20px 16px 34px;text-align:center;background:linear-gradient(#2b1a3500 20%,#2b1a35e6 72%);overflow:auto}
 .ov h1{font-size:clamp(68px,17vw,132px);text-shadow:0 3px 0 #2b1a35}
 .ov h2{font-size:44px}
@@ -62,6 +70,7 @@ h1,h2{font-family:"Grenze Gotisch",serif;font-weight:700;line-height:1;margin:0}
  <button id="pau" aria-pressed="false" aria-label="Pause"><svg width="22" height="24" viewBox="0 0 22 24" fill="currentColor" aria-hidden="true"><path id="pw" d="M4 4h5v16H4zM13 4h5v16h-5z"/></svg></button>
  <button id="snd" aria-pressed="true" aria-label="Sound"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5v5h4l5 4.5V5L8 9.5z" fill="currentColor"/><path id="sw" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/></svg></button>
 </div>
+<div id="ret"></div>
 <div id="toast" role="status"></div>
 <div id="cam" hidden>
  <button data-y="1" aria-label="Turn left"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 108-8H6M9.500 .8L6 4l3.500 3.200"/></svg></button>
@@ -70,17 +79,19 @@ h1,h2{font-family:"Grenze Gotisch",serif;font-weight:700;line-height:1;margin:0}
  <button data-p="-1" aria-label="Look from lower"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
 </div>
 <div id="bot" hidden>
- <button id="mine">Call miners in</button>
- <button id="heal"><span id="ht">Heal wall</span><small id="hs">1 shard per stone</small><i id="hp"></i></button>
- <button id="bld">Build</button>
- <button id="go"><span id="gt">Start wave</span><small id="gs"></small></button>
+ <button id="mine"><kbd data-b="lb"></kbd><span id="mt">Call miners in</span></button>
+ <button id="heal"><kbd data-b="x"></kbd><span id="ht">Heal wall</span><small id="hs">1 shard per stone</small><i id="hp"></i></button>
+ <button id="bld"><kbd data-b="y"></kbd>Build</button>
+ <button id="go"><kbd data-b="rb" data-pre="Hold "></kbd><span id="gt">Start wave</span><small id="gs"></small><i id="gh"></i></button>
 </div>
 <div id="bp" hidden><div>
  <div id="tabs"></div><div id="items"></div><div id="ppl" hidden></div><div id="info" role="status"></div>
  <div id="acts"><button id="qty">Place 1</button><button id="mv">Move</button><button id="rm">Remove</button><button id="un">Undo</button><button id="done">Done</button></div>
+ <div id="ph"></div>
 </div></div>
 <div class="ov" id="start"><h1>Mendstone</h1><p>Build your castle, dig moats, post your soldiers, then hold out for ten waves. When walls break, spend amethyst to pull the stones back into place.</p><button id="play">New castle</button><button id="cont" hidden style="background:#f0b95b;color:#33200a;margin-top:10px">Continue</button></div>
 <div class="ov" id="pick" hidden style="justify-content:center;background:#2b1a35cc"><h2 id="pt">Wave held</h2><div id="ps" style="margin-top:8px"></div><div id="cards"></div></div>
+<div class="ov" id="help" hidden style="justify-content:safe center;background:#2b1a35f2"><h2>Controller</h2><div id="keys"></div><button id="hx">Back to the game</button></div>
 <div class="ov" id="end" hidden style="justify-content:center;background:#2b1a35cc"><h2 id="et"></h2><p id="ep"></p><button id="again">Play again</button></div>
 <script src="vendor/three.min.js"></script>
 <script>
@@ -485,7 +496,7 @@ function over(win){G.mode='end';wipe();shut();setAim(false);$('top').hidden=fals
 function reset(s){shut();parts.forEach(q=>q.t=Math.min(q.t,.01));paused=false;units.forEach(gone);units=[];shots.forEach(q=>sc.remove(q.m));shots=[];drops.forEach(q=>sc.remove(q.m));drops=[];G.bl.forEach(b=>{sc.remove(b.m);if(b.bow)sc.remove(b.bow)});pile.fill(0);G=fresh();const L=s&&s.army?s:{...START,...s};
  for(const k of['wave','shards','gold','keep','ups','healed','food','pop','tax','ration','bridge'])if(L[k]!==undefined)G[k]=L[k];W=L.W||14;HR=L.HR||5;relay();boxesFor();dirty=true;scan();
  for(const v of veins){v.left=60;v.m.visible=true;v.m.scale.setScalar(1)}for(const b of L.bl)addBuild(...b);for(const[k,x,z,hp]of L.ob)G.ob.set(x+','+z,{k,x,z,hp:hp||T.obs[k].hp});drawObs();G.army=L.army.map(([k,x,z,hi])=>({k,x,z,hi:!!hi}));
- mage.x=2.5;mage.z=5.5;mage.m.position.set(2.5,0,5.5);$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=false;$('mine').textContent='Call miners in';fit();prep()}
+ mage.x=2.5;mage.z=5.5;mage.m.position.set(2.5,0,5.5);$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=false;$('mt').textContent='Call miners in';fit();prep()}
 
 /* ---------- simulation step ---------- */
 const eu=new THREE.Euler();
@@ -554,13 +565,13 @@ $('cam').addEventListener('pointerdown',e=>{const b=e.target.closest('button');i
 for(const t of['pointerup','pointercancel','lostpointercapture'])$('cam').addEventListener(t,rest);$('cam').addEventListener('contextmenu',e=>e.preventDefault());
 $('cam').addEventListener('click',e=>{if(e.detail)return;const b=e.target.closest('button');if(b){C.yaw+=+(b.dataset.y||0)*.2;C.pitch=clamp(C.pitch+ +(b.dataset.p||0)*.12,.18,1.4)}});
 addEventListener('blur',()=>{rest();P.clear()});
-function pan(dx,dy){const k=C.d/innerHeight*.9,s=Math.sin(C.yaw),c=Math.cos(C.yaw);C.x=clamp(C.x-(dx*c+dy*s)*k,-32,32);C.z=clamp(C.z-(-dx*s+dy*c)*k,-32,32)}
+function pan(dx,dy){const k=C.d/innerHeight*.9,s=Math.sin(C.yaw),c=Math.cos(C.yaw);C.x=clamp(C.x-(dx*c+dy*s)*k,-42,42);C.z=clamp(C.z-(-dx*s+dy*c)*k,-42,42)}
 function lift(e){if(!P.delete(e.pointerId))return;if(paint&&paint.on){paint=null;endStroke();return}paint=null;if(stroke)endStroke();if(building&&moved<12&&e.type==='pointerup')return buildTap(e.clientX,e.clientY);if(aim&&e.type==='pointerup'){const a=aim;setAim(false);if(G.mode==='wave'||G.mode==='prep')cast(a.p,a.r)}else if(moved<12&&e.type==='pointerup')tap(e.clientX,e.clientY)}
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',e=>{aim=null;ring.visible=false;ghost.count=0;lift(e)});cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{e.preventDefault();C.d=clamp(C.d*(1+e.deltaY*.001),24,130)},{passive:false});
 function tap(x,y){let b=null,bd=46;for(const d of drops){if(d.fly)continue;tv.copy(d.m.position);tv.y+=.7;tv.project(cam);const e=Math.hypot((tv.x+1)/2*innerWidth-x,(1-tv.y)/2*innerHeight-y);if(e<bd){bd=e;b=d}}if(b){b.fly=.01;G.shards+=b.n;tone(988,.3,.07);tone(1319,.4,.06,.07);puff(b.m.position,6,SPARK,3,.3);return b}}
 $('heal').onclick=()=>{audio();if(G.cast)return;setAim(!aiming)};
-$('mine').onclick=()=>{G.minersOut=!G.minersOut;$('mine').textContent=G.minersOut?'Call miners in':'Send miners out';if(G.bridge&&!G.minersOut)toast('The drawbridge goes up once they are home.')};
+$('mine').onclick=()=>{G.minersOut=!G.minersOut;$('mt').textContent=G.minersOut?'Call miners in':'Send miners out';if(G.bridge&&!G.minersOut)toast('The drawbridge goes up once they are home.')};
 $('go').onclick=()=>{audio();startWave()};
 $('play').onclick=()=>{audio();reset()};$('again').onclick=()=>reset();$('cont').onclick=()=>{audio();reset(saved)};
 function pause(v){if(!['prep','wave'].includes(G.mode))return;paused=v}
@@ -575,13 +586,14 @@ const spot=new THREE.InstancedMesh(new THREE.TorusGeometry(.75,.09,5,20).rotateX
 const ITEMS=()=>{if(tab==='ppl')return[];if(tab!=='castle'){const L=Object.entries(T[tab]).map(([k,o])=>({k,n:o.n,c:o.cost,d:o.d}));if(tab==='obs'){const n=ringCells().length;L.push({k:'ring',n:'Full moat',c:n?n*T.obs.moat.cost:undefined,none:'Complete'},{k:'bridge',n:'Drawbridge',c:G.bridge?undefined:T.bridge,none:'Built'})}return L}const S=T.castle,i=S.sizes.indexOf(W),j=S.heights.indexOf(HR),n=damaged();
  return[{k:'big',n:'Bigger castle',c:S.sizeCost[i],d:'Moves the walls outward, so more fits inside. All walls are rebuilt new.'},{k:'tall',n:'Taller walls',c:S.heightCost[j],d:'Adds one row of stone to every wall and tower. All walls are rebuilt new.'},{k:'fix',n:'Repair walls',c:n?Math.ceil(n*.6):undefined,none:'No damage',d:'Pay masons to put back every broken stone.'}]};
 let sig='';
+let pad=null,padItem=0,padRow=0;
 function panel(msg){$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${k===tab?'on':''}" aria-pressed="${k===tab}">${n}</button>`).join('');const L=ITEMS();
- const sl=$('items').scrollLeft;$('items').innerHTML=L.map(o=>`<button data-k="${o.k}" class="${o.k===tool?'on':''} ${o.c===undefined||o.c>G.gold?'no':''}">${o.n}<small>${o.c===undefined?o.none||'Largest size':o.c+' gold'}</small></button>`).join('');$('items').scrollLeft=sl;
+ const sl=$('items').scrollLeft;padItem=clamp(padItem,0,Math.max(0,L.length-1));$('items').innerHTML=L.map((o,i)=>`<button data-k="${o.k}" class="${pad&&!tool&&i===padItem?'pf ':''}${o.k===tool?'on':''} ${o.c===undefined||o.c>G.gold?'no':''}">${o.n}<small>${o.c===undefined?o.none||'Largest size':o.c+' gold'}</small></button>`).join('');$('items').scrollLeft=sl;
  const o=L.find(q=>q.k===tool);$('info').textContent=msg||(moving?'Now tap where this soldier should stand.':tool==='move'?'Tap a soldier to move.':tool==='remove'?'Tap a building, obstacle or soldier. You get half the gold back.':o?o.d:tab==='army'?`${G.army.length} of ${room()} people. Choose a soldier, then tap the map or a wall.`:tab==='castle'?'Changes to the castle happen between waves.':'Choose something, then tap the map to place it.');
- const pe=tab==='ppl';$('items').hidden=pe;$('ppl').hidden=!pe;if(pe){const f=forecast(),seg=(id,n,A,v)=>`<div class="row"><span>${n}</span>${A.map((a,i)=>`<button data-${id}="${i}" class="${i===v?'on':''}" aria-pressed="${i===v}">${a[0]}</button>`).join('')}</div>`,sg=v=>(v>0?'+':'')+v;
+ const pe=tab==='ppl';$('items').hidden=pe;$('ppl').hidden=!pe;if(pe){const f=forecast(),seg=(id,n,A,v)=>`<div class="row ${pad&&padRow===(id==='r'?0:1)?'pf':''}"><span>${n}</span>${A.map((a,i)=>`<button data-${id}="${i}" class="${i===v?'on':''}" aria-pressed="${i===v}">${a[0]}</button>`).join('')}</div>`,sg=v=>(v>0?'+':'')+v;
   $('ppl').innerHTML=seg('r','Rations',T.rations,G.ration)+seg('x','Taxes',T.taxes,G.tax)+`<p><b>Popularity ${G.pop}, ${sg(f.sum)} after this wave.</b> ${f.L.map(([t,v])=>`${t} ${sg(v)}`).join(', ')}.</p><p><b>Food ${G.food}.</b> Each wave you grow ${grown()} and eat ${f.need}. Taxes bring ${T.taxes[G.tax][1]*count('house')} gold.</p>`;
   if(!msg)$('info').textContent=G.pop>=75?'People love you. Everyone works faster, and volunteers may join.':G.pop<25?'People are leaving. Lower taxes or feed them better.':G.pop<40?'People are unhappy and work slowly. Below 25, they start to leave.':'At 75 everyone works faster and volunteers join. Below 40 they slow down.'}
- $('qty').hidden=tab!=='army';$('qty').textContent=`Place ${qty}`;$('mv').className=tool==='move'?'on':'';$('rm').className=tool==='remove'?'on':'';$('un').disabled=!undo.length;$('un').style.opacity=undo.length?1:.5}
+ $('qty').hidden=tab!=='army';$('qty').textContent=`Place ${qty}`;$('mv').className=tool==='move'?'on':'';$('rm').className=tool==='remove'?'on':'';$('un').disabled=!undo.length;$('un').style.opacity=undo.length?1:.5;if(pad)padHints()}
 function rings(){let n=0;if(building)for(const a of G.army){if(a.k==='miner'||n>198)continue;const u=a.u,hi=a.hi&&u&&u.b;tv.set(hi?u.b.home.x:a.x,hi?u.b.home.y+.62:ground(a.x,a.z)+.15,hi?u.b.home.z:a.z);const s=a===moving?1.5:1;m4.makeScale(s,s,s).setPosition(tv);spot.setMatrixAt(n++,m4)}spot.count=n;spot.instanceMatrix.needsUpdate=true}
 function open(){if(!['prep','wave'].includes(G.mode)||building)return;setAim(false);was=paused;building=paused=true;tool=moving=null;toastT=.01;oldPitch=C.pitch;C.pitch=setPitch=Math.max(C.pitch,.95);grid.visible=true;$('bot').hidden=true;$('bp').hidden=false;panel();rings();view()}
 function shut(){if(!building)return;building=false;paused=was;if(C.pitch===setPitch)C.pitch=oldPitch;tool=moving=null;grid.visible=cur.visible=false;$('bp').hidden=true;$('bot').hidden=false;rings();view();if(G.mode==='prep')save()}
@@ -606,22 +618,96 @@ $('mv').onclick=()=>{tool=tool==='move'?null:'move';moving=null;panel();rings()}
 $('un').onclick=()=>{const f=undo.pop();if(f)f();moving=null;panel();rings()};$('done').onclick=shut;$('bld').onclick=()=>{audio();open()};
 $('snd').onclick=()=>{mute=!mute;$('sw').setAttribute('d',mute?'M17 9.5l5 5M22 9.5l-5 5':'M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11');$('snd').setAttribute('aria-pressed',!mute)};
 $('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,z=W;G.ups[k]=up(k)+1;if(k==='gold')G.gold+=120;if(k==='feast'){G.food+=30;G.pop=Math.min(100,G.pop+12)}if(k==='miner')for(let i=0;i<2;i++)post('miner',0,0,0,1);if(k==='archers'){post('archer',-7,z,1,1);post('archer',7,z,1,1)}if(k==='guards'){post('guard',-6,8,0,1);post('guard',6,8,0,1)}$('pick').hidden=true;prep()};
-const keys=new Set();addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();$('pau').click()}else if(e.key==='b'||e.key==='B')building?shut():open();else if(e.key==='h'||e.key==='H')$('heal').click();else if(e.key==='Escape'){setAim(false);shut()}else if(e.key==='m'||e.key==='M')$('mine').click();else keys.add(e.key.toLowerCase())});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+const keys=new Set();addEventListener('keydown',e=>{audio();if(e.target.closest&&e.target.closest('.ov'))return;if(e.key===' '){e.preventDefault();$('pau').click()}else if(e.key==='b'||e.key==='B')building?shut():open();else if(e.key==='h'||e.key==='H')$('heal').click();else if(e.key==='Escape'){setAim(false);shut()}else if(e.key==='m'||e.key==='M')$('mine').click();else keys.add(e.key.toLowerCase())});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 const set=(i,v)=>{if($(i).textContent!==v)$(i).textContent=v};
 function hud(dt){if(toastT>0&&(toastT-=dt)<=0)$('toast').classList.remove('s');if(G.mode==='title')return;set('sh',String(Math.floor(G.shards)));set('gd',String(Math.floor(G.gold)));set('fd',String(Math.floor(G.food)));set('pp',String(G.pop));$('pf').setAttribute('d',G.pop>=60?'M4.5 11q3.5 3.5 7 0':G.pop>=40?'M4.8 12h6.4':'M4.5 13q3.5-3 7 0');$('pau').classList.toggle('on',paused);$('pau').setAttribute('aria-pressed',paused);$('pw').setAttribute('d',paused?'M5 3l14 9-14 9z':'M4 4h5v16H4zM13 4h5v16h-5z');set('gt',`Start wave ${G.wave+1} now`);arrows.forEach((m,s)=>{m.visible=G.mode==='prep'&&T.waves[G.wave].from.includes(s);if(m.visible){const e=W+12-(calm?0:(performance.now()/700%1)*2.5),l=m.userData.l,k=C.d*(innerWidth<620?.125:.12);m.position.set(DIR[s][0]*e,.9,DIR[s][1]*e);/* keep the whole label on screen, clear of the camera buttons */
   m.updateMatrixWorld();l.getWorldPosition(tv);const px=innerHeight/(.728*tv.distanceTo(cam.position));tv.project(cam);const x=(tv.x+1)/2*innerWidth,y=(1-tv.y)/2*innerHeight,g=signs[x<-10?'left':x>innerWidth+10?'right':'here'],q=k*g.w/512,w=q*px;
   if(l.material.map!==g.x){l.material.map=g.x;l.material.needsUpdate=true}l.scale.set(q,k*92/512,1);l.center.x=tv.z<1?.5+(x-clamp(x,w/2+8,innerWidth-w/2-(y>130&&y<385?66:8)))/w:.5}});const n=G.spawn.length+units.filter(u=>foe(u)&&!u.dead).length;
  set('wv',building?'Building':paused?'Paused':G.mode==='prep'?`Wave ${G.wave+1} in ${Math.ceil(G.prep)}s`:`Wave ${Math.min(T.waves.length,G.wave+1)}: ${n} left`);set('kp',`Keep ${Math.ceil(G.keep)}`);$('kb').style.width=G.keep+'%';$('hp').style.width=G.cast?G.cast.t/T.channel*100+'%':0;
- set('ht',G.cast?'Casting…':aiming?(aim?`${aim.k.cost} shard${aim.k.cost===1?"":"s"}`:'Press the hole'):'Heal wall');set('hs',aim?(aim.k.all?`${aim.k.list.length} of ${aim.k.all} stones`:'No broken stones here'):aiming?'Drag from the hole to widen':'1 shard per stone')}
+ set('ht',G.cast?'Casting…':aiming?(aim&&aim.k?`${aim.k.cost} shard${aim.k.cost===1?"":"s"}`:'Press the hole'):'Heal wall');set('hs',aim&&aim.k?(aim.k.all?`${aim.k.list.length} of ${aim.k.all} stones${pad?`, ${N.a} to cast`:''}`:'No broken stones here'):aiming?(pad?`${N.a} casts, ${N.lt} ${N.rt} resize`:'Drag from the hole to widen'):'1 shard per stone')}
+
+
+/* ---------- game controller ---------- */
+/* standard layout: 0 bottom, 1 right, 2 left, 3 top, 4/5 shoulders, 6/7 triggers, 8 view, 9 menu, 10/11 sticks, 12-15 d-pad */
+const NAMES={xbox:{a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',view:'View',menu:'Menu'},ps:{a:'✕',b:'○',x:'□',y:'△',lb:'L1',rb:'R1',lt:'L2',rt:'R2',view:'Create',menu:'Options'},nin:{a:'B',b:'A',x:'Y',y:'X',lb:'L',rb:'R',lt:'ZL',rt:'ZR',view:'−',menu:'+'}};
+let N=NAMES.xbox,padIx=-1,prev=[],rep={},aimR=3.4,fly=null,holdGo=0,shardAt=0,spotAt=0,lastShake=0,padPaint=false,helpWas=false,ovOn=null,ovT=0;
+const kb=(k,t)=>`<span><kbd>${N[k]||k}</kbd>${t}</span>`,ret=()=>({x:innerWidth/2,y:innerHeight/2-(building?$('bp').offsetHeight*.42:0)});
+function usePad(g){if(pad===g.id)return;pad=g.id;N=/045e|xbox|xinput/i.test(g.id)?NAMES.xbox:/054c|playstation|dualsense|dualshock|wireless controller/i.test(g.id)?NAMES.ps:/057e|nintendo|joy-con|switch/i.test(g.id)?NAMES.nin:NAMES.xbox;document.body.classList.add('pad');
+ document.querySelectorAll('kbd[data-b]').forEach(e=>e.textContent=(e.dataset.pre||'')+N[e.dataset.b]);
+ $('keys').innerHTML='<b>Playing</b>'+[['Left stick','Move the view'],['Right stick','Turn and tilt'],[`${N.lt} ${N.rt}`,'Zoom out and in'],['a','Collect the shard under the ring'],['D-pad ↑ ↓','Jump to a loose shard'],['D-pad ← →','Jump to damage, or to the next attack'],['x','Heal a wall'],['y','Build'],['lb','Call miners in, or send them out'],['rb','Hold to start the wave'],['menu','Pause'],['view','This help']].map(q=>kb(...q)).join('')
+ +'<b>Healing</b>'+[['Left stick','Move along the walls'],[`${N.lt} ${N.rt}`,'Smaller or larger circle'],['a','Cast'],['b','Cancel']].map(q=>kb(...q)).join('')
+ +'<b>Building</b>'+[[`${N.lb} ${N.rb}`,'Change tab'],['D-pad ← →','Choose an item'],['a','Place or buy. Hold and move to draw moats'],['D-pad ↑','How many soldiers to place'],['x','Move a soldier'],['D-pad ↓','Remove something'],['view','Undo'],['b','Cancel, or finish'],['y','Finish building']].map(q=>kb(...q)).join('');
+ if(building)panel();view()}
+function dropPad(){if(!pad)return;pad=null;fly=null;if(padPaint){padPaint=false;paint=null;if(stroke)endStroke()}document.body.classList.remove('pad');$('ret').classList.remove('s');if(aiming)setAim(false);if(building){cur.visible=false;panel();view()}}
+/* touching or clicking hands control back to the screen */
+addEventListener('pointerdown',dropPad,true);
+function padHints(){const L=ITEMS(),o=L[padItem];$('ph').innerHTML=(tab==='ppl'?kb('D-pad','Choose rations and taxes'):moving?kb('a','Put him here'):tool==='move'?kb('a','Pick up the soldier under the ring'):tool==='remove'?kb('a','Remove what is under the ring'):tool?kb('a',T.obs[tool]?'Place, hold to draw':'Place'):kb('a',tab==='castle'||o&&(o.k==='ring'||o.k==='bridge')?'Buy':'Choose'))
+ +(tab==='ppl'?'':kb('D-pad ← →','Items'))+kb(`${N.lb} ${N.rb}`,'Tabs')+(tab==='army'?kb('D-pad ↑',`Place ${qty}`):'')+(tab==='ppl'?'':kb('x','Move')+kb('D-pad ↓','Remove'))+(undo.length?kb('view','Undo'):'')+kb('b',tool?'Cancel':'Done')}
+function rumble(a,ms){const g=padIx>=0&&navigator.getGamepads()[padIx];try{const v=g&&g.vibrationActuator;if(v&&v.playEffect&&!calm)v.playEffect('dual-rumble',{duration:ms,strongMagnitude:a,weakMagnitude:a*.6}).catch(()=>{})}catch(e){}}
+function help(v){if(v){helpWas=paused;paused=true;setAim(false);$('help').hidden=false;$('hx').focus()}else{$('help').hidden=true;paused=helpWas}}
+$('hx').onclick=()=>help(false);
+addEventListener('gamepadconnected',()=>toast('Controller connected. Press any button to use it.',4));
+addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index!==padIx&&padIx>=0)return;padIx=-1;prev=[];if(!pad)return;dropPad();if(G.mode==='wave')pause(true);toast('Controller disconnected.',5)});
+const dead=v=>{v=v||0;const a=Math.abs(v);return a<.18?0:Math.sign(v)*Math.pow((a-.18)/.82,1.5)};
+/* the wall spot nearest to where the camera is looking */
+function wallAim(){const m=Math.max(box(C.x,C.z),.01);let x,z;if(m<W-.5||m>W+.5){const k=W/m;x=clamp(C.x*k,-W,W);z=clamp(C.z*k,-W,W);if(m>W){x=clamp(C.x,-W,W);z=clamp(C.z,-W,W)}}else{x=C.x;z=C.z}
+ const L=B.filter(b=>b.st!==INTACT&&b.st!==HEAL&&Math.hypot(b.home.x-x,b.home.z-z)<5),y=L.length?L.reduce((a,b)=>a+b.home.y,0)/L.length:2.5;return V(x,y,z)}
+function holes(){const L=[];for(const b of B)if(b.st!==INTACT&&b.st!==HEAL){const c=L.find(q=>Math.hypot(q.x/q.n-b.home.x,q.z/q.n-b.home.z)<6);if(c){c.x+=b.home.x;c.z+=b.home.z;c.n++}else L.push({x:b.home.x,z:b.home.z,n:1})}return L.map(q=>({x:q.x/q.n,z:q.z/q.n,n:q.n})).sort((a,b)=>b.n-a.n)}
+function healPad(){if(G.cast)return toast('Your mage is still casting.');const L=holes();if(!L.length)return toast('No broken stones to heal.');setAim(true);const n=L.slice().sort((a,b)=>Math.hypot(a.x-C.x,a.z-C.z)-Math.hypot(b.x-C.x,b.z-C.z))[0];if(Math.hypot(n.x-C.x,n.z-C.z)>4)fly={x:n.x,z:n.z}}
+function collect(){const c=ret();let b=null,bd=1e9;for(const d of drops){if(d.fly)continue;tv.copy(d.m.position);tv.y+=.7;tv.project(cam);const x=(tv.x+1)/2*innerWidth,y=(1-tv.y)/2*innerHeight,e=Math.hypot(x-c.x,y-c.y);if(e<bd&&e<Math.max(80,innerHeight*.16)){bd=e;b=[x,y]}}if(b){tap(...b);rumble(.2,60)}}
+function menuMove(ov,d){const L=[...ov.querySelectorAll('button')].filter(b=>!b.hidden&&b.offsetParent!==null||b.getClientRects().length);if(!L.length)return;const i=L.indexOf(document.activeElement);L[i<0?0:(i+d+L.length)%L.length].focus()}
+function pickItem(d){const L=ITEMS();if(!L.length)return;padItem=(padItem+d+L.length)%L.length;moving=null;const k=L[padItem].k;tool=T.obs[k]&&tab==='obs'||T.builds[k]&&tab==='builds'||T.army[k]&&tab==='army'?k:null;panel(tool?'':L[padItem].d);const el=$('items').children[padItem];if(el)el.scrollIntoView({block:'nearest',inline:'center'})}
+function padTab(d){const i=TABS.findIndex(t=>t[0]===tab);tab=TABS[(i+d+TABS.length)%TABS.length][0];padItem=0;tool=moving=null;cur.visible=false;$('items').scrollLeft=0;if(tab==='ppl')panel();else pickItem(0);rings();view()}
+function pads(dt){let g=null;const all=navigator.getGamepads?[...navigator.getGamepads()].filter(q=>q&&q.connected):[];
+ for(const q of all)if(q.buttons.some(b=>b.pressed||b.value>.4)||q.axes.slice(0,4).some(a=>Math.abs(a)>.45)){g=q;break}
+ if(g&&(g.index!==padIx||!pad)){const same=g.index===padIx;padIx=g.index;if(!same)prev=[];usePad(g)}
+ if(!pad)return;g=all.find(q=>q.index===padIx);if(!g)return;
+ const b=i=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.5)),now=[];for(let i=0;i<16;i++)now[i]=b(i);
+ if(g.mapping!=='standard'&&g.axes.length>9&&Math.abs(g.axes[9])<=1.01){const h=Math.round((g.axes[9]+1)*3.5);if(h===0||h===1||h===7)now[12]=true;if(h>0&&h<4)now[15]=true;if(h>2&&h<6)now[13]=true;if(h>4)now[14]=true}
+ const hit=i=>now[i]&&!prev[i],auto=i=>{if(hit(i)){rep[i]=.38;return true}if(now[i]&&(rep[i]-=dt)<=0){rep[i]=.13;return true}return false};
+ let lx=dead(g.axes[0]),ly=dead(g.axes[1]);const rx=dead(g.axes[2]),ry=dead(g.axes[3]),zl=g.buttons[6]?g.buttons[6].value:0,zr=g.buttons[7]?g.buttons[7].value:0;
+ const ov=['help','pick','end','start'].map($).find(e=>!e.hidden),up_=auto(12),dn=auto(13),lf=auto(14),rt=auto(15);if(now.some((v,i)=>v&&!prev[i]))audio();
+ $('ret').classList.toggle('s',!ov);
+ if(ov!==ovOn){ovOn=ov;ovT=ov&&ov.id==='pick'?.6:.15}ovT-=dt;
+ if(ov){if(!ov.contains(document.activeElement))menuMove(ov,1);const st=Math.abs(lx)>Math.abs(ly)?lx:ly,s=Math.abs(st)>.35?Math.sign(st):0;if(s&&s!==rep.s)menuMove(ov,s);rep.s=s;if(up_||lf)menuMove(ov,-1);if(dn||rt)menuMove(ov,1);
+  if(hit(0)&&ovT<0&&ov.contains(document.activeElement))document.activeElement.click();else if(ov.id==='help'&&(hit(1)||hit(8)||hit(9)))help(false);prev=now;return}
+ /* camera */
+ if(lx||ly){fly=null;pan(-lx*innerHeight*.62*dt,-ly*innerHeight*.62*dt)}
+ if(fly){const k=Math.min(1,dt*7);C.x+=(fly.x-C.x)*k;C.z+=(fly.z-C.z)*k;if(Math.hypot(fly.x-C.x,fly.z-C.z)<.1)fly=null}
+ C.yaw-=rx*2.3*dt;C.pitch=clamp(C.pitch-ry*1.3*dt,.18,1.4);
+ if(aiming)aimR=clamp(aimR+(zr-zl)*5*dt,2.4,8);else if(zl>.08||zr>.08)C.d=clamp(C.d*(1+(zl-zr)*1.3*dt),24,130);
+ if(hit(10)){fly={x:0,z:4}}
+ place();cam.updateMatrixWorld();const c=ret();$('ret').style.left=c.x+'px';$('ret').style.top=c.y+'px';
+ if(building){
+  if(hit(4))padTab(-1);if(hit(5))padTab(1);
+  if(tab==='ppl'){if(up_||dn){padRow=1-padRow;panel()}if(lf||rt){const d=rt?1:-1;if(padRow)G.tax=clamp(G.tax+d,0,T.taxes.length-1);else G.ration=clamp(G.ration+d,0,T.rations.length-1);panel()}}
+  else{if(lf)pickItem(-1);if(rt)pickItem(1);if(hit(12)&&tab==='army')$('qty').onclick();if(hit(13)){$('rm').onclick();view()}if(hit(2)){$('mv').onclick();view()}
+   if(T.obs[tool]){if(hit(0)){padPaint=true;stroke=[];paint={x:c.x,y:c.y,on:true,c:null}}if(padPaint&&now[0])brush(c.x,c.y)}
+   else if(hit(0)){if(tool)buildTap(c.x,c.y);else{const el=$('items').children[padItem];if(el)el.click()}view()}}
+  if(padPaint&&!now[0]){padPaint=false;paint=null;endStroke()}
+  if(hit(8))$('un').onclick();
+  if(hit(1)){if(padPaint){}else if(moving||tool){tool=moving=null;cur.visible=false;panel();rings()}else shut()}else if(hit(3)||hit(9))shut();
+  if(building&&tool)hover(c.x,c.y);else cur.visible=false}
+ else if(aiming){aim={p:wallAim(),r:aimR};showAim();
+  if(hit(0)||hit(2)){const a=aim;setAim(false);cast(a.p,a.r);rumble(.5,220)}else if(hit(1))setAim(false);else if(hit(9)){setAim(false);pause(!paused)}
+  if(lf||rt){const L=holes();if(L.length){spotAt=(spotAt+(rt?1:-1)+L.length)%L.length;fly=L[spotAt]}}}
+ else{
+  if(hit(0))collect();if(hit(2))healPad();if(hit(3)){open();padItem=0;if(tab!=='ppl')pickItem(0);view()}if(hit(4))$('mine').click();if(hit(9))pause(!paused);if(hit(8))help(true);
+  if(lf||rt){let L=holes();if(!L.length)L=T.waves[Math.min(G.wave,T.waves.length-1)].from.map(s=>({x:DIR[s][0]*(W+3),z:DIR[s][1]*(W+3)}));spotAt=(spotAt+(rt?1:-1)+L.length)%L.length;fly={x:L[spotAt].x,z:L[spotAt].z}}
+  if(up_||dn){const L=drops.filter(d=>!d.fly);if(L.length){shardAt=(shardAt+(up_?1:-1)+L.length)%L.length;fly={x:clamp(L[shardAt].x,-42,42),z:clamp(L[shardAt].z,-42,42)}}else toast('No loose shards right now.',1.5)}
+  if(now[5]&&G.mode==='prep'){holdGo+=dt;if(holdGo>.6){holdGo=-9;startWave();rumble(.6,300)}}else holdGo=0}
+ if(building||aiming)holdGo=0;$('gh').style.width=clamp(holdGo/.6,0,1)*100+'%';
+ if(shake>lastShake+.12&&!paused)rumble(Math.min(1,shake*1.4),160);lastShake=shake;prev=now}
 
 let lt=0,stop=false;
 function frame(t){if(stop)return;requestAnimationFrame(frame);const dt=Math.min(.05,(t-lt)/1000||0);lt=t;
+ pads(dt);
  if(keys.size){const k=600*dt;pan((keys.has('a')||keys.has('arrowleft')?k:0)-(keys.has('d')||keys.has('arrowright')?k:0),(keys.has('w')||keys.has('arrowup')?k:0)-(keys.has('s')||keys.has('arrowdown')?k:0));if(keys.has('q'))C.yaw-=dt*1.5;if(keys.has('e'))C.yaw+=dt*1.5}
  if(spin||tip){C.yaw+=spin*dt*1.5;C.pitch=clamp(C.pitch+tip*dt*.9,.18,1.4)}
  if(G.mode==='title'&&!calm)C.yaw+=dt*.05;if(['prep','wave'].includes(G.mode)){if(!paused)sim(dt)}else if(G.mode==='title')sim0(dt);
  shake=Math.max(0,shake-dt*1.6);if(!paused||building)fx(dt);hud(dt);place();if(aim)ring.lookAt(cam.position);ren.render(sc,cam)}
 function sim0(dt){G.time+=dt}
-window.GAME={forecast,buyBridge,digRing,get lift(){return lift01},cam,post,placeObs,placeBuild,castleUp,pack,open,shut,room,hover,get W(){return W},get paused(){return paused},get G(){return G},T,B,C,sim,cast,reset,startWave,tap,get units(){return units},get drops(){return drops},get breaches(){return breaches},V,draw(){fx(.016);hud(.016);place();ren.render(sc,cam)},halt(){stop=true}};
+window.GAME={pads,get pad(){return pad},get tool(){return tool},get tab(){return tab},get aim(){return aim},forecast,buyBridge,digRing,get lift(){return lift01},cam,post,placeObs,placeBuild,castleUp,pack,open,shut,room,hover,get W(){return W},get paused(){return paused},get G(){return G},T,B,C,sim,cast,reset,startWave,tap,get units(){return units},get drops(){return drops},get breaches(){return breaches},V,draw(){fx(.016);hud(.016);place();ren.render(sc,cam)},halt(){stop=true}};
 const hot=window.claude&&window.claude.hot,boot=s=>{if(s&&s.wave!==undefined)reset(s);requestAnimationFrame(frame)};
 if(hot&&hot.snapshot)hot.snapshot(()=>G.mode==='title'||G.mode==='end'?{}:G.mode==='prep'||G.mode==='pick'?pack():saved||{});
 try{const q=JSON.parse(localStorage.getItem(KEY));if(q&&q.army){saved=q;$('cont').hidden=false;$('cont').textContent=`Continue from wave ${q.wave+1}`}}catch(e){}

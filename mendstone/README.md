@@ -8,6 +8,7 @@ A 3D castle game for the browser. Build your castle, dig a moat, post your soldi
 - **People:** set rations and taxes. Happy people work faster; unhappy ones leave.
 - **Camera on a touch screen:** one finger turns, two fingers move, zoom and twist. There are buttons on the right too.
 - **Keyboard:** WASD or arrows move, Q and E turn, H heals, B builds, M calls the miners, Space pauses.
+- **Game controller:** plug in or pair an Xbox, PlayStation or Nintendo pad and press any button. Left stick moves the view, right stick turns it, X (left button) heals, Y (top button) builds, hold the right shoulder to start a wave. Press View (Create on PlayStation, minus on Nintendo) for the full list.
 - The game saves itself in the browser between waves.
 
 Everything is in `index.html`, with no build step. To rebalance the game, change the numbers in the block called `T` near the top of the script: waves, enemies, soldiers, buildings, prices, rations and taxes.
