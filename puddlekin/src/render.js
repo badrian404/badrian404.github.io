@@ -1,6 +1,7 @@
 // Draws the water world.
 import { hyp, clamp, TAU, spine, angDiff, crumbs, CRUMBLE } from './sim.js';
 import { WEAPONS, ADV } from './data.js';
+import { MACHINES, MACHINE_HP, breaks } from './water.js';
 import { creature, glow, hsl } from './draw.js';
 const cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
 export const view = { w: 0, h: 0, d: 1, z: 1, x: 0, y: 0, shake: 0, intro: 0 };
@@ -61,6 +62,9 @@ export function onEvent(e, w) {
     case 'ouch': spark(e.x, e.y, 10, '#ff9ab0', 170, 5, .5); view.shake = Math.max(view.shake, 6); view.hurt = .5; break;
     case 'die': spark(e.x, e.y, 34, '#cfeefa', 260, 7, 1); break;
     case 'machoff': effect('pop', { x: e.x, y: e.y, r: 70, col: '#ffe27a' }); spark(e.x, e.y, 16, '#ffe27a', 190, 4, .6); float(e.x, e.y - 24, 'Off!', '#ffe27a', 20); break;
+    case 'clonk': float(e.x, e.y - 16, 'Clonk! Use ' + WEAPONS[MACHINES[e.kind].weak].icon, '#ffffff', 19); spark(e.x, e.y, 5, '#cfd8e6', 120, 3, .3); break;
+    case 'machhit': spark(e.x, e.y, 14, '#f3cf7c', 220, 5, .6); float(e.x, e.y - 16, 'Crack!', '#8df097', 20); view.shake = Math.max(view.shake, 3); break;
+    case 'machbreak': effect('pop', { x: e.x, y: e.y, r: 230, col: '#f3cf7c', fill: 1 }); spark(e.x, e.y, 40, '#c98f3d', 380, 9, 1.1); spark(e.x, e.y, 22, '#8a5a33', 300, 11, 1.2); view.shake = 12; break;
     case 'press': effect('pop', { x: e.x, y: e.y, r: 110, col: '#e8d2a8' }); if (on(e.x, e.y, 0)) view.shake = Math.max(view.shake, 4); break;
     case 'tink': spark(e.x, e.y, 3, e.col, 80, 3, .3); break;
     case 'alert': float(e.x, e.y, '!', '#ff6b6b', 26); break;
@@ -93,6 +97,17 @@ function machineDraw(m, t) {
   if (m.kind === 'press') { for (const k of [-1, 1]) { const ox = -s * 74 * k, oy = c * 74 * k; line(12, BR.d); g.beginPath(); g.moveTo(m.x + ox - c * 160, m.y + oy - s * 160); g.lineTo(m.x + ox + c * 160, m.y + oy + s * 160); g.stroke(); line(6, BR.m); g.stroke(); } const j = m.shake ? 2.6 : 0; if (m.shake) { g.globalAlpha = .1 + .1 * Math.sin(t * 30); g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.fillStyle = '#ff5a5a'; g.fillRect(-100, -66, 200, 132); g.restore(); g.globalAlpha = 1; } for (const k of [1, -1]) { g.save(); g.translate(m.x + (Math.random() - .5) * j * 2, m.y + (Math.random() - .5) * j * 2); g.rotate(m.a + (k < 0 ? Math.PI : 0)); g.translate(m.gap + 27, 0); capsule(26, 0, 150 - m.gap, 0, 9, BR.sl, BR.sd); g.beginPath(); g.roundRect(-27, -75, 54, 150, 12); line(6, BR.sd); g.stroke(); g.fillStyle = BR.s; g.fill(); g.fillStyle = BR.sl; g.fillRect(6, -66, 13, 132); g.save(); g.beginPath(); g.rect(-27, -72, 15, 144); g.clip(); g.fillStyle = '#ffd75e'; g.fillRect(-27, -75, 15, 150); g.fillStyle = '#3a3320'; for (let i = -5; i < 6; i++) { g.beginPath(); g.moveTo(-27, i * 26); g.lineTo(-12, i * 26 - 13); g.lineTo(-12, i * 26); g.lineTo(-27, i * 26 + 13); g.fill(); } g.restore(); g.restore(); } line(9, BR.d); g.beginPath(); g.moveTo(m.x - s * 74, m.y + c * 74); g.lineTo(m.bulb.x, m.bulb.y); g.stroke(); }
   if (m.kind === 'gears') { const a = m.ph * .9 * m.dir; cog(m.big.x, m.big.y, 60, a, 12, BR.m, BR.d); cog(m.small.x, m.small.y, 40, -a * 1.5 + .2, 8, BR.sl, BR.sd); dot(m.small.x, m.small.y, 10, BR.sd); }
   const b = m.bulb, r = m.kind === 'screw' || m.kind === 'press' ? 15 : 14; if (on) glow(g, b.x, b.y, r * 3, '#ff6b4a', .55 + .25 * Math.sin(t * 4)); dot(b.x, b.y, r + 3, '#33210f'); dot(b.x, b.y, r, on ? '#ff6b4a' : '#4f5a55'); dot(b.x - r * .3, b.y - r * .35, r * .3, on ? '#ffe3d6' : '#8b9791'); if (!on) { line(5, '#8df097'); g.beginPath(); g.arc(b.x, b.y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * m.off / 12); g.stroke(); }
+}
+function cracks(m) { // more cracks the closer it is to breaking
+  const n = Math.ceil((1 - m.hp / MACHINE_HP) * 5); for (let i = 0; i < n; i++) { const p = m.parts[(i * 2) % m.parts.length], k = .25 + (i * .31 % .6), a = i * 2.3 + 1, x = p.x1 + (p.x2 - p.x1) * k + Math.cos(a) * p.r * .35, y = p.y1 + (p.y2 - p.y1) * k + Math.sin(a) * p.r * .35; for (const [w, c] of [[6, '#ffe9b0'], [3, '#2a1608']]) { line(w, c); g.beginPath(); g.moveTo(x - Math.cos(a) * 15, y - Math.sin(a) * 15); g.lineTo(x + 5, y - 4); g.lineTo(x - 4, y + 5); g.lineTo(x + Math.cos(a) * 15, y + Math.sin(a) * 15); g.stroke(); } }
+  if (m.flash > 0) glow(g, m.x, m.y, m.reach, '#fff6d0', .7);
+}
+function signDraw(m, t, w) { // a wooden sign that shows which weapon breaks this machine
+  const id = MACHINES[m.kind].weak, W = WEAPONS[id], cur = w.st.weapons[w.sv.weapon]?.id, have = w.st.weapons.some(x => x.id === id), now = breaks(cur, m.kind), icon = now ? WEAPONS[cur].icon : W.icon, name = now ? WEAPONS[cur].n : W.n;
+  const top = view.y + ((view.h > view.w ? 170 : 104) - view.h / 2) / view.z, x = clamp(m.x, view.x - view.vw + 56, view.x + view.vw - 56), y = Math.min(m.y + m.reach, Math.max(top, m.y - m.reach * .62 - 46)) + Math.sin(t * 2) * 3, s = now ? 1.08 + Math.sin(t * 7) * .06 : 1; g.save(); g.translate(x, y); g.scale(s, s); line(7, '#4a2e17'); g.beginPath(); g.moveTo(0, 24); g.lineTo(0, 52); g.stroke();
+  if (now) glow(g, 0, 0, 82, '#8df097', .8); g.beginPath(); g.roundRect(-46, -30, 92, 56, 12); line(6, now ? '#2f8f45' : '#4a2e17'); g.stroke(); g.fillStyle = now ? '#d9ffd2' : '#e8c48a'; g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2a1608'; g.font = '26px sans-serif'; g.fillText(icon, 0, -10); g.font = '700 13px Fredoka'; g.fillText(name + (have || now ? '' : ' 🔒'), 0, 14);
+  if (m.hp < MACHINE_HP) { g.fillStyle = '#04182b'; g.fillRect(-42, -45, 84, 9); g.fillStyle = '#8df097'; g.fillRect(-40, -43, 80 * Math.max(0, m.hp / MACHINE_HP), 5); } g.restore(); g.textBaseline = 'alphabetic';
 }
 function nestDraw(n, t, w) {
   const up = n.down <= 0; if (!on(n.x, n.y, n.r)) return;
@@ -180,7 +195,7 @@ export function draw(w, dt, ui) {
   line(26, S.pal[2] + '55'); g.beginPath(); g.arc(0, 0, S.R + 8, 0, TAU); g.stroke(); line(7, S.pal[2] + 'cc'); g.beginPath(); g.arc(0, 0, S.R, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, S.R, 0, TAU); g.rect(view.x + view.vw + 99, view.y - view.vh - 99, -view.vw * 2 - 198, view.vh * 2 + 198); g.fillStyle = 'rgba(2,10,24,.55)'; g.fill('evenodd');
   for (const k of w.kelp) kelpDraw(k, t, false);
   for (const o of w.rocks) if (on(o.x, o.y, o.r * 1.4)) { const s = o.r * 1.35; g.drawImage(rock(o, S), o.x - s, o.y - s, s * 2, s * 2); }
-  currents(w, dt); for (const m of w.mach) if (on(m.x, m.y, m.reach + 60)) machineDraw(m, t);
+  currents(w, dt); for (const m of w.mach) if (on(m.x, m.y, m.reach + 60)) { machineDraw(m, t); cracks(m); }
   hazards(w, t, false); for (const n of w.nests) nestDraw(n, t, w); for (const A of w.adv) advDraw(A, t, w);
   if (w.portal) { const P = w.portal; glow(g, P.x, P.y, 210, '#9ff5ff', .8); for (let i = 0; i < 5; i++) { line(8 - i, hsl(180 + i * 22, 90, 80, .8)); g.beginPath(); for (let j = 0; j < 26; j++) { const a = j * .16 + t * (2.4 - i * .3) + i * 1.25, r = 20 + j * 3; g.lineTo(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r); } g.stroke(); } }
   const eats = ui.eats; for (const f of w.food) if (on(f.x, f.y, 30)) foodDraw(f, t, eats);
@@ -198,6 +213,7 @@ export function draw(w, dt, ui) {
   fx = fx.filter(f => f.t < (f.T || .4));
   for (const q of parts) { q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 3 * dt; q.vy *= 1 - 3 * dt; if (q.t > 0) { g.globalAlpha = Math.min(1, q.t / q.T * 1.6); dot(q.x, q.y, q.r * (.4 + .6 * q.t / q.T), q.col); } } g.globalAlpha = 1; parts = parts.filter(q => q.t > 0);
   if (S.dark) darkness(w, t);
+  for (const m of w.mach) if (on(m.x, m.y, m.reach + 90)) signDraw(m, t, w);
   g.textAlign = 'center'; g.lineJoin = 'round'; for (const f of floats) { f.t -= dt; f.y -= 38 * dt; if (f.t <= 0) continue; g.globalAlpha = Math.min(1, f.t * 2.5); g.font = `700 ${f.size}px Fredoka`; line(4, '#04182bcc'); g.strokeText(f.s, f.x, f.y); g.fillStyle = f.col; g.fillText(f.s, f.x, f.y); } g.globalAlpha = 1; floats = floats.filter(f => f.t > 0);
   g.setTransform(view.d, 0, 0, view.d, 0, 0);
   if (view.hurt > 0 || p.hp < st.maxHp * .3) { view.hurt = Math.max(0, (view.hurt || 0) - dt); const a = Math.max(view.hurt * .7, p.hp < st.maxHp * .3 ? .25 + .12 * Math.sin(t * 6) : 0), G = g.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * .35, view.w / 2, view.h / 2, Math.max(view.w, view.h) * .65); G.addColorStop(0, 'rgba(255,40,80,0)'); G.addColorStop(1, `rgba(255,40,80,${a})`); g.fillStyle = G; g.fillRect(0, 0, view.w, view.h); }

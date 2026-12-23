@@ -1,5 +1,5 @@
 // The rules of the game. No drawing in here, so bots can play it for testing.
-import { Flow, mkMachine, stepMachine, machineFlow, closest } from './water.js';
+import { breaks, Flow, mkMachine, stepMachine, machineFlow, closest } from './water.js';
 import { DIETS, PARTS, WEAPONS, TRAITS, MOBS, stageInfo, slotsFor, slotType, fits, segCap, BODY_COST, maxLv, STAGES, ADV } from './data.js';
 
 export const TAU = Math.PI * 2;
@@ -154,6 +154,12 @@ export class World {
       if (this.boss && this.boss.st === 'act' && this.boss.pat === 'charge' && hyp(this.boss.x - m.x, this.boss.y - m.y) < this.boss.r + m.reach * .6) this.stopMachine(m); }
   }
   stopMachine(m) { if (m.off > 0) return; m.off = 12; this.say('machoff', { x: m.bulb.x, y: m.bulb.y }); }
+  machineHit(m, weapon, power, x, y, lamp) { // only the right weapon breaks a machine
+    if (m.hp <= 0) return;
+    if (!breaks(weapon, m.kind)) { if (!lamp && !(m.clonk > this.t)) { m.clonk = this.t + .9; this.say('clonk', { x, y, kind: m.kind }); } return; }
+    m.hp -= power; m.flash = .14; this.say('machhit', { x, y, left: m.hp }); if (m.hp > 0) return;
+    this.mach = this.mach.filter(o => o !== m); this.sv.broken = (this.sv.broken || 0) + 1; for (let i = 0; i < 9; i++) this.addFood('dna', m.x, m.y, 3, rnd(60, 230)); this.grow(4); this.say('machbreak', { x: m.x, y: m.y, kind: m.kind });
+  }
   bump(e, dt) { // machine parts shove, and some of them hurt
     for (const m of this.mach) { const mx = e.x - m.x, my = e.y - m.y, lim = m.reach + e.r + 12; if (mx * mx + my * my > lim * lim) continue;
       for (const q of m.parts) { const c = closest(q, e.x, e.y), R = q.r + e.r * .8, cx = c.x, cy = c.y; let dx = e.x - cx, dy = e.y - cy, d = hyp(dx, dy); if (d >= R) continue; if (d < .01) { dx = 1; dy = 0; d = 1; } const nx = dx / d, ny = dy / d, sx = q.vx - q.w * (cy - q.cy), sy = q.vy + q.w * (cx - q.cx), into = sx * nx + sy * ny;
@@ -162,7 +168,7 @@ export class World {
         if (q.hurt) { if (e.player) this.damage(this.st.maxHp * .2 * q.hurt * [.6, 1, 1.4][this.sv.mode ?? 1], cx, cy); else if (!e.kin && e.hp && !e.adv && !(e.mach > this.t)) { e.mach = this.t + .7; this.hurt(e, 20 * q.hurt * this.S.P, nx, ny, 0); } } } }
   }
   hitsMachine(s) { // shots stop at machines; hitting the lamp switches one off
-    for (const m of this.mach) { if (hyp(m.x - s.x, m.y - s.y) > m.reach + s.r + 30) continue; if (!s.foe && !s.kin && hyp(m.bulb.x - s.x, m.bulb.y - s.y) < m.bulb.r + s.r) { this.stopMachine(m); return true; } for (const q of m.parts) { const c = closest(q, s.x, s.y); if (hyp(c.x - s.x, c.y - s.y) < q.r + s.r * .5) return true; } } return false;
+    for (const m of this.mach) { if (hyp(m.x - s.x, m.y - s.y) > m.reach + s.r + 30) continue; if (!s.foe && !s.kin && hyp(m.bulb.x - s.x, m.bulb.y - s.y) < m.bulb.r + s.r) { this.stopMachine(m); if (s.pw) this.machineHit(m, s.w, s.pw, s.x, s.y, true); return true; } for (const q of m.parts) { const c = closest(q, s.x, s.y); if (hyp(c.x - s.x, c.y - s.y) < q.r + s.r * .5) { if (s.pw) this.machineHit(m, s.w, s.pw, s.x, s.y); return true; } } } return false;
   }
   env(e, dt, k, grip) { // drag, tide, walls, rocks
     const f = e.spd === 0 ? null : this.flowAt(e.x, e.y); if (f) { const q = (e.boss ? .25 : grip ? .55 : 1) * dt; e.x += f.x * q; e.y += f.y * q; if (e.player) e.flow = hyp(f.x, f.y); }
@@ -214,13 +220,13 @@ export class World {
     const st = this.st; let a = Math.atan2(q.ay || 0, q.ax || 0); const range = this.range(W);
     if (q.auto) { const m = this.nearest(p.x, p.y, range, 1) || this.nearest(p.x, p.y, range); a = m ? Math.atan2(m.y - p.y, m.x - p.x) : p.a; }
     a = this.aimAssist(p, a, W.spd, range);
-    if (W.chain || W.line) for (const m of this.mach) { const dx = m.bulb.x - p.x, dy = m.bulb.y - p.y, d = hyp(dx, dy); if (d < range && Math.abs(angDiff(a, Math.atan2(dy, dx))) * d < 45) this.stopMachine(m); }
+    if (W.chain || W.line) for (const m of this.mach) { const dx = m.bulb.x - p.x, dy = m.bulb.y - p.y, d = hyp(dx, dy); const lamp = d < range && Math.abs(angDiff(a, Math.atan2(dy, dx))) * d < 45; if (lamp) this.stopMachine(m); const qx = m.x - p.x, qy = m.y - p.y, e = hyp(qx, qy); if (lamp || e < range + m.reach * .5 && Math.abs(angDiff(a, Math.atan2(qy, qx))) * e < m.reach * .55) this.machineHit(m, w.id, (1 + 1.7 * q.c) * (w.m || 1), m.x, m.y, lamp); }
     const c = q.c, dm = W.dmg * (w.m || 1) * st.shot * (1 + 1.7 * c); p.en -= W.en * (1 + .5 * c); p.cd = W.cd * st.cd; p.aimA = a; p.aimT = .5;
     this.say('fire', { w: w.id, x: p.x, y: p.y, a, c });
     if (W.chain) { let x = p.x, y = p.y; const hit = new Set(), pts = [[x, y]]; let rg = W.range * (1 + .25 * c); for (let i = 0; i < W.chain + Math.round(c * 2); i++) { let b = null, bd = 1e9; for (const m of this.mobs) { if (hit.has(m)) continue; const d = hyp(m.x - x, m.y - y); if (d - m.r > rg) continue; const s = i ? d : d * (1 + 2 * Math.abs(angDiff(a, Math.atan2(m.y - y, m.x - x)))); if (s < bd) { bd = s; b = m; } } if (!b) break; hit.add(b); x = b.x; y = b.y; pts.push([x, y]); this.hurt(b, dm * .85 ** i, 0, 0, 0, { stun: .15 }); rg = 210; } if (pts.length === 1) pts.push([x + Math.cos(a) * rg * .7, y + Math.sin(a) * rg * .7]); this.say('zap', { pts }); return; }
     if (W.line) { const L = W.range * (1 + .3 * c), cx = Math.cos(a), cy = Math.sin(a), wd = 14 + 12 * c; for (const m of this.mobs) { let near = false; for (const s of m.sp || [m]) { const dx = s.x - p.x, dy = s.y - p.y, f = dx * cx + dy * cy; if (f > 0 && f < L + s.r && Math.abs(dx * cy - dy * cx) < s.r + wd) near = true; } if (near) this.hurt(m, dm, cx, cy, 90); } this.say('beam', { x: p.x, y: p.y, a, L, wd }); return; }
     const n = W.fan || W.n3 || 1, sp = W.fan ? .16 : .5;
-    for (let i = 0; i < n; i++) this.shoot(p, w.id, a + (i - (n - 1) / 2) * sp, dm, { friendly: 1, c });
+    for (let i = 0; i < n; i++) this.shoot(p, w.id, a + (i - (n - 1) / 2) * sp, dm, { friendly: 1, c, pw: (1 + 1.7 * c) * (w.m || 1) / (W.fan ? 3 : W.n3 ? 2 : 1) });
     p.vx -= Math.cos(a) * 26 * (1 + c * 2); p.vy -= Math.sin(a) * 26 * (1 + c * 2);
   }
   shoot(e, id, a, dmg, o = {}) {

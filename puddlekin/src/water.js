@@ -1,13 +1,18 @@
 // Moving water: currents that carry everything, and simple machines that stir, block and squash.
 const TAU = Math.PI * 2, hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, CELL = 50;
 
+// weak: the weapon that breaks it. Each one can be grown by the time the machine first shows up.
 export const MACHINES = {
-  wheel: { n: 'Paddle Wheel', d: 'It spins the water round and shoves you with its paddles.', reach: 118 },
-  screw: { n: 'Water Screw', d: 'It blows out a strong jet. Go around, or swim hard!', reach: 95 },
-  lever: { n: 'Swinging Lever', d: 'A big arm that sweeps back and forth. Slip past when it is away.', reach: 165 },
-  press: { n: 'The Squasher', d: 'Two blocks slam together. Wait for the shake, then go!', reach: 165 },
-  gears: { n: 'Grinding Gears', d: 'Do not touch the teeth. Enemies can fall in too…', reach: 150 },
+  wheel: { n: 'Paddle Wheel', d: 'It spins the water round and shoves you with its paddles.', weak: 'goo', why: 'gums up the paddles', reach: 118 },
+  screw: { n: 'Water Screw', d: 'It blows out a strong jet. Go around, or swim hard!', weak: 'spore', why: 'sprout inside and clog the pipe', reach: 95 },
+  lever: { n: 'Swinging Lever', d: 'A big arm that sweeps back and forth. Slip past when it is away.', weak: 'bubble', why: 'float the heavy weight away', reach: 165 },
+  press: { n: 'The Squasher', d: 'Two blocks slam together. Wait for the shake, then go!', weak: 'shard', why: 'crack the stone blocks', reach: 165 },
+  gears: { n: 'Grinding Gears', d: 'Do not touch the teeth. Enemies can fall in too…', weak: 'zap', why: 'shocks the metal', reach: 150 },
 };
+
+export const STRONG = ['urchin', 'beam'];   // these break every machine
+export const breaks = (weapon, kind) => MACHINES[kind].weak === weapon || STRONG.includes(weapon);
+export const MACHINE_HP = 6;
 
 // ---------- currents: loops of flowing water, worked out once on a grid
 export class Flow {
@@ -29,13 +34,13 @@ export class Flow {
 
 // ---------- machines
 export function mkMachine(kind, x, y, rnd) {
-  const m = { kind, x, y, a: rnd(0, TAU), ph: rnd(0, 9), v: 1, off: 0, dir: rnd(0, 1) < .5 ? -1 : 1, reach: MACHINES[kind].reach, parts: [], gap: 100 };
+  const m = { kind, x, y, a: rnd(0, TAU), ph: rnd(0, 9), v: 1, off: 0, dir: rnd(0, 1) < .5 ? -1 : 1, reach: MACHINES[kind].reach, parts: [], gap: 100, hp: MACHINE_HP, flash: 0 };
   if (kind === 'gears') m.big = { x: x - Math.cos(m.a) * 46, y: y - Math.sin(m.a) * 46, r: 66 }, m.small = { x: x + Math.cos(m.a) * 72, y: y + Math.sin(m.a) * 72, r: 46 };
   m.bulb = kind === 'screw' ? { x: x - Math.cos(m.a) * 74, y: y - Math.sin(m.a) * 74 } : kind === 'press' ? { x: x - Math.sin(m.a) * 112, y: y + Math.cos(m.a) * 112 } : kind === 'gears' ? { x: m.big.x, y: m.big.y } : { x, y };
   m.bulb.r = kind === 'screw' || kind === 'press' ? 19 : 25; return m;
 }
 export function stepMachine(m, dt, speed) {
-  if (m.off > 0) m.off -= dt; m.v += ((m.off > 0 ? 0 : 1) - m.v) * Math.min(1, dt * 4); const v = m.v * speed; m.ph += dt * v; const P = m.parts; P.length = 0, m.slam = false;
+  if (m.flash > 0) m.flash -= dt; if (m.off > 0) m.off -= dt; m.v += ((m.off > 0 ? 0 : 1) - m.v) * Math.min(1, dt * 4); const v = m.v * speed; m.ph += dt * v; const P = m.parts; P.length = 0, m.slam = false;
   const cap = (x1, y1, x2, y2, r, w = 0, vx = 0, vy = 0, hurt = 0, cx = m.x, cy = m.y) => P.push({ x1, y1, x2, y2, r, w, vx, vy, hurt, cx, cy });
   if (m.kind === 'wheel') { const w = .95 * m.dir; for (let i = 0; i < 5; i++) { const a = m.ph * w + i / 5 * TAU, c = Math.cos(a), s = Math.sin(a); cap(m.x + c * 24, m.y + s * 24, m.x + c * 100, m.y + s * 100, 9, w * v); } cap(m.x, m.y, m.x, m.y, 25); }
   if (m.kind === 'screw') { const c = Math.cos(m.a), s = Math.sin(m.a); cap(m.x - c * 48, m.y - s * 48, m.x + c * 48, m.y + s * 48, 36); m.jet = m.v * (.82 + .18 * Math.sin(m.ph * 1.4)); }

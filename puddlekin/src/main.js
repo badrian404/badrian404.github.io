@@ -1,7 +1,7 @@
 import css from './style.js';
 import { World, newSave, partCost, levelCost, traitCost, TAU, hyp, clamp, spine } from './sim.js';
 import { DIETS, PARTS, WEAPONS, TRAITS, STAGES, ADV, ROLES, MOBS, slotsFor, slotType, fitOf, fits, maxLv, segCap, BODY_COST, LAND, stageInfo } from './data.js';
-import { MACHINES } from './water.js';
+import { MACHINES, STRONG, breaks } from './water.js';
 import { creature, partIcon, slotPos, hsl } from './draw.js';
 import { view, resize, draw, drawMenu, onEvent, effect, clearFx } from './render.js';
 import { pad, poll, menu, key, rumble, refocus } from './pad.js';
@@ -88,6 +88,7 @@ function hudStep() {
   set('dna', num(sv.dna) + '|' + w.kin.length + '/' + st.broodMax, x => { const [a, b] = x.split('|'); H.dna.innerHTML = `🧬 ${a} <small>&nbsp;🥚 ${b}</small>`; });
   set('goal', goalText(), x => H.goal.textContent = x);
   const W = st.weapons[sv.weapon] || st.weapons[0]; set('wep', W.id + st.weapons.length, () => H.wep.firstChild.innerHTML = `${WEAPONS[W.id].icon}<small>${WEAPONS[W.id].n}</small>`);
+  const mc = w.mach.filter(m => hyp(m.x - p.x, m.y - p.y) < 470).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y))[0], need = mc && !breaks(W.id, mc.kind) && st.weapons.find(x => breaks(x.id, mc.kind)); set('need', need ? need.id : '', x => { H.wep.classList.toggle('need', !!x); if (x) H.wep.dataset.need = WEAPONS[x].icon; });
   set('dash', Math.round(clamp(p.dashCd / st.dashCd, 0, 1) * 30), x => H.dash.firstChild.style.transform = `scaleY(${x / 30})`);
   const b = w.boss && w.boss.awake > 0 ? w.boss : null; set('boss', b ? Math.ceil(b.hp / b.maxHp * 200) : -1, x => { H.boss.hidden = x < 0; if (b) { H.boss.firstChild.textContent = sv.growth < 1 ? `${b.n} is too big for you. Swim away!` : `${b.n}, ${b.title}`; H.boss.lastChild.firstChild.style.transform = `scaleX(${x / 200})`; } });
   const pk = pad.on ? pad.kind : ''; set('pk', pk, () => { for (const [e, k] of [[H.wep, 'y'], [H.dash, 'a'], [$('#pause'), 'st'], [H.c, 'x'], [H.b, 'up']]) if (pk) e.dataset.key = k === 'up' ? '▲' : key(k); else delete e.dataset.key; });
@@ -118,7 +119,8 @@ function events() {
     if (e.t === 'grown') toast('Fully grown!', `Now you are big enough to fight ${w.boss ? w.boss.n : 'anything'}. Follow the 👑`, 4.5);
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
     if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); toastQ.unshift({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}, or grow a different mouth.`, t: 3.8 }); }
-    if (e.t === 'machine') { const T = w.sv.tips ||= {}; if (!T[e.kind]) { T[e.kind] = 1; toast(MACHINES[e.kind].n, MACHINES[e.kind].d + (T.lamp ? '' : ' Shoot its red lamp to stop it for a while.'), 5); T.lamp = 1; } }
+    if (e.t === 'machine') { const T = w.sv.tips ||= {}; if (!T[e.kind]) { T[e.kind] = 1; const M = MACHINES[e.kind], W = WEAPONS[M.weak], part = Object.values(PARTS).find(p => p.w === M.weak); toast(M.n, `${M.d} Break it with ${W.icon} ${W.n}: ${/s$/.test(W.n) ? 'they' : 'it'} ${M.why}.${w.st.weapons.some(x => x.id === M.weak) ? '' : ` Grow a ${part.n} at your nest.`}`, 6); if (!T.lamp) { T.lamp = 1; toast('', 'Any weapon can stop a machine for a while. Aim for its red lamp.', 3.6); } } }
+    if (e.t === 'machbreak') toast(`${MACHINES[e.kind].n} destroyed!`, 'The water is calmer here now. Grab the DNA!', 2.8);
     if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
     if (e.t === 'advdone') toast('Adventure complete!', '', 2);
     if (e.t === 'part') { toast(`New part: ${PARTS[e.id].n}`, PARTS[e.id].d + ' Add it at your nest.', 4); }
@@ -204,7 +206,7 @@ function openNest() {
       list.append(el(`<p class="stat">❤️ ${w.st.maxHp} &nbsp; 💨 ${Math.round(w.st.speed)} &nbsp; 🎯 x${w.st.shot.toFixed(1)} &nbsp; 🛡️ ${Math.round(w.st.arm * 100)}% &nbsp;·&nbsp; <b>${SL[ty]}${ty === 'side' && sv.segs > 1 ? ` (${{ front: 'front', mid: 'middle', back: 'rear' }[fz]})` : ''}</b></p>`));
       const ids = Object.keys(PARTS).filter(id => PARTS[id].slot === ty).sort((a, b) => (cur?.id === b) - (cur?.id === a) || w.isOpen(b) - w.isOpen(a) || PARTS[a].t - PARTS[b].t);
       for (const id of ids) { const P = PARTS[id], open = w.isOpen(id), on = cur && cur.id === id, best = fits(slot, sv.segs, P); if (!open && P.t > sv.stage + 2 && !P.rare) continue;
-        const it = el(`<div class="item ${on ? 'on' : ''} ${open ? '' : 'lock'}"><canvas data-p="${id}"></canvas><div><b>${P.n}${on ? ` · level ${cur.lv}` : ''}</b>${P.w ? '<span class="tag w">weapon</span>' : ''}${P.diet ? `<span class="tag ${P.diet}">${DIETS[P.diet].icon} ${DIETS[P.diet].n}</span>` : ''}${best && sv.segs > 1 ? '<span class="tag">great spot</span>' : ''}<p>${open ? P.d : P.rare ? 'Rare. Win it from a boss or an adventure.' : 'Grows in: ' + stageName(P.t)}</p></div><div class="row" style="flex-direction:column;gap:6px"></div></div>`), box = it.lastChild, B = (t, f, o = {}) => { const b = el(`<button class="btn sm ${o.alt ? 'alt' : ''}">${t}</button>`); b.disabled = !!o.off; b.onclick = f; box.append(b); };
+        const it = el(`<div class="item ${on ? 'on' : ''} ${open ? '' : 'lock'}"><canvas data-p="${id}"></canvas><div><b>${P.n}${on ? ` · level ${cur.lv}` : ''}</b>${P.w ? '<span class="tag w">weapon</span>' : ''}${P.w && open ? (STRONG.includes(P.w) ? '<span class="tag br">⚙️ breaks every machine</span>' : Object.values(MACHINES).filter(m => m.weak === P.w).map(m => `<span class="tag br">⚙️ breaks: ${m.n}</span>`).join('')) : ''}${P.diet ? `<span class="tag ${P.diet}">${DIETS[P.diet].icon} ${DIETS[P.diet].n}</span>` : ''}${best && sv.segs > 1 ? '<span class="tag">great spot</span>' : ''}<p>${open ? P.d : P.rare ? 'Rare. Win it from a boss or an adventure.' : 'Grows in: ' + stageName(P.t)}</p></div><div class="row" style="flex-direction:column;gap:6px"></div></div>`), box = it.lastChild, B = (t, f, o = {}) => { const b = el(`<button class="btn sm ${o.alt ? 'alt' : ''}">${t}</button>`); b.disabled = !!o.off; b.onclick = f; box.append(b); };
         if (on) { const m = maxLv(sv.stage), c = levelCost(id, cur.lv, sv.diet); if (cur.lv < m) B(`Level up<br>🧬 ${num(c)}`, () => did(w.levelUp(slot)), { off: sv.dna < c }); else B(cur.lv >= 5 ? 'Top level' : 'Next water', () => { }, { off: 1 }); if (ty !== 'mouth') B(`Remove +${num(cur.paid)}`, () => did(w.remove(slot)), { alt: 1 }); }
         else if (open) { const c = partCost(id, sv.diet), back = cur ? cur.paid : 0; B(`Grow<br>🧬 ${num(c)}`, () => did(w.put(slot, id)), { off: sv.dna + back < c }); } list.append(it); }
       if (ty === 'mouth') list.children[0].after(el(`<p class="stat">Your mouth decides what you eat. Now: <b>${DIETS[sv.diet].icon} ${DIETS[sv.diet].n}</b>. ${DIETS[sv.diet].d}</p>`));
