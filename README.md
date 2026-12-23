@@ -35,6 +35,12 @@ in that file falls back to its GitHub "About" description.
 - Names listed in [`hidden.json`](hidden.json) are left off the welcome page. The sites
   themselves stay online; remove the name to list one again.
 
+## Visitor counter
+
+Every page carries the [GoatCounter](https://badrian404.goatcounter.com/) tag. The same workflow runs
+[`scripts/counter.mjs`](scripts/counter.mjs) daily and whenever a page changes, and adds the tag to any page in this repo
+that lacks it. Sites in their own repo need the tag in their own `index.html`.
+
 ## Run it locally
 
 ```bash

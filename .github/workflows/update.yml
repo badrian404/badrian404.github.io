@@ -12,6 +12,8 @@ on:
       - "hidden.json"
       - "extra.json"
       - "home/**"
+      - "**.html"
+      - "scripts/counter.mjs"
       - ".github/workflows/update.yml"
 
 permissions:
@@ -36,13 +38,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/generate.mjs
 
-      - name: Commit changes if the list moved
+      - name: Add the visitor counter to any page without it
+        run: node scripts/counter.mjs
+
+      - name: Commit changes if anything moved
         run: |
-          if [ -n "$(git status --porcelain index.html)" ]; then
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add index.html
+            git add -u -- "*.html"
             git commit -m "Auto-update site list"
+            git pull --rebase
             git push
           else
             echo "No changes — site list already up to date."
