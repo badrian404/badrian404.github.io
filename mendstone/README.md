@@ -1,6 +1,6 @@
 # Mendstone
 
-A 3D castle simulator for the browser. Start with a keep on open land, then build a kingdom around it and defend it. Works on phones, tablets, computers and with a game controller.
+A 3D castle simulator for the browser. Start with a keep on open land, build a kingdom around it, and share a large world with three rival lords and five villages. Works on phones, tablets, computers and with a game controller.
 
 `index.html` is the simulator. `siege.html` is the first version of the game: a ready-made castle and ten waves.
 
@@ -9,9 +9,13 @@ A 3D castle simulator for the browser. Start with a keep on open land, then buil
 - **Build** stops time. Press the play button at the top to let time run while you build.
 - **Walls:** drag to draw stone walls or palisades anywhere. Tap a wall to turn it into a gate. Stone and lookout towers can stand alone.
 - **Dig:** drag to dig trenches, flood them into moats, and add drawbridges and wooden spikes.
-- **Land:** woodcutters, farmhouses with farmland you draw yourself, quarries on grey rocks, amethyst mines on purple crystals, gold mines on golden rocks, and storehouses. **Cut forest** marks trees for cutting.
+- **Land:** woodcutters, farmhouses with wheat and vegetables you draw yourself, orchards, chicken coops, quarries on grey rocks, amethyst mines on purple crystals, gold mines on golden rocks, and storehouses. **Cut forest** marks trees for cutting; start on a marked tree to unmark. Signs show how much is left in each mine.
 - **Town:** houses bring people. Markets, taverns, gardens, mason yards and ballistas help in other ways.
 - **Army:** each soldier is one of your villagers, trained. Archers and crossbows can stand on walls and towers. Move also works on your wizard.
+- **Rival castles:** attacks march from them. To attack one, choose Build, Move, set Pick, tap your soldiers, then tap the castle. Bring catapults and fighters. A castle you take becomes yours.
+- **Villages:** tap one to send a gift, or keep soldiers there to take it. Each sends goods every day. Rival lords want them too.
+- **Map:** tap it to go somewhere.
+- **Removing** things gives back their wood and stone.
 - **People:** set rations and taxes. A day lasts one minute.
 - **Heal wall:** press on a hole, drag to widen, let go. One amethyst shard per stone.
 - **Ring bell** calls workers to the keep and raises the drawbridges.
