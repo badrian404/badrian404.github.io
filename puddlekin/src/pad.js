@@ -6,7 +6,14 @@ const NAMES = { xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 
 const kindOf = id => /054c|sony|dualsense|dualshock|playstation/i.test(id) ? 'sony' : /057e|nintendo|joy-con|pro controller/i.test(id) ? 'nintendo' : 'xbox';
 export const key = k => NAMES[pad.kind][k];
 const stick = (x = 0, y = 0) => { const l = hyp(x, y); if (l < DEAD) return [0, 0]; const k = Math.min(1, (l - DEAD) / (.95 - DEAD)) / l; return [x * k, y * k]; };
-const list = () => { try { return [...(navigator.getGamepads?.() || [])].filter(g => g && g.connected && g.buttons.length >= 8 && g.axes.length >= 2); } catch { return []; } };
+// Plain USB controllers that the browser does not know: face buttons in another order, D-pad on axis 9, right stick on axes 2 and 5
+const HAT = [[12], [12, 15], [15], [15, 13], [13], [13, 14], [14], [14, 12]], UP = { pressed: false, value: 0 }, DOWN = { pressed: true, value: 1 };
+function plain(g) {
+  if (g.mapping === 'standard' || g.axes.length < 10) return g; const b = [1, 2, 0, 3].map(i => g.buttons[i] || UP); for (let i = 4; i < 12; i++) b.push(g.buttons[i] || UP);
+  const h = g.axes[9], on = h >= -1.01 && h <= 1.01 ? HAT[Math.round((h + 1) * 3.5)] || [] : []; for (let i = 12; i < 16; i++) b.push(on.includes(i) ? DOWN : UP);
+  return { index: g.index, id: g.id, connected: true, vibrationActuator: g.vibrationActuator, buttons: b, axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5]] };
+}
+const list = () => { try { return [...(navigator.getGamepads?.() || [])].filter(g => g && g.connected && g.buttons.length >= 8 && g.axes.length >= 2).map(plain); } catch { return []; } };
 
 export function poll(dt) {
   pad.hit = {}; pad.up = {}; pad.gone = false;
