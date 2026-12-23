@@ -3,7 +3,7 @@
 Candy and germs have teamed up to take over a mouth. Stop them. Works with a finger, a mouse or a keyboard, and saves by itself.
 
 - Drool drips in all the time and is your money. Tap drops for more. Tap a sour lemon for a flood.
-- **Light zaps germs, water melts candy.** Bubbles work on everyone, but not very well later on.
+- **Light fries germs, water melts candy.** Light also sunburns candy, so everyone else hits it harder. Bubbles work on everyone, but not very well later on.
 - Beaten candy leaves sugar behind. Flick it away, or a germ eats it and goes on a sugar rush.
 - Your team: Captain Molar, Drool Gland, Shiny Shield, Ray, Squirt, Bubbles, the Tooth Fairy (tap an enemy to send her) and, once per stage, the Dentist.
 - Five stages. The last one ends with the Jawbreaker, who has five layers.

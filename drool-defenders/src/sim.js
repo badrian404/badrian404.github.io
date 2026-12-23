@@ -5,7 +5,7 @@ export const TEAM = {
   molar:   { name: 'Captain Molar', cost: 100, hp: 300, cd: 4, blurb: 'Spits bubbles. Calls it a superpower.' },
   gland:   { name: 'Drool Gland', cost: 50, hp: 250, cd: 4, blurb: 'Makes drool. Is not sorry.' },
   shield:  { name: 'Shiny Shield', cost: 75, hp: 2200, cd: 11, blurb: 'So shiny that enemies stop to look at themselves.' },
-  ray:     { name: 'Ray', cost: 150, hp: 300, cd: 6, blurb: 'Zaps every GERM in the lane. Candy just gets a tan.' },
+  ray:     { name: 'Ray', cost: 150, hp: 300, cd: 6, blurb: 'Fries every germ in the lane. Candy gets a nasty sunburn.' },
   squirt:  { name: 'Squirt', cost: 150, hp: 300, cd: 6, blurb: 'Tiny guy. Huge hose. Melts CANDY.' },
   gum:     { name: 'Bubbles', cost: 100, hp: 500, cd: 9, blurb: 'Sticky. Floats enemies away in a bubble.' },
   fairy:   { name: 'Tooth Fairy', cost: 200, hp: 300, cd: 16, blurb: 'Tap any enemy and she will BONK it. Needs coffee.' },
@@ -29,14 +29,14 @@ export const STAGES = [
     waves: [w(20, 'bear'), w(35, 'bear'), w(50, 'chain'), w(66, 'bear bear'), w(84, 'chain bear'), w(102, 'bear chain bear'), w(128, 'bear bear chain bear chain bear', true)] },
   { name: 'Light and Water', tough: 1.2, bubble: .75, drool: 200, team: ['molar', 'gland', 'shield', 'ray', 'squirt'], fresh: ['ray', 'squirt', 'gumball', 'slime'],
     waves: [w(20, 'bear'), w(36, 'chain'), w(52, 'gumball bear'), w(70, 'slime'), w(86, 'chain gumball'), w(104, 'rider slime'), w(122, 'gumball gumball chain'), w(148, 'rider slime chain gumball bear chain gumball rider', true)] },
-  { name: 'Sticky Situation', tough: 1.45, bubble: .66, drool: 225, team: ['molar', 'gland', 'shield', 'ray', 'squirt', 'gum'], fresh: ['gum', 'toffee', 'cane'],
+  { name: 'Sticky Situation', tough: 1.6, bubble: .66, drool: 225, team: ['molar', 'gland', 'shield', 'ray', 'squirt', 'gum'], fresh: ['gum', 'toffee', 'cane'],
     waves: [w(20, 'bear'), w(35, 'chain'), w(50, 'toffee'), w(66, 'cane chain'), w(84, 'gumball slime'), w(102, 'toffee rider'), w(120, 'cane chain toffee'), w(138, 'slime rider gumball'), w(164, 'toffee cane chain rider slime toffee cane gumball chain', true)] },
-  { name: 'Taste the Rascals', tough: 1.45, bubble: .64, drool: 250, team: ['molar', 'gland', 'shield', 'ray', 'squirt', 'gum', 'fairy'], fresh: ['fairy', 'rred'],
+  { name: 'Taste the Rascals', tough: 1.6, bubble: .64, drool: 250, team: ['molar', 'gland', 'shield', 'ray', 'squirt', 'gum', 'fairy'], fresh: ['fairy', 'rred'],
     waves: [w(20, 'bear'), w(34, 'chain chain'), w(50, 'rascals'), w(68, 'cane slime'), w(86, 'rascals toffee'), w(104, 'rider chain gumball'), w(122, 'rascals cane slime'), w(142, 'rider rider toffee chain'), w(168, 'rascals rider chain slime rascals cane toffee chain rascals', true)] },
-  { name: 'The Jawbreaker', tough: 1.45, bubble: .62, drool: 300, team: ['molar', 'gland', 'shield', 'ray', 'squirt', 'gum', 'fairy', 'dentist'], fresh: ['dentist', 'jaw'],
+  { name: 'The Jawbreaker', tough: 1.75, bubble: .62, drool: 300, team: ['molar', 'gland', 'shield', 'ray', 'squirt', 'gum', 'fairy', 'dentist'], fresh: ['dentist', 'jaw'],
     waves: [w(20, 'chain'), w(34, 'bear gumball'), w(50, 'rider slime'), w(68, 'cane chain rascals'), w(88, 'toffee rider chain'), w(112, 'jaw', true), w(128, 'chain'), w(144, 'gumball chain'), w(162, 'rider'), w(180, 'slime cane'), w(200, 'rascals chain'), w(222, 'rider toffee')] },
 ];
-export const APPLE_BOSS = 500, DROP_LIFE = 11, LUMP_LIFE = 14, RUSH = 5.5, NAP = 4;
+export const APPLE_BOSS = 500, DROP_LIFE = 11, LUMP_LIFE = 14, RUSH = 5.5, NAP = 4, BURN = 3; // sunburned candy takes 30% more damage from everyone else
 const TWIN = { rider: 'bear' }, PACK = ['rred', 'rgreen', 'ryellow', 'rred', 'rgreen'];
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // Lost? Next time there is more drool, and the Sugar Gang is a bit softer.
@@ -117,7 +117,7 @@ export class Sim {
   lane() { if (!this.bag.length) { this.bag = [0, 1, 2, 3, 4]; for (let i = 4; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } } return this.bag.pop(); }
   spawn(name, row, x = 9.6, o = {}) {
     const kind = TWIN[name] || name, d = GANG[kind]; if (row === undefined) row = kind === 'jaw' ? 2 : this.lane();
-    const f = { id: this.nextId++, kind, type: d.type, row, x, hp: d.hp, maxHp: d.hp, state: 'walk', timer: 0, age: 0, hit: 9, walked: this.rand(), eating: false, rush: 0, nap: 0, slow: false, floats: 0, admired: false, stuck: 0, act: 9, tan: 0, small: false, n: kind === 'chain' ? 3 : 1, rider: name === 'rider' ? 130 : 0, cd: this.between(1, 2.5), rolled: kind !== 'gumball', layer: 0, ...o };
+    const f = { id: this.nextId++, kind, type: d.type, row, x, hp: d.hp, maxHp: d.hp, state: 'walk', timer: 0, age: 0, hit: 9, walked: this.rand(), eating: false, rush: 0, nap: 0, slow: false, floats: 0, admired: false, stuck: 0, act: 9, burn: 0, small: false, n: kind === 'chain' ? 3 : 1, rider: name === 'rider' ? 130 : 0, cd: this.between(1, 2.5), rolled: kind !== 'gumball', layer: 0, ...o };
     if (kind === 'jaw') f.cd = 6; this.foes.push(f); if (!o.extra) this.arrived++; this.emit('spawn', { id: f.id, kind, row, rider: !!f.rider }); return f;
   }
   covers(f, row) { return f.kind === 'jaw' ? Math.abs(row - f.row) <= 1 : f.row === row; }
@@ -133,8 +133,8 @@ export class Sim {
     if (p.jam) return; p.timer -= dt; const cx = p.col + .5, ahead = f => f.hp > 0 && this.covers(f, p.row) && f.x > cx - .25 && f.x < 9.35;
     if (p.kind === 'gland' && p.timer <= 0) { p.timer = 9; p.act = 0; this.addDrop(cx + this.between(-.25, .25), p.row + .75, 'gland'); }
     if (p.kind === 'molar' && p.timer <= 0 && this.foes.some(ahead)) { p.timer = 1.35; p.act = 0; this.shots.push({ id: this.nextId++, row: p.row, x: cx + .45 }); this.emit('spit', { row: p.row, col: p.col }); }
-    if (p.kind === 'ray' && p.timer <= 0 && this.foes.some(f => ahead(f) && (f.type === 'germ' || f.rider > 0))) {
-      p.timer = 1.7; p.act = 0; this.emit('beam', { row: p.row, col: p.col }); for (const f of this.foes) if (ahead(f)) { if (f.type === 'germ' || f.rider > 0) this.hurt(f, 62, 'light'); else f.tan = Math.min(1, f.tan + .25); }
+    if (p.kind === 'ray' && p.timer <= 0 && this.foes.some(ahead)) {
+      p.timer = 1.7; p.act = 0; this.emit('beam', { row: p.row, col: p.col }); for (const f of this.foes) if (ahead(f)) { this.hurt(f, f.type === 'germ' || f.rider > 0 ? 62 : 14, 'light'); if (f.type === 'candy') { if (f.burn <= 0 && f.rider <= 0) this.emit('sunburn', { id: f.id, row: f.row, x: f.x }); f.burn = BURN; } }
     }
     if (p.kind === 'squirt' && p.timer <= 0) {
       const inJet = f => ahead(f) && f.x < cx + 4.6;
@@ -172,7 +172,7 @@ export class Sim {
   }
   hurt(f, dmg, cause) {
     if (f.hp <= 0) return; dmg *= (this.stage.soft || 1) / (this.stage.tough || 1); if (cause === 'bubble' && this.stage.bubble) dmg *= this.stage.bubble * (f.type === 'germ' ? .7 : 1); if (f.nap > 0) dmg *= 2;
-    if (cause === 'light') { if (f.rider > 0) { f.rider -= dmg; f.hit = 0; if (f.rider <= 0) this.emit('riderpop', { row: f.row, x: f.x }); return; } if (f.type !== 'germ') return; }
+    if (cause === 'light') { if (f.rider > 0) { f.rider -= dmg; f.hit = 0; if (f.rider <= 0) this.emit('riderpop', { row: f.row, x: f.x }); return; } } else if (f.burn > 0) dmg *= 1.3;
     if (cause === 'water') dmg *= f.type === 'candy' ? 1.6 : .35;
     f.hit = 0; f.cause = cause; f.hp -= dmg;
     while (f.kind === 'chain' && f.hp <= 0 && f.n > 1) { f.n--; f.hp += f.maxHp; this.emit('link', { id: f.id, row: f.row, x: f.x + f.n * .5 }); }
@@ -183,7 +183,7 @@ export class Sim {
     f.slow = this.team.some(p => p.kind === 'gum' && p.row === f.row && f.x > p.col && f.x < p.col + 2.7); return f.slow ? v * (f.kind === 'jaw' ? .8 : .5) : v;
   }
   stepFoe(f, dt) {
-    f.age += dt; f.hit += dt; f.act += dt; f.eating = false; if (f.hp <= 0) return;
+    f.age += dt; f.hit += dt; f.act += dt; f.burn = Math.max(0, f.burn - dt); f.eating = false; if (f.hp <= 0) return;
     if (f.stuck) { const p = this.team.find(q => q.id === f.stuck && q.hp > 0); if (p) { f.x = p.col + .62; this.harm(p, 16 * dt, 'hug'); f.hp -= 12 * dt; f.cause = 'hug'; return; } f.stuck = 0; }
     if (f.nap > 0) { f.nap -= dt; return; }
     if (f.rush > 0 && (f.rush -= dt) <= 0) { f.rush = 0; f.nap = NAP; this.emit('nap', { id: f.id, row: f.row, x: f.x }); return; }
