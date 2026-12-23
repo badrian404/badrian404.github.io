@@ -5,6 +5,7 @@ A 3D castle game for the browser. Build your castle, dig a moat, post your soldi
 - **Heal wall:** press on a hole, drag to widen the circle, let go to cast. One shard per stone, two if a thief stole it.
 - **Amethyst:** miners dig it outside the walls. Tap loose shards, and the ones wizards and golems drop.
 - **Build:** time stops while you place buildings, moats, spikes, barricades and soldiers, or make the castle bigger.
+- **Your wizard:** Build, then Move, places him in the yard, on a wall or on a tower. He heals holes within reach from there, and blinks to farther ones and back.
 - **People:** set rations and taxes. Happy people work faster; unhappy ones leave.
 - **Camera on a touch screen:** one finger turns, two fingers move, zoom and twist. There are buttons on the right too.
 - **Keyboard:** WASD or arrows move, Q and E turn, H heals, B builds, M calls the miners, Space pauses.

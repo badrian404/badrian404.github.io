@@ -306,7 +306,7 @@ const foe=u=>!!T.enemy[u.k],soft=u=>!foe(u)&&!u.hi;
 function gone(u){sc.remove(u.m)}
 function hurt(u,d){if(u.dead)return;if(foe(u))G.quiet=0;u.hp-=d;if(d>.3)u.m.scale.setScalar(1.15);if(u.hp>0)return;u.dead=.001;if(!foe(u))G.lost++;if(foe(u))G.gold+=u.k==='soldier'?1:u.k==='thief'?3:8;
  if(u.carry){u.carry.st=FALL;u.carry.vel.set(R(-1,1),2,R(-1,1));u.carry=null}
- const D=T.enemy[u.k]&&T.enemy[u.k].drop;if(D){const n=Math.round(R(...D)),c=Math.ceil(n/4);for(let i=0;i<c;i++)drop(u.x+R(-1.8,1.8),u.z+R(-1.8,1.8),Math.round(n/c));puff(u.m.position,14,SPARK,5,.5);tone(880,.5,.06);toast(`${u.k==='golem'?'Golem':'Wizard'} down. Tap its shards to take them.`)}
+ const D=T.enemy[u.k]&&T.enemy[u.k].drop;if(D){const n=Math.round(R(...D)),c=Math.ceil(n/4);for(let i=0;i<c;i++)drop(u.x+R(-1.8,1.8),u.z+R(-1.8,1.8),Math.round(n/c));puff(u.m.position,14,SPARK,5,.5);tone(880,.5,.06);toast(`${u.k==='golem'?'Golem':'Enemy wizard'} down. Tap its shards to take them.`)}
  if(u.k==='miner')toast('A miner was killed outside the walls.')}
 function drop(x,z,n){const m=mesh(shardG,x,ground(x,z),z,cm);drops.push({x,z,n,m,t:45,fly:0})}
 
@@ -326,16 +326,19 @@ const out=(s,a,d)=>[DIR[s][0]*(W+d)+Math.abs(DIR[s][1])*a,DIR[s][1]*(W+d)+Math.a
 function broken(p,rad){return B.filter(b=>(b.st===RUBBLE||b.st===FALL||b.st===GONE||b.st===CARRIED)&&b.home.distanceTo(p)<rad)}
 const price=b=>(b.st===GONE||b.st===CARRIED?T.conjureCost:T.stoneCost)*(1-.2*up('cheap'));
 function plan(p,rad){const L=broken(p,rad).sort((a,b)=>a.r-b.r||a.home.distanceTo(p)-b.home.distanceTo(p)),o=[];let c=0;for(const b of L){const n=c+price(b);if(Math.ceil(n)>G.shards)break;c=n;o.push(b)}return{list:o,cost:Math.ceil(c),all:L.length}}
-const mage={x:2.5,z:5.5,m:mesh(MODEL.mage,2.5,0,5.5)};
+/* the player's wizard. post is where the player wants him: he heals from there when the hole is in reach, and otherwise blinks to it and back */
+const REACH=15,mage={k:'mage',x:2.5,z:5.5,m:mesh(MODEL.mage,2.5,0,5.5),post:{k:'mage',x:2.5,z:5.5,hi:false}};mage.post.u=mage;
+function blink(x,z,y){if(mage.x===x&&mage.z===z&&Math.abs(mage.m.position.y-(y===undefined?ground(x,z):y))<.1)return;puff(mage.m.position,12,SPARK,4,.4);mage.x=x;mage.z=z;mage.m.position.set(x,y===undefined?ground(x,z):y,z);puff(mage.m.position,12,SPARK,4,.4)}
+function goPost(){const a=mage.post;mage.away=false;Object.assign(mage,{hi:a.hi,b:null,wx:a.x,wz:a.z});if(a.hi&&perch(mage)){blink(mage.px,mage.pz,mage.py);mage.m.rotation.y=mage.pf}else{mage.b=null;let x=a.x,z=a.z;if(a.hi){x=clamp(x,3-W,W-3);z=clamp(z,3-W,W-3)}blink(x,z);mage.m.rotation.y=Math.atan2(x,z)}}
 const orb=new THREE.PointLight(0xa050ff,0,26,1.4);sc.add(orb);
-function cast(p,rad){if(G.cast)return toast('Your mage is still casting.');const k=plan(p,rad);
+function cast(p,rad){if(G.cast)return toast('Your wizard is still casting.');const k=plan(p,rad);
  if(!k.all)return toast('No broken stones there.');if(!k.list.length)return toast('You need more amethyst. Mine it or tap loose shards.');
- G.shards-=k.cost;G.cast={p:p.clone(),t:0,...k};puff(mage.m.position,12,SPARK,4,.4);
- const x=clamp(p.x,3-W,W-3),z=clamp(p.z,3-W,W-3);mage.x=x;mage.z=z;mage.m.position.set(x,ground(x,z),z);puff(mage.m.position,12,SPARK,4,.4);chime();taught=true}
-function breakCast(){const c=G.cast;if(!c)return;G.cast=null;const back=c.cost>>1;G.shards+=back;toast(`Spell broken. ${back} shards saved.`);noise(900,.5,.3)}
-function release(){const c=G.cast;G.cast=null;let i=0;for(const b of c.list){if(b.st===INTACT||b.st===HEAL)continue;
+ G.shards-=k.cost;G.cast={p:p.clone(),t:0,...k};
+ if(mage.away)goPost();if(Math.hypot(p.x-mage.x,p.z-mage.z)>REACH+(mage.b&&mage.b.tower!==undefined?6:0)){mage.away=true;mage.b=null;blink(clamp(p.x,3-W,W-3),clamp(p.z,3-W,W-3))}chime();taught=true}
+function breakCast(){const c=G.cast;if(!c)return;G.cast=null;mage.back=.8;const back=c.cost>>1;G.shards+=back;toast(`Spell broken. ${back} shards saved.`);noise(900,.5,.3)}
+function release(){const c=G.cast;G.cast=null;mage.back=1.2;let i=0;for(const b of c.list){if(b.st===INTACT||b.st===HEAL)continue;
   if(b.st===RUBBLE)pile[pc(b.pos.x,b.pos.z)]=Math.max(0,pile[pc(b.pos.x,b.pos.z)]-b.pile);b.pile=0;
-  if(b.st===GONE){b.pos.set(mage.x,2,mage.z)}
+  if(b.st===GONE){b.pos.set(mage.x,mage.m.position.y+2,mage.z)}
   for(const u of units)if(u.carry===b)u.carry=null;
   b.st=HEAL;b.plain=false;b.from=b.pos.clone();b.fq=b.q.clone();b.ht=-(b.r*.13+i++*.012);b.hd=R(.8,1.1);G.healed++;G.magic++}
  shake=.3;[196,294,440].forEach((f,k)=>tone(f,1.8,.07,k*.05,'triangle'))}
@@ -379,7 +382,7 @@ function fight(u,dt){const big=u.k==='golem',d=T.enemy[u.k].dmg?T.enemy[u.k]:T.e
  const bl=G.bl.find(q=>Math.hypot(q.x-u.x,q.z-u.z)<(big?3.6:2.8));
  if(bl){u.moving=false;u.face=Math.atan2(bl.x-u.x,bl.z-u.z);if(u.cd<=0){u.cd=d.rate;bl.hp-=big?6:1;puff(V(bl.x,1.5,bl.z),3,DUST,2,.6);noise(480,.12,.12);if(bl.hp<=0){dropBuild(bl);puff(V(bl.x,1,bl.z),20,DUST,4,1.4);noise(200,.8,.5);toast(`${T.builds[bl.k].n} destroyed.`)}}return}
  if(u.cross){const[x,z]=out(u.cross.s,u.cross.a,-3);if(step(u,x,z,sp,dt)){u.in=true;u.cross=null}return}
- if(u.in||box(u.x,u.z)<W-1.5){u.in=true;if(G.cast&&Math.hypot(mage.x-u.x,mage.z-u.z)<5){if(step(u,mage.x,mage.z,sp,dt))breakCast();return}
+ if(u.in||box(u.x,u.z)<W-1.5){u.in=true;if(G.cast&&!mage.b&&Math.hypot(mage.x-u.x,mage.z-u.z)<5){if(step(u,mage.x,mage.z,sp,dt))breakCast();return}
   const e=big?5.2:4.4,ds=box(u.x,u.z);if(ds>e)step(u,0,0,sp,dt);else{u.moving=false;if(u.cd<=0){u.cd=d.rate;G.keep-=d.keep;puff(V(u.x*.85,2,u.z*.85),3,DUST,2,.6);noise(300,.2,.25);if(big)shake=.4}}return}
  u.think=(u.think||0)-dt;if(u.think<=0){u.think=.6;let b=null,bd=W+20;for(const q of breaches){const[x,z]=out(q.s,q.a,3),e=Math.hypot(x-u.x,z-u.z)+(q.s!==u.s?10:0)+Math.abs((q.a*7+u.ph)%2);if(e<bd){bd=e;b=q}}u.goal=b}
  if(!u.goal&&G.bridge&&G.moatFront&&u.s===0&&lift01<.4&&!big&&(u.ph%3)<2.2){const jx=(u.ph%2-1)*1.2;if(u.z>W+6.5||Math.abs(u.x)>2.2){walk(u,jx,W+6.2,sp,dt);return}u.a=jx}
@@ -409,7 +412,7 @@ function slots(){const L=[];
  TC.forEach(([sx,sz],t)=>{const top=B.filter(b=>b.tower===t&&b.r===HR+2&&b.st===INTACT);
   for(let i=0;i<10;i++){const g=(i+(HR+3)%2*.5)/10*6.2832,gap=i%2,c=Math.cos(g),n=Math.sin(g),b=top.find(q=>Math.hypot(q.home.x-sx*W-c*2.5,q.home.z-sz*W-n*2.5)<1);
    if(b)L.push({k:`t${t},${i}`,b,t,x:sx*W+c*(gap?2.3:1.15),y:gap?BH*(HR+3):BH*(HR+2.4)+.15,z:sz*W+n*(gap?2.3:1.15),f:Math.atan2(c,n)})}});return L}
-function perch(u){const used=new Set(units.filter(v=>v!==u&&v.b&&!v.dead).map(v=>v.slot)),t=TC.findIndex(q=>Math.hypot(u.wx-q[0]*W,u.wz-q[1]*W)<3.1);let bd=1e9,s=null;
+function perch(u){const used=new Set([...units,mage].filter(v=>v!==u&&v.b&&!v.dead).map(v=>v.slot)),t=TC.findIndex(q=>Math.hypot(u.wx-q[0]*W,u.wz-q[1]*W)<3.1);let bd=1e9,s=null;
  for(const q of slots()){if(used.has(q.k))continue;const d=Math.hypot(q.x-u.wx,q.z-u.wz)+((q.t===undefined?-1:q.t)===t?0:5);if(d<bd){bd=d;s=q}}
  if(s)Object.assign(u,{b:s.b,slot:s.k,px:s.x,py:s.y,pz:s.z,pf:s.f});else u.b=null;return u.b}
 /* run to the post: along the wall top where there is one, otherwise down through the yard */
@@ -463,25 +466,28 @@ const did=f=>{(stroke||undo).push(f);if(!stroke&&undo.length>200)undo.shift()};
 const pay=c=>{if(G.gold<c)return false;G.gold-=c;return true};
 /* each returns '' when it worked, or the reason it did not */
 function placeObs(k,x,z){x=cell(x);z=cell(z);const e=blocked(k,x,z);if(e)return e;const c=T.obs[k].cost;if(!pay(c))return'Not enough gold.';const o={k,x,z,hp:T.obs[k].hp};G.ob.set(x+','+z,o);drawObs();did(()=>{if(G.ob.get(x+','+z)===o){G.ob.delete(x+','+z);G.gold+=c;drawObs()}});return''}
-function placeBuild(k,x,z){x=cell(x);z=cell(z);const e=blocked(k,x,z);if(e)return e;const c=T.builds[k].cost;if(!pay(c))return'Not enough gold.';const b=addBuild(k,x,z);puff(V(x,.6,z),14,DUST,3,1);noise(300,.25,.3);did(()=>{if(G.bl.includes(b)){dropBuild(b);G.gold+=c}});return''}
+function placeBuild(k,x,z){x=cell(x);z=cell(z);const e=blocked(k,x,z);if(e)return e;if(!mage.b&&Math.hypot(mage.post.x-x,mage.post.z-z)<2.6)return'Your wizard is standing here. Move him first.';const c=T.builds[k].cost;if(!pay(c))return'Not enough gold.';const b=addBuild(k,x,z);puff(V(x,.6,z),14,DUST,3,1);noise(300,.25,.3);did(()=>{if(G.bl.includes(b)){dropBuild(b);G.gold+=c}});return''}
 function badPost(k,x,z,hi){if(hi)return'';if(k==='miner')return'';if(box(x,z)>W+16||Math.hypot(x,z)>44)return'Too far from the castle.';if(Math.abs(box(x,z)-W)<1.6||TC.some(q=>Math.hypot(x-q[0]*W,z-q[1]*W)<3.6))return'Too close to the wall.';if(box(x,z)<4.4)return'The keep is in the way.';if(G.bl.some(b=>Math.hypot(b.x-x,b.z-z)<2.4))return'A building is in the way.';return''}
 function post(k,x,z,hi,free){hi=!!hi&&(k==='archer'||k==='crossbow');if(!free){const e=badPost(k,x,z,hi);if(e)return e;if(G.army.length>=room())return'No room for more people. Build a house.';if(!pay(T.army[k].cost))return'Not enough gold.'}
  const a={k,x,z,hi};G.army.push(a);muster(a,G.mode==='prep'||G.mode==='pick');if(!free)did(()=>{if(G.army.includes(a)){dismiss(a);G.gold+=T.army[k].cost}});return''}
 function dismiss(a){G.army=G.army.filter(q=>q!==a);if(a.u&&!a.u.dead){gone(a.u);units=units.filter(u=>u!==a.u)}}
 function snap(u){if(u.k==='miner')return;if(u.hi){u.b=null;perch(u);if(u.b){u.x=u.px;u.z=u.pz}u.run=false}else{u.x=u.hx;u.z=u.hz}u.m.position.set(u.x,u.hi&&u.b?u.py:ground(u.x,u.z),u.z);u.face=u.hi&&u.b?u.pf:Math.atan2(u.x,u.z);u.m.rotation.set(0,u.face,0)}
 function muster(a,now){const n=G.army.filter(q=>q.k==='miner').indexOf(a),mx=a.k==='miner'?((n%5)-2)*1.2:0,u=unit(a.k,mx,5.8,{a,n:Math.max(0,n),hi:a.hi,wx:a.x,wz:a.z,hx:a.k==='miner'?mx:a.x,hz:a.k==='miner'?5.8:a.z,b:null,down:.3,hp:T.army[a.k].hp});a.u=u;if(now)snap(u);else if(u.hi)perch(u)}
-function repost(a,x,z,hi){hi=!!hi&&(a.k==='archer'||a.k==='crossbow');const e=badPost(a.k,x,z,hi);if(e)return e;const o=[a.x,a.z,a.hi],put=(x,z,hi)=>{Object.assign(a,{x,z,hi});const u=a.u;if(u&&!u.dead){Object.assign(u,{wx:x,wz:z,hx:x,hz:z,hi,b:null,down:0});if(G.mode==='prep')snap(u);else if(hi)perch(u)}};put(x,z,hi);if(hi&&a.u&&!a.u.dead&&!a.u.b){put(...o);return'No free place there.'}did(()=>put(...o));return''}
+const climbs=a=>a.k==='archer'||a.k==='crossbow'||a.k==='mage';
+function moveMage(x,z,hi){const a=mage.post,o=[a.x,a.z,a.hi];if(G.cast)return'Your wizard is casting. Try again in a moment.';if(!hi){if(box(x,z)>W-1.6)return'Your wizard must stay inside the castle, or on its walls and towers.';const e=badPost('mage',x,z,false);if(e)return e}
+ const put=(x,z,hi)=>{Object.assign(a,{x,z,hi});goPost()};put(x,z,hi);if(hi&&!mage.b){put(...o);return'No free place there.'}did(()=>put(...o));tone(784,.4,.05);return''}
+function repost(a,x,z,hi){if(a.k==='mage')return moveMage(x,z,!!hi);hi=!!hi&&climbs(a);const e=badPost(a.k,x,z,hi);if(e)return e;const o=[a.x,a.z,a.hi],put=(x,z,hi)=>{Object.assign(a,{x,z,hi});const u=a.u;if(u&&!u.dead){Object.assign(u,{wx:x,wz:z,hx:x,hz:z,hi,b:null,down:0});if(G.mode==='prep')snap(u);else if(hi)perch(u)}};put(x,z,hi);if(hi&&a.u&&!a.u.dead&&!a.u.b){put(...o);return'No free place there.'}did(()=>put(...o));return''}
 function removeAt(p,cx,cy){const a=pickArmy(cx,cy);if(a){const c=T.army[a.k].cost>>1;dismiss(a);G.gold+=c;did(()=>{if(pay(c)){G.army.push(a);muster(a,G.mode==='prep')}});return`${T.army[a.k].n} dismissed, ${c} gold back.`}
  if(!p)return'Nothing here to remove.';const o=G.ob.get(ck(p.x,p.z));if(o){const c=T.obs[o.k].cost>>1;G.ob.delete(o.x+','+o.z);G.gold+=c;drawObs();did(()=>{if(pay(c)){G.ob.set(o.x+','+o.z,o);drawObs()}});return''}
  const b=G.bl.find(b=>Math.abs(b.x-p.x)<2.4&&Math.abs(b.z-p.z)<2.4);if(b){const c=T.builds[b.k].cost>>1;dropBuild(b);G.gold+=c;did(()=>{if(pay(c))addBuild(b.k,b.x,b.z,b.hp)});return`${T.builds[b.k].n} removed, ${c} gold back.`}return'Nothing here to remove.'}
-function pickArmy(cx,cy){let b=null,bd=46;for(const a of G.army){const u=a.u;if(!u||u.dead||a.k==='miner')continue;tv.copy(u.m.position);tv.y+=1;tv.project(cam);const d=Math.hypot((tv.x+1)/2*innerWidth-cx,(1-tv.y)/2*innerHeight-cy);if(d<bd){bd=d;b=a}}return b}
+function pickArmy(cx,cy,all){let b=null,bd=46;for(const a of all?[...G.army,mage.post]:G.army){const u=a.u;if(!u||u.dead||a.k==='miner')continue;tv.copy(u.m.position);tv.y+=1;tv.project(cam);const d=Math.hypot((tv.x+1)/2*innerWidth-cx,(1-tv.y)/2*innerHeight-cy);if(d<bd){bd=d;b=a}}return b}
 function resize(w,h){const k=w/W;for(const a of G.army){if(a.hi){a.x*=k;a.z*=k}else if(w!==W&&a.k!=='miner'&&box(a.x,a.z)>W&&box(a.x,a.z)<w+3){const m=(w+4)/box(a.x,a.z);a.x*=m;a.z*=m}}
  let back=0;for(const[q,o]of[...G.ob])if(box(o.x,o.z)<w+1.5||TC.some(c=>Math.hypot(o.x-c[0]*w,o.z-c[1]*w)<4)){G.ob.delete(q);back+=T.obs[o.k].cost}
  for(const b of[...G.bl])if(box(b.x,b.z)>w-3.4&&box(b.x,b.z)<w+4){dropBuild(b);back+=T.builds[b.k].cost}
- G.gold+=back;W=w;HR=h;pile.fill(0);relay();boxesFor();dirty=true;drawObs();for(const a of G.army){const u=a.u;if(u&&!u.dead&&a.k!=='miner'){Object.assign(u,{wx:a.x,wz:a.z,hx:a.x,hz:a.z,b:null})}}for(const a of G.army)if(a.u&&!a.u.dead)snap(a.u);undo=[];return back}
+ G.gold+=back;W=w;HR=h;pile.fill(0);relay();boxesFor();dirty=true;drawObs();for(const a of G.army){const u=a.u;if(u&&!u.dead&&a.k!=='miner'){Object.assign(u,{wx:a.x,wz:a.z,hx:a.x,hz:a.z,b:null})}}for(const a of G.army)if(a.u&&!a.u.dead)snap(a.u);if(mage.post.hi){mage.post.x*=k;mage.post.z*=k}goPost();undo=[];return back}
 const damaged=()=>B.filter(b=>b.st!==INTACT).length;
 function castleUp(q){if(G.mode!=='prep')return'You can do this only between waves.';const S=T.castle,i=S.sizes.indexOf(W),j=S.heights.indexOf(HR);
- if(q==='fix'){const n=damaged(),c=Math.ceil(n*.6);if(!n)return'The walls are in good shape.';if(!pay(c))return'Not enough gold.';for(const b of B)if(b.st!==INTACT)mend(b);pile.fill(0);dirty=true;for(const a of G.army)if(a.hi&&a.u&&!a.u.dead)snap(a.u);undo=[];return`Masons put back ${n} stones.`}
+ if(q==='fix'){const n=damaged(),c=Math.ceil(n*.6);if(!n)return'The walls are in good shape.';if(!pay(c))return'Not enough gold.';for(const b of B)if(b.st!==INTACT)mend(b);pile.fill(0);dirty=true;for(const a of G.army)if(a.hi&&a.u&&!a.u.dead)snap(a.u);if(mage.post.hi)goPost();undo=[];return`Masons put back ${n} stones.`}
  const big=q==='big';if(big?i>1:j>1)return'Already at the largest size.';if(!pay(big?S.sizeCost[i]:S.heightCost[j]))return'Not enough gold.';
  const back=resize(big?S.sizes[i+1]:W,big?HR:S.heights[j+1]);if(big)C.d=clamp(C.d+10,24,130);chime();shake=.4;return big?`Your castle is bigger, with all-new walls.${back?` ${back} gold back for things in the way.`:''}`:'The walls and towers are one row taller.'}
 function mend(b){pile[pc(b.pos.x,b.pos.z)]=Math.max(0,pile[pc(b.pos.x,b.pos.z)]-b.pile);b.pile=0;b.st=INTACT;b.pos.copy(b.home);b.q.copy(b.hq);b.hp=T.blockHp;b.glow=0;sync(b)}
@@ -491,12 +497,12 @@ function works(dt){for(const b of G.bl){b.cd-=dt;
    if(t&&!units.some(u=>foe(u)&&!u.dead&&Math.hypot(u.x-t.home.x,u.z-t.home.z)<2.5)){pile[pc(t.pos.x,t.pos.z)]=Math.max(0,pile[pc(t.pos.x,t.pos.z)]-t.pile);t.pile=0;t.st=HEAL;t.plain=true;t.from=t.pos.clone();t.fq=t.q.clone();t.ht=0;t.hd=1.4}}}}
 /* save and load */
 const KEY='mendstone-save';
-const pack=()=>({v:2,wave:G.wave,shards:G.shards,gold:G.gold,keep:G.keep,ups:G.ups,healed:G.healed,food:G.food,pop:G.pop,tax:G.tax,ration:G.ration,bridge:G.bridge,W,HR,bl:G.bl.map(b=>[b.k,b.x,b.z,b.hp]),ob:[...G.ob.values()].map(o=>[o.k,o.x,o.z,o.hp]),army:G.army.map(a=>[a.k,a.x,a.z,a.hi?1:0])});
+const pack=()=>({v:2,wave:G.wave,shards:G.shards,gold:G.gold,keep:G.keep,ups:G.ups,healed:G.healed,food:G.food,pop:G.pop,tax:G.tax,ration:G.ration,bridge:G.bridge,W,HR,bl:G.bl.map(b=>[b.k,b.x,b.z,b.hp]),ob:[...G.ob.values()].map(o=>[o.k,o.x,o.z,o.hp]),mage:[mage.post.x,mage.post.z,mage.post.hi?1:0],army:G.army.map(a=>[a.k,a.x,a.z,a.hi?1:0])});
 let saved=null;const save=()=>{saved=pack();try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}},wipe=()=>{saved=null;try{localStorage.removeItem(KEY)}catch(e){}};
 const START={bl:[['house',-10,-6],['house',10,-6],['house',-10,2],['house',10,2]],ob:[],army:[['archer',-5,14,1],['archer',5,14,1],['archer',14,14,1],['archer',-14,14,1],['archer',14,0,1],['archer',-14,0,1],['guard',-5,9,0],['guard',5,9,0],['guard',0,-8,0],['miner',0,0,0],['miner',0,0,0],['miner',0,0,0]]};
 
 /* ---------- waves ---------- */
-function crew(){for(const a of G.army){if(!a.u||a.u.dead||!units.includes(a.u))muster(a,true);else{a.u.hp=T.army[a.k].hp;a.u.wx=a.x;a.u.wz=a.z;snap(a.u)}}}
+function crew(){if(mage.post.hi)goPost();for(const a of G.army){if(!a.u||a.u.dead||!units.includes(a.u))muster(a,true);else{a.u.hp=T.army[a.k].hp;a.u.wx=a.x;a.u.wz=a.z;snap(a.u)}}}
 const SIDE=['front','right','back','left'],arrows=DIR.map(([x,z])=>{ /* flat arrow lying on the attackers' route, pointing at the castle, with a label */
  const h=new THREE.Shape([[-1.1,4],[-1.1,-.6],[-2.7,-.6],[0,-4],[2.7,-.6],[1.1,-.6],[1.1,4]].map(([a,b])=>new THREE.Vector2(a,-b))),g=new THREE.Group();
  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(h,{depth:.5,bevelEnabled:false}).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0xff4f3a,emissive:0x8a1c10}));m.castShadow=true;g.add(m);
@@ -511,7 +517,7 @@ function prep(){G.mode='prep';G.prep=T.prepTime;$('go').hidden=false;undo=[];cre
 function startWave(){if(G.mode!=='prep')return;G.mode='wave';paused=false;$('go').hidden=true;const w=T.waves[G.wave],L=[];
  for(const k in T.enemy)for(let i=0;i<(w[k]||0);i++)L.push({k,s:w.from[i%w.from.length],t:k==='catapult'?i*5:k==='golem'?14+i*8:k==='wizard'?8+i*5:k==='thief'?16+i*3:2+Math.floor(i/4)*4.5+R(1)});
  G.spawn=L.sort((a,b)=>a.t-b.t);G.t=0;G.sally=false;G.quiet=0;toast(w.golem?'Golems are coming. Watch the walls.':w.from.length>1?'They are coming from more than one side.':`Wave ${G.wave+1} is climbing the hill.`);noise(180,1.2,.4);tone(147,1.3,.1,0,'sawtooth');tone(196,1.3,.08,.35,'sawtooth')}
-const UPS={cheap:['Stone memory','Healing costs 20% less.',2],fling:['Hurled masonry','Returning stones hit enemies much harder.',3],feast:['Harvest feast','30 food, and popularity goes up by 12.',9],gold:['Royal gift','120 gold, right now.',9],picks:['Deep picks','Miners dig 40% faster.',3],miner:['Two more miners','They join free and start digging.',2],archers:['Two more archers','They join your walls free. Move them where you like.',3],arrows:['Barbed arrows','Arrows do 35% more damage.',3],mortar:['Amethyst mortar','Healed stones are 35% tougher.',2],oil:['Boiling oil','Anyone hammering a wall gets burned.',3],masons:['Masons’ guild','Masons rebuild 14 more stones after each wave.',3],guards:['Two more swordsmen','Two free swordsmen, and all fighters hit harder.',2],quick:['Swift casting','Your mage casts 35% faster.',2]};
+const UPS={cheap:['Stone memory','Healing costs 20% less.',2],fling:['Hurled masonry','Returning stones hit enemies much harder.',3],feast:['Harvest feast','30 food, and popularity goes up by 12.',9],gold:['Royal gift','120 gold, right now.',9],picks:['Deep picks','Miners dig 40% faster.',3],miner:['Two more miners','They join free and start digging.',2],archers:['Two more archers','They join your walls free. Move them where you like.',3],arrows:['Barbed arrows','Arrows do 35% more damage.',3],mortar:['Amethyst mortar','Healed stones are 35% tougher.',2],oil:['Boiling oil','Anyone hammering a wall gets burned.',3],masons:['Masons’ guild','Masons rebuild 14 more stones after each wave.',3],guards:['Two more swordsmen','Two free swordsmen, and all fighters hit harder.',2],quick:['Swift casting','Your wizard casts 35% faster.',2]};
 function masons(){let n=T.masonStones+14*up('masons'),k=0;const L=B.filter(b=>b.st===RUBBLE).sort((a,b)=>a.r-b.r);for(const b of L){if(k>=n)break;if(b.r&&!b.below.some(u=>u.st===INTACT))continue;mend(b);k++}for(const b of B)if(b.st===INTACT)b.hp=Math.max(b.hp,T.blockHp);dirty=true;return k}
 function waveDone(){G.wave++;setAim(false);if(G.wave>=T.waves.length)return over(true);const k=masons(),inc=T.waveGold+T.taxes[G.tax][1]*count('house')+25*count('market'),am=14*count('shrine');G.gold+=inc;G.shards+=am;const day=dayEnd();G.keep=Math.min(100,G.keep+20);G.mode='pick';
  $('pt').textContent=`Wave ${G.wave} held`;$('ps').textContent=`You earned ${inc} gold${am?` and ${am} shards`:''}. ${k?`Masons put back ${k} stones. `:''}${day} Choose one reward.`;
@@ -520,7 +526,7 @@ function over(win){G.mode='end';wipe();shut();setAim(false);$('top').hidden=fals
 function reset(s){shut();parts.forEach(q=>q.t=Math.min(q.t,.01));paused=false;units.forEach(gone);units=[];shots.forEach(q=>sc.remove(q.m));shots=[];drops.forEach(q=>sc.remove(q.m));drops=[];G.bl.forEach(b=>{sc.remove(b.m);if(b.bow)sc.remove(b.bow)});pile.fill(0);G=fresh();const L=s&&s.army?s:{...START,...s};
  for(const k of['wave','shards','gold','keep','ups','healed','food','pop','tax','ration','bridge'])if(L[k]!==undefined)G[k]=L[k];W=L.W||14;HR=L.HR||5;relay();boxesFor();dirty=true;scan();
  for(const v of veins){v.left=60;v.m.visible=true;v.m.scale.setScalar(1)}for(const b of L.bl)addBuild(...b);for(const[k,x,z,hp]of L.ob)G.ob.set(x+','+z,{k,x,z,hp:hp||T.obs[k].hp});drawObs();G.army=L.army.map(([k,x,z,hi])=>({k,x,z,hi:!!hi}));
- mage.x=2.5;mage.z=5.5;mage.m.position.set(2.5,0,5.5);$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=false;$('mt').textContent='Call miners in';fit();prep()}
+ mage.away=false;{const q=L.mage||[2.5,5.5,0];Object.assign(mage.post,{x:q[0],z:q[1],hi:!!q[2]})}goPost();$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=false;$('mt').textContent='Call miners in';fit();prep()}
 
 /* ---------- simulation step ---------- */
 const eu=new THREE.Euler();
@@ -540,7 +546,8 @@ function sim(dt){G.time+=dt;
   else if(b.st===HEAL){b.ht+=dt;const t=clamp(b.ht/b.hd,0,1);if(b.ht>0){const e=t*t*(3-2*t);b.pos.lerpVectors(b.from,b.home,e);b.pos.y+=Math.sin(e*3.14)*(3.2+b.r*.25);b.q.slerpQuaternions(b.fq,b.hq,e);if(!b.plain)b.glow=1.6;if(!b.plain&&Math.random()<.12)puff(b.pos,1,SPARK,.8,.3,.5);
     if(!b.plain)for(const u of units)if(foe(u)&&!u.dead&&b.pos.y<4.5&&Math.hypot(u.x-b.pos.x,u.z-b.pos.z)<1.3)hurt(u,(1.6+1.6*up('fling'))*dt*10)}if(t>=1)landed(b);sync(b)}
   else if(b.st===INTACT&&b.glow>.62){b.glow=Math.max(.62,b.glow-dt*1.1);sync(b)}}
- if(G.cast){const c=G.cast;c.t+=dt*(1+.35*up('quick'));mage.m.rotation.y=Math.atan2(c.p.x-mage.x,c.p.z-mage.z);if(Math.random()<.5)puff(V(mage.x+R(-1,1),R(1,3),mage.z+R(-1,1)),1,SPARK,1.2,.3,.6);for(const b of c.list)if(b.st===RUBBLE){b.glow=c.t;b.pos.y+=dt*.35;sync(b)}if(c.t>=T.channel)release()}
+ if(mage.b&&mage.b.st!==INTACT){if(G.cast)breakCast();goPost()}else if(mage.away&&!G.cast&&(mage.back-=dt)<=0)goPost();
+ if(G.cast){const c=G.cast;c.t+=dt*(1+.35*up('quick'));mage.m.rotation.y=Math.atan2(c.p.x-mage.x,c.p.z-mage.z);if(Math.random()<.5)puff(V(mage.x+R(-1,1),mage.m.position.y+R(1,3),mage.z+R(-1,1)),1,SPARK,1.2,.3,.6);for(const b of c.list)if(b.st===RUBBLE){b.glow=c.t;b.pos.y+=dt*.35;sync(b)}if(c.t>=T.channel)release()}
  orb.intensity+=((G.cast?45:B.some(b=>b.st===HEAL)?70:0)-orb.intensity)*Math.min(1,dt*6);if(G.cast)orb.position.set(G.cast.p.x*1.22,4,G.cast.p.z*1.22);
  works(dt);drawbridge(dt);const md=mood();
  for(const u of units){u.cd-=foe(u)?dt:dt*md;if(u.dead){u.dead+=dt;u.m.rotation.x=-Math.min(1.5,u.dead*5);if(u.dead>1.6)u.m.position.y-=dt*1.4;continue}AI[u.k](u,dt);
@@ -613,14 +620,14 @@ let sig='';
 let pad=null,padItem=0,padRow=0;
 function panel(msg){$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${k===tab?'on':''}" aria-pressed="${k===tab}">${n}</button>`).join('');const L=ITEMS();
  const sl=$('items').scrollLeft;padItem=clamp(padItem,0,Math.max(0,L.length-1));$('items').innerHTML=L.map((o,i)=>`<button data-k="${o.k}" class="${pad&&!tool&&i===padItem?'pf ':''}${o.k===tool?'on':''} ${o.c===undefined||o.c>G.gold?'no':''}">${o.n}<small>${o.c===undefined?o.none||'Largest size':o.c+' gold'}</small></button>`).join('');$('items').scrollLeft=sl;
- const o=L.find(q=>q.k===tool);$('info').textContent=msg||(moving?'Now tap where this soldier should stand.':tool==='move'?'Tap a soldier to move.':tool==='remove'?'Tap a building, obstacle or soldier. You get half the gold back.':o?o.d:tab==='army'?`${G.army.length} of ${room()} people. Choose a soldier, then tap the map or a wall.`:tab==='castle'?'Changes to the castle happen between waves.':'Choose something, then tap the map to place it.');
+ const o=L.find(q=>q.k===tool);$('info').textContent=msg||(moving?'Now tap where he should stand.':tool==='move'?'Tap a soldier or your wizard to move him.':tool==='remove'?'Tap a building, obstacle or soldier. You get half the gold back.':o?o.d:tab==='army'?`${G.army.length} of ${room()} people. Choose a soldier, then tap the map or a wall.`:tab==='castle'?'Changes to the castle happen between waves.':'Choose something, then tap the map to place it.');
  const pe=tab==='ppl';$('items').hidden=pe;$('ppl').hidden=!pe;if(pe){const f=forecast(),seg=(id,n,A,v)=>`<div class="row ${pad&&padRow===(id==='r'?0:1)?'pf':''}"><span>${n}</span>${A.map((a,i)=>`<button data-${id}="${i}" class="${i===v?'on':''}" aria-pressed="${i===v}">${a[0]}</button>`).join('')}</div>`,sg=v=>(v>0?'+':'')+v;
   $('ppl').innerHTML=seg('r','Rations',T.rations,G.ration)+seg('x','Taxes',T.taxes,G.tax)+`<p><b>Popularity ${G.pop}, ${sg(f.sum)} after this wave.</b> ${f.L.map(([t,v])=>`${t} ${sg(v)}`).join(', ')}.</p><p><b>Food ${G.food}.</b> Each wave you grow ${grown()} and eat ${f.need}. Taxes bring ${T.taxes[G.tax][1]*count('house')} gold.</p>`;
   if(!msg)$('info').textContent=G.pop>=75?'People love you. Everyone works faster, and volunteers may join.':G.pop<25?'People are leaving. Lower taxes or feed them better.':G.pop<40?'People are unhappy and work slowly. Below 25, they start to leave.':'At 75 everyone works faster and volunteers join. Below 40 they slow down.'}
  $('qty').hidden=tab!=='army';$('qty').textContent=`Place ${qty}`;$('mv').className=tool==='move'?'on':'';$('rm').className=tool==='remove'?'on':'';$('un').disabled=!undo.length;$('un').style.opacity=undo.length?1:.5;if(pad)padHints()}
 const route=new THREE.InstancedMesh(new THREE.BoxGeometry(.2,.2,1),new THREE.MeshBasicMaterial({color:0xffe08a,depthTest:false,transparent:true}),1500);route.frustumCulled=false;route.renderOrder=6;route.count=0;sc.add(route);
 /* a ring marks every post. A soldier who has not reached his yet gets a line to it */
-function rings(){let n=0;const P=[];if(building)for(const a of G.army){if(a.k==='miner'||n>198)continue;const u=a.u,hi=a.hi&&u&&!u.dead&&u.b;tv.set(hi?u.px:a.x,hi?u.py+.07:ground(a.x,a.z)+.15,hi?u.pz:a.z);const s=(a===moving?1.5:1)*(hi?.72:1);
+function rings(){let n=0;const P=[];if(building)for(const a of[...G.army,mage.post]){if(a.k==='miner'||n>198)continue;const u=a.u,hi=a.hi&&u&&!u.dead&&u.b;tv.set(hi?u.px:a.x,hi?u.py+.07:ground(a.x,a.z)+.15,hi?u.pz:a.z);const s=(a===moving?1.5:1)*(hi?.72:1);
   if(u&&!u.dead&&Math.hypot(u.x-tv.x,u.z-tv.z)>1.2){const f=u.m.position.clone().add(V(0,1,0)),t=tv.clone().add(V(0,.3,0)),d=t.clone().sub(f),c=Math.max(2,Math.round(d.length()/.9));for(let i=0;i<c;i++)P.push(...f.clone().addScaledVector(d,i/c).toArray(),...f.clone().addScaledVector(d,(i+.6)/c).toArray());
    const e=V(d.x,0,d.z).normalize();for(const w of[2.6,-2.6]){const h=e.clone().applyAxisAngle(Y,w).multiplyScalar(1.1);P.push(...t.toArray(),...t.clone().add(h).toArray())}}
   m4.makeScale(s,s,s).setPosition(tv);spot.setMatrixAt(n++,m4)}spot.count=n;spot.instanceMatrix.needsUpdate=true;
@@ -638,7 +645,7 @@ function brush(x,y){const p=gp(x,y);if(!p)return;let a=cell(p.x),b=cell(p.z);if(
 function endStroke(){if(stroke&&stroke.length){const L=stroke;undo.push(()=>L.reverse().forEach(f=>f()));noise(420,.2,.2)}const m=$('info').textContent;stroke=null;panel(/enough|road|drawbridge|Too|room|way/.test(m)?m:'')}
 function buildTap(x,y){let e='';const p=gp(x,y);
  if(tool==='remove')e=removeAt(p,x,y);
- else if(tool==='move'){if(!moving){moving=pickArmy(x,y);if(!moving)e='No soldier there. Tap closer to one.'}else{const w=topPoint(x,y),hi=w&&(moving.k==='archer'||moving.k==='crossbow'),q=hi?w:p;if(!q)return;e=repost(moving,q.x,q.z,hi);if(e&&w&&!hi)e='Only archers and crossbows can stand on walls and towers.';if(!e){moving=null;if(G.mode==='wave')e='Order given. He goes there when you tap Done and time runs again.'}}}
+ else if(tool==='move'){if(!moving){moving=pickArmy(x,y,true);if(!moving)e='Nobody there. Tap closer to a soldier or your wizard.'}else{const w=topPoint(x,y),hi=w&&climbs(moving),q=hi?w:p;if(!q)return;e=repost(moving,q.x,q.z,hi);if(e&&w&&!hi)e='Only archers, crossbows and your wizard can stand on walls and towers.';if(!e){const wz=moving.k==='mage';moving=null;if(wz)e=`Your wizard is there now. He heals walls within ${REACH} steps without leaving, or farther from a tower.`;else if(G.mode==='wave')e='Order given. He goes there when you tap Done and time runs again.'}}}
  else if(T.obs[tool]&&p)e=placeObs(tool,p.x,p.z);
  else if(T.builds[tool]&&p)e=placeBuild(tool,p.x,p.z);
  else if(T.army[tool]){const w=(tool==='archer'||tool==='crossbow')&&topPoint(x,y),q=w||p;if(!q)return;stroke=[];let n=0;for(let i=0;i<qty;i++){const a=i*2.4,r=w?0:Math.sqrt(i)*1.15,f=post(tool,q.x+Math.cos(a)*r,q.z+Math.sin(a)*r,w);if(f)e=f;else n++}const L=stroke;stroke=null;if(L.length)undo.push(()=>L.reverse().forEach(f=>f()));if(n){tone(520,.15,.05);if(!e)e=`${n} placed. ${G.army.length} of ${room()} people.`;else if(qty>1)e=`${n} placed. ${e}`}}
@@ -688,12 +695,12 @@ function names(){const k=kind==='auto'?guess(pad):kind;N=NAMES[k];document.body.
  document.querySelectorAll('kbd[data-b]').forEach(e=>e.textContent=(e.dataset.pre||'')+N[e.dataset.b]);
  $('keys').innerHTML='<b>Playing</b>'+[['Left stick','Move the view'],['Right stick','Turn and tilt'],[`${N.lt} ${N.rt}`,'Zoom out and in'],['a','Collect the shard under the ring'],['D-pad ↑ ↓','Jump to a loose shard'],['D-pad ← →','Jump to damage, or to the next attack'],['x','Heal a wall'],['y','Build'],['lb','Call miners in, or send them out'],['rb','Hold to start the wave'],['menu','Pause'],['view','This help']].map(q=>kb(...q)).join('')
  +'<b>Healing</b>'+[['Left stick','Move along the walls'],[`${N.lt} ${N.rt}`,'Smaller or larger circle'],['a','Cast'],['b','Cancel']].map(q=>kb(...q)).join('')
- +'<b>Building</b>'+[[`${N.lb} ${N.rb}`,'Change tab'],['D-pad ← →','Choose an item'],['a','Place or buy. Hold and move to draw moats'],['D-pad ↑','How many soldiers to place'],['x','Move a soldier'],['D-pad ↓','Remove something'],['view','Undo'],['b','Cancel, or finish'],['y','Finish building']].map(q=>kb(...q)).join('');
+ +'<b>Building</b>'+[[`${N.lb} ${N.rb}`,'Change tab'],['D-pad ← →','Choose an item'],['a','Place or buy. Hold and move to draw moats'],['D-pad ↑','How many soldiers to place'],['x','Move a soldier or your wizard'],['D-pad ↓','Remove something'],['view','Undo'],['b','Cancel, or finish'],['y','Finish building']].map(q=>kb(...q)).join('');
  if(building)panel();view()}
 function dropPad(){if(!pad)return;pad=null;fly=null;if(padPaint){padPaint=false;paint=null;if(stroke)endStroke()}document.body.classList.remove('pad');$('ret').classList.remove('s');if(aiming)setAim(false);if(building){cur.visible=false;panel();view()}}
 /* touching or clicking hands control back to the screen */
 addEventListener('pointerdown',dropPad,true);
-function padHints(){const L=ITEMS(),o=L[padItem];$('ph').innerHTML=(tab==='ppl'?kb('D-pad','Choose rations and taxes'):moving?kb('a','Put him here'):tool==='move'?kb('a','Pick up the soldier under the ring'):tool==='remove'?kb('a','Remove what is under the ring'):tool?kb('a',T.obs[tool]?'Place, hold to draw':'Place'):kb('a',tab==='castle'||o&&(o.k==='ring'||o.k==='bridge')?'Buy':'Choose'))
+function padHints(){const L=ITEMS(),o=L[padItem];$('ph').innerHTML=(tab==='ppl'?kb('D-pad','Choose rations and taxes'):moving?kb('a','Put him here'):tool==='move'?kb('a','Pick up whoever is under the ring'):tool==='remove'?kb('a','Remove what is under the ring'):tool?kb('a',T.obs[tool]?'Place, hold to draw':'Place'):kb('a',tab==='castle'||o&&(o.k==='ring'||o.k==='bridge')?'Buy':'Choose'))
  +(tab==='ppl'?'':kb('D-pad ← →','Items'))+kb(`${N.lb} ${N.rb}`,'Tabs')+(tab==='army'?kb('D-pad ↑',`Place ${qty}`):'')+(tab==='ppl'?'':kb('x','Move')+kb('D-pad ↓','Remove'))+(undo.length?kb('view','Undo'):'')+kb('b',tool?'Cancel':'Done')}
 function rumble(a,ms){const g=padIx>=0&&navigator.getGamepads()[padIx];try{const v=g&&g.vibrationActuator;if(v&&v.playEffect&&!calm)v.playEffect('dual-rumble',{duration:ms,strongMagnitude:a,weakMagnitude:a*.6}).catch(()=>{})}catch(e){}}
 function help(v){if(v){helpWas=paused;paused=true;setAim(false);$('help').hidden=false;$('hx').focus()}else{$('help').hidden=true;paused=helpWas}}
@@ -706,7 +713,7 @@ const dead=v=>{v=v||0;const a=Math.abs(v);return a<.18?0:Math.sign(v)*Math.pow((
 function wallAim(){const m=Math.max(box(C.x,C.z),.01);let x,z;if(m<W-.5||m>W+.5){const k=W/m;x=clamp(C.x*k,-W,W);z=clamp(C.z*k,-W,W);if(m>W){x=clamp(C.x,-W,W);z=clamp(C.z,-W,W)}}else{x=C.x;z=C.z}
  const L=B.filter(b=>b.st!==INTACT&&b.st!==HEAL&&Math.hypot(b.home.x-x,b.home.z-z)<5),y=L.length?L.reduce((a,b)=>a+b.home.y,0)/L.length:2.5;return V(x,y,z)}
 function holes(){const L=[];for(const b of B)if(b.st!==INTACT&&b.st!==HEAL){const c=L.find(q=>Math.hypot(q.x/q.n-b.home.x,q.z/q.n-b.home.z)<6);if(c){c.x+=b.home.x;c.z+=b.home.z;c.n++}else L.push({x:b.home.x,z:b.home.z,n:1})}return L.map(q=>({x:q.x/q.n,z:q.z/q.n,n:q.n})).sort((a,b)=>b.n-a.n)}
-function healPad(){if(G.cast)return toast('Your mage is still casting.');const L=holes();if(!L.length)return toast('No broken stones to heal.');setAim(true);const n=L.slice().sort((a,b)=>Math.hypot(a.x-C.x,a.z-C.z)-Math.hypot(b.x-C.x,b.z-C.z))[0];if(Math.hypot(n.x-C.x,n.z-C.z)>4)fly={x:n.x,z:n.z}}
+function healPad(){if(G.cast)return toast('Your wizard is still casting.');const L=holes();if(!L.length)return toast('No broken stones to heal.');setAim(true);const n=L.slice().sort((a,b)=>Math.hypot(a.x-C.x,a.z-C.z)-Math.hypot(b.x-C.x,b.z-C.z))[0];if(Math.hypot(n.x-C.x,n.z-C.z)>4)fly={x:n.x,z:n.z}}
 function collect(){const c=ret();let b=null,bd=1e9;for(const d of drops){if(d.fly)continue;tv.copy(d.m.position);tv.y+=.7;tv.project(cam);const x=(tv.x+1)/2*innerWidth,y=(1-tv.y)/2*innerHeight,e=Math.hypot(x-c.x,y-c.y);if(e<bd&&e<Math.max(80,innerHeight*.16)){bd=e;b=[x,y]}}if(b){tap(...b);rumble(.2,60)}}
 function menuMove(ov,d){const L=[...ov.querySelectorAll('button')].filter(b=>!b.hidden&&b.offsetParent!==null||b.getClientRects().length);if(!L.length)return;const i=L.indexOf(document.activeElement);L[i<0?0:(i+d+L.length)%L.length].focus()}
 function pickItem(d){const L=ITEMS();if(!L.length)return;padItem=(padItem+d+L.length)%L.length;moving=null;const k=L[padItem].k;tool=T.obs[k]&&tab==='obs'||T.builds[k]&&tab==='builds'||T.army[k]&&tab==='army'?k:null;panel(tool?'':L[padItem].d);const el=$('items').children[padItem];if(el)el.scrollIntoView({block:'nearest',inline:'center'})}
@@ -759,7 +766,7 @@ function frame(t){if(stop)return;requestAnimationFrame(frame);const dt=Math.min(
  if(G.mode==='title'&&!calm)C.yaw+=dt*.05;if(['prep','wave'].includes(G.mode)){if(!paused)sim(dt)}else if(G.mode==='title')sim0(dt);
  shake=Math.max(0,shake-dt*1.6);if(!paused||building)fx(dt);hud(dt);place();if(aim)ring.lookAt(cam.position);ren.render(sc,cam)}
 function sim0(dt){G.time+=dt}
-window.GAME={pads,get pad(){return pad},get tool(){return tool},get tab(){return tab},get aim(){return aim},forecast,buyBridge,digRing,get lift(){return lift01},cam,post,placeObs,placeBuild,castleUp,pack,open,shut,room,hover,get W(){return W},get paused(){return paused},get G(){return G},T,B,C,sim,cast,reset,startWave,tap,get units(){return units},get drops(){return drops},get breaches(){return breaches},V,draw(){fx(.016);hud(.016);place();ren.render(sc,cam)},halt(){stop=true}};
+window.GAME={mage,moveMage,pads,get pad(){return pad},get tool(){return tool},get tab(){return tab},get aim(){return aim},forecast,buyBridge,digRing,get lift(){return lift01},cam,post,placeObs,placeBuild,castleUp,pack,open,shut,room,hover,get W(){return W},get paused(){return paused},get G(){return G},T,B,C,sim,cast,reset,startWave,tap,get units(){return units},get drops(){return drops},get breaches(){return breaches},V,draw(){fx(.016);hud(.016);place();ren.render(sc,cam)},halt(){stop=true}};
 const hot=window.claude&&window.claude.hot,boot=s=>{if(s&&s.wave!==undefined)reset(s);requestAnimationFrame(frame)};
 if(hot&&hot.snapshot)hot.snapshot(()=>G.mode==='title'||G.mode==='end'?{}:G.mode==='prep'||G.mode==='pick'?pack():saved||{});
 try{const q=JSON.parse(localStorage.getItem(KEY));if(q&&q.army){saved=q;$('cont').hidden=false;$('cont').textContent=`Continue from wave ${q.wave+1}`}}catch(e){}
