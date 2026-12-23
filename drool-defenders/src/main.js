@@ -1,0 +1,302 @@
+import fontUrl from './assets/lilita-one-latin-400-normal.woff2';
+import boardUrl from './assets/board.webp';
+import { SHEETS } from './sheets.js';
+import { Sim, STAGES, TEAM, GANG, COLS, ROWS, STEP, withHelp } from './sim.js';
+import * as audio from './audio.js';
+
+// ------------------------------------------------------------ screen setup (laid out on a 1280 x 720 page)
+const W = 1280, H = 720, X0 = 140, Y0 = 98, CW = 125, CH = 122, INK = '#3a0d2a';
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d'); let K = 1, backdrop = null, backFor = -1, cuts = new Map();
+function resize() { const css = Math.min(innerWidth / W, innerHeight / H); canvas.style.width = W * css + 'px'; canvas.style.height = H * css + 'px'; K = Math.max(.5, Math.min(2, css * (devicePixelRatio || 1))); canvas.width = Math.round(W * K); canvas.height = Math.round(H * K); backdrop = null; cuts?.clear(); }
+addEventListener('resize', resize); resize();
+const img = {}; let loaded = 0; const names = Object.keys(SHEETS);
+const load = (k, src) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => { img[k] = i; loaded++; }); }; i.src = src; };
+load('board', boardUrl); for (const k of names) load(k, SHEETS[k]); const ready = () => loaded === names.length + 1;
+new FontFace('Lilita', `url(${fontUrl})`).load().then(f => document.fonts.add(f)).catch(() => {});
+const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], px = x => X0 + x * CW, py = row => Y0 + row * CH + 107;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const KEY = 'drool-defenders-1'; let save = { stars: STAGES.map(() => 0), muted: false };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s?.stars)) save = { stars: STAGES.map((_, i) => Math.max(0, Math.min(3, s.stars[i] | 0))), muted: !!s.muted }; } catch { /* play without saving */ }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window */ } }; audio.setMuted(save.muted);
+
+// ------------------------------------------------------------ the jokes
+const HELLO = { bear: ['I am 100% muscle. And cherry.', 'Grrr. Squeak. Grrr.', 'Nobody bites ME.'], chain: ['We live here now!', 'Dibs on the back tooth!', 'Left! Left! Left, left, left!'], gumball: ['I CAN\'T STOOOOP!', 'Which way is up?', 'Weeeeeee!'], slime: ['Free samples!', 'Who wants a refill?', 'I made this myself.'], toffee: ['I just want a hug.', 'Come heeeere...', 'Don\'t be shy!'], cane: ['Christmas came early!', 'Yoink o\'clock.', 'I\'ve got a hook for that.'], rred: ['TASTE US!', 'First! FIRST!', 'Me me me me me!'], jaw: ['I HAVE BEEN IN A POCKET SINCE 2009.'] };
+const VAIN = ['Wow. Who is THAT?', 'Hello, gorgeous.', 'Is something in my teeth?', 'Hold on. Fixing my hair.', 'My good side!'];
+const FAIRY = ['I have 400 houses tonight.', 'That\'s not even a tooth.', 'I need a receipt for this.', 'They don\'t pay me. I pay THEM.', 'This is not in my contract.'], COFFEE = ['Break time. It\'s the law.', 'Nobody talk to me.', 'Five. More. Minutes.', 'Coffee first. Bonking later.'];
+const TAN = ['Ooh, toasty!', 'Do my back next.', 'Is this SPF 50?'], RUSHY = ['SUGAAAAAR!!!', 'I CAN SEE SOUNDS!', 'FASTERFASTERFASTER!'], FLOAT = ['Put me DOWN!', 'I regret everything!', 'My mum will hear about this!'], HUG = ['Mmmmf! Mmf!', 'Shhh. Just hug.', 'You smell like mint!'], NODENT = ['NOT THE DENTIST!', 'HIDE! HIDE!', 'I brushed! I swear!'];
+const BOSS = ['MIND THE SUIT!', 'That was my GOOD layer!', 'Do you know what this COSTS?', 'Okay. Okay. Let\'s talk.'];
+const WON = ['Mouth saved. Breath still questionable.', 'The Sugar Gang has left the building. Through the nose.', 'Captain Molar wants a statue. Again.', 'The apples would like some credit, please.'];
+const LOST = ['They moved in. They brought a sofa.', 'The gummy bear is now your landlord.', 'The germs left a one-star review anyway.', 'Somebody call the Tooth Fairy. Tell her to bring a truck.'];
+const CAUSE = { apple: 'STRIKE!', water: 'SPLOOSH!', light: 'ZAPPED!', hug: 'ALL HUGGED OUT' };
+
+// ------------------------------------------------------------ state
+let screen = 'title', since = 0, clock = 0, hits = [], paused = false, fast = false, stageNo = 0, sim = null, held = null, dragging = false, mouse = { x: -99, y: -99 }, press = null;
+let losses = STAGES.map(() => 0), bits = [], words = [], bubbles = [], beams = [], ghosts = [], shake = 0, banner = null, quiet = 0, denied = {}, joke = '', endWait = 0, flash = 9, glove = null, lostTo = 'bear', met = {}, seenLump = false, dripAge = 9;
+const go = s => { screen = s; since = 0; held = null; dragging = false; audio.setMood(0); }, choose = i => { stageNo = i; go('news'); };
+function begin() { sim = new Sim(withHelp(STAGES[stageNo], losses[stageNo]), (Math.random() * 1e9) | 0); bits = []; words = []; bubbles = []; beams = []; ghosts = []; shake = 0; banner = { text: STAGES[stageNo].name, age: 0, size: 66 }; quiet = 0; endWait = 0; paused = false; flash = 9; glove = null; met = {}; go('play'); audio.setMood(1); }
+
+// ------------------------------------------------------------ effects
+const say = (id, text, force) => { if (!force && clock < quiet) return; quiet = clock + 4.5; bubbles = [{ id, text, age: 0 }]; };
+const word = (text, x, y, size = 34, color = '#fff') => words.push({ text, x: Math.max(110 + text.length * size * .24, Math.min(W - 20 - text.length * size * .3, x)), y: Math.max(115, y), size, color, age: 0, tilt: R(-.12, .12) });
+function burst(x, y, n, colors, o = {}) { for (let i = 0; i < n && bits.length < 280; i++) { const a = R(0, 6.28), v = R(60, o.v || 260); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up ?? 130), r: R(3, o.r || 9), c: pick(colors), age: 0, life: R(.4, o.life || .9), floor: y + R(18, 44), kind: o.kind || 'chunk', rot: R(0, 6), vr: R(-9, 9) }); } }
+const fling = (kind, x, y, e = {}) => bits.push({ kind, x, y, vx: R(-60, 200), vy: R(-430, -300), r: 10, age: 0, life: 1.7, floor: y + 44, rot: 0, vr: R(-12, 12), ...e });
+const COLOR = { bear: ['#ff2b45', '#ff7a88', '#c4102a'], chain: ['#a23be0', '#e0409a', '#c98af5'], gumball: ['#ff4f9a', '#ffd23a', '#37c8ff', '#fff'], slime: ['#7fc832', '#c5e63a'], toffee: ['#d98324', '#a65812', '#f0b060'], cane: ['#fff', '#e8152f'], rred: ['#ff3044', '#ff8a8f'], rgreen: ['#3ddb3d', '#b6f27a'], ryellow: ['#ffd21c', '#fff08a'], jaw: ['#ff3b4e', '#2f7bff', '#35c94a', '#ffc21a', '#fff'] }, WATER = ['#4cc4ff', '#bfeeff', '#fff'], FOAM = ['#fff', '#d9f6ff', '#bfeeff'];
+function react(e) {
+  const x = e.x !== undefined ? px(e.x) : e.col !== undefined ? px(e.col + .5) : 0, y = e.row !== undefined ? py(e.row) : 0, foe = e.id && sim.foes.find(f => f.id === e.id);
+  switch (e.type) {
+    case 'place': audio.play('place'); burst(x, y - 8, 9, FOAM, { v: 140, up: 20 }); if (e.kind === 'fairy') { const p = sim.at(e.row, e.col); p && say(p.id, 'Ugh. Fine. Where are they?', true); } break;
+    case 'scoop': audio.play('puff'); burst(x, y - 40, 10, FOAM); break;
+    case 'drip': dripAge = 0; audio.play('drip', .5); break;
+    case 'collect': audio.play(e.lemon ? 'lemon' : 'collect'); words.push({ text: '+' + e.v, x: px(e.x), y: Y0 + e.y * CH, size: e.lemon ? 46 : 30, color: e.lemon ? '#ffef5a' : '#c9f1ff', age: 0, tilt: 0, fly: true }); burst(px(e.x), Y0 + e.y * CH, e.lemon ? 26 : 7, e.lemon ? ['#ffe11f', ...WATER] : WATER, { r: e.lemon ? 11 : 6, v: e.lemon ? 420 : 170 }); if (e.lemon) word('SOOOOUR!', px(e.x), Y0 + e.y * CH - 50, 54, '#ffef5a'); break;
+    case 'flick': audio.play('flick'); fling('lump', x, y - 14, { vx: R(260, 420), life: 1 }); break;
+    case 'spit': audio.play('spit', .07); break;
+    case 'pop': audio.play('pop', .03); burst(x, y - 52, 5, FOAM, { r: 6, v: 170, life: .45 }); break;
+    case 'beam': audio.play('beam', .1); beams.push({ kind: 'uv', row: e.row, col: e.col, age: 0 }); { const f = sim.foes.find(f => f.type === 'candy' && !f.rider && sim.covers(f, e.row) && f.tan === .5); if (f) say(f.id, pick(TAN)); } break;
+    case 'jet': audio.play('jet', .1); beams.push({ kind: 'jet', row: e.row, col: e.col, age: 0 }); break;
+    case 'spawn': audio.play(e.kind === 'jaw' ? 'roar' : 'hello', .5); if (HELLO[e.kind]) say(e.id, pick(HELLO[e.kind]), e.kind === 'jaw' || !met[e.kind]); met[e.kind] = 1; break;
+    case 'link': audio.play('squish'); burst(x, y - 45, 10, COLOR.chain); word('POP!', x, y - 100, 32, '#ff9ee0'); say(e.id, pick(['KEVIN! NO!', 'Run! RUN!', 'There were three of us!'])); break;
+    case 'riderpop': audio.play('squish'); burst(x, y - 120, 12, COLOR.chain); word('ZAPPED!', x, y - 130, 32, '#d9a6ff'); break;
+    case 'lump': audio.play('bonk'); break;
+    case 'rush': audio.play('rush'); say(e.id, pick(RUSHY), true); word('SUGAR RUSH!', x, y - 130, 50, '#ff8adf'); burst(x, y - 40, 12, ['#fff', '#ffd9ec']); break;
+    case 'nap': audio.play('snore'); word('...zzz', x, y - 110, 34, '#c9d8ff'); break;
+    case 'admire': audio.play('sparkle'); say(e.id, pick(VAIN), true); break;
+    case 'throw': audio.play('throw'); break;
+    case 'gooed': audio.play('splat'); burst(x, y - 45, 12, COLOR.slime); word('EWWW!', x, y - 110, 30, '#d5f26a'); break;
+    case 'slide': audio.play('squeak'); word('Slid right off!', x, y - 120, 26, '#bfeeff'); burst(x + 30, y - 50, 6, COLOR.slime); break;
+    case 'bounce': audio.play('boing'); shake = .25; word('BONK!', x, y - 110, 46, '#ffd23a'); break;
+    case 'hug': audio.play('squish'); say(e.id, pick(HUG), true); break;
+    case 'unstuck': audio.play('pop'); word('UNSTUCK!', x, y - 120, 34, '#bfeeff'); break;
+    case 'yoink': audio.play('boing'); word('YOINK!', x, y - 120, 48, '#ff8a8f'); break;
+    case 'squeak': audio.play('squeak'); word('squeeeeak', x, y - 120, 30, '#bfeeff'); break;
+    case 'miss': audio.play('puff'); word('MISSED ME!', x, y - 130, 34, '#ffb3de'); break;
+    case 'float': audio.play('gumbub'); if (foe) say(foe.id, pick(FLOAT), true); break;
+    case 'unbubble': audio.play('pop'); burst(x, y - 60, 10, ['#a8ffd8', '#fff']); break;
+    case 'fly': audio.play('wings'); break;
+    case 'bonk': audio.play('bonkbig'); shake = .35; word('BONK!', x, y - 120, 66, '#ffd84d'); burst(x, y - 60, 24, ['#ffd84d', '#ffb3de', '#fff', '#c79bff'], { v: 380, r: 8 }); { const p = sim.team.find(q => q.fly); if (p && Math.random() < .6) say(p.id, pick(FAIRY)); } break;
+    case 'coin': audio.play('coin', .05); bits.push({ kind: 'coin', x, y: y - 60, vx: 0, vy: -330, r: 26, age: 0, life: .9, floor: 9999, rot: 0, vr: 0 }); word('+15', x + 30, y - 70, 26, '#ffd84d'); break;
+    case 'coffee': { audio.play('slurp'); const p = sim.at(e.row, e.col); if (p) say(p.id, pick(COFFEE), true); break; }
+    case 'dentist': audio.play('dentist'); shake = .5; glove = { row: e.row, age: 0 }; banner = { text: 'NOT THE DENTIST!', age: 0, size: 88, hot: true }; { const f = pick(sim.foes); if (f) say(f.id, pick(NODENT), true); } break;
+    case 'lost1': audio.play('burp', .3); word('CHOMP!', x, y - 100, 38, '#ff9ab0'); burst(x, y - 50, 16, FOAM); break;
+    case 'die': {
+      const c = COLOR[e.kind]; audio.play(GANG[e.kind].type === 'germ' ? 'squish' : e.cause === 'water' ? 'melt' : 'crunch', .04); const big = e.kind === 'jaw' ? 4 : 1; burst(x, y - 50, 16 * big, c, { v: 330 * (big > 1 ? 2 : 1), r: big > 1 ? 18 : 10, life: big > 1 ? 1.6 : .9 });
+      fling('eyeball', x - 8, y - 85, { r: 9 * (big > 1 ? 3 : 1) }); fling('eyeball', x + 8, y - 85, { r: 7 * (big > 1 ? 3 : 1) }); if (e.cause === 'water') ghosts.push({ x, y, c: c[0], age: 0 }); if (CAUSE[e.cause]) word(CAUSE[e.cause], x, y - 110, 32, '#ffd84d'); if (big > 1) { shake = 1; flash = 0; word('CRRRRUNCH!', x, y - 120, 100, '#ffd84d'); audio.play('boom'); } break; }
+    case 'blast': audio.play('boom'); shake = .5; word('BOOM!', x, y - 90, 60, '#ffd21c'); burst(x, y - 40, 24, COLOR.ryellow, { v: 460, r: 11 }); break;
+    case 'crack': audio.play('boom'); audio.play('roar'); shake = .9; flash = .05; word('CRACK!', x, y - 180, 90, '#fff'); burst(x, y - 100, 40, [['#ff3b4e'], ['#2f7bff'], ['#35c94a'], ['#ffc21a']][e.layer - 1].concat('#fff'), { v: 560, r: 17, life: 1.3 }); { const f = sim.boss; if (f) say(f.id, BOSS[e.layer - 1], true); } break;
+    case 'bossact': audio.play(['roar', 'hello', 'throw', 'boom', 'yelp'][e.layer]); if (e.layer === 0) word('CHARGE!', x - 60, y - 190, 60, '#ff8a8f'); if (e.layer === 1) word('GET THEM, BOYS!', x - 100, y - 190, 48, '#8fd0ff'); if (e.layer === 3) { shake = 1; word('STOMP!', x - 60, y - 190, 80, '#ffc21a'); } break;
+    case 'apple': audio.play('bowl', .3); word('MY TURN!', X0 + 60, y - 100, 34, '#ff8a8f'); break;
+    case 'splatapple': audio.play('bonkbig'); shake = .7; word('APPLE TO THE FACE!', x - 80, y - 170, 48, '#ff8a8f'); burst(x - 90, y - 60, 24, ['#f0202f', '#fff4d9', '#4fc23a'], { v: 420 }); break;
+    case 'storm': audio.play('alarm'); audio.setMood(2); banner = { text: e.boss ? 'UH-OH. HE\'S HERE.' : 'SUGAR STORM!', age: 0, size: 96, hot: true }; break;
+    case 'won': endWait = sim.bossBeaten ? 2.6 : 1.5; audio.setMood(0); audio.play('win'); for (let i = 0; i < 7; i++) burst(R(250, 1150), R(150, 520), 14, ['#ff6b8b', '#ffd84d', '#7fe0c3', '#8fd3ff', '#c79bff'], { v: 420, life: 1.6 }); joke = pick(WON); break;
+    case 'lost': endWait = 1.5; audio.setMood(0); audio.play('burp'); audio.play('lose'); shake = 1; joke = pick(LOST); break;
+  }
+}
+
+// ------------------------------------------------------------ drawing helpers
+function shape(fill, fn, lw = 4, edge = INK) { ctx.beginPath(); fn(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (lw) { ctx.lineWidth = lw; ctx.strokeStyle = edge; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); } }
+const ell = (x, y, rx, ry, fill, lw = 0, edge) => shape(fill, () => ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, 7), lw, edge), box = (x, y, w, h, r, fill, lw = 4) => shape(fill, () => ctx.roundRect(x, y, w, h, r), lw);
+function text(s, x, y, size, color = '#fff', align = 'center', edge = Math.max(4, size * .16)) { ctx.font = `${size}px Lilita, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (edge) { ctx.lineWidth = edge; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
+function wrap(s, x, y, size, width, color) { text('', 0, 0, size); let row = '', n = 0; const put = () => text(row, x, y + n++ * size * 1.2, size, color, 'center', 0); for (const q of s.split(' ')) { const next = row ? row + ' ' + q : q; ctx.font = `${size}px Lilita, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; if (row && ctx.measureText(next).width > width) { put(); row = q; } else row = next; } put(); }
+const at = (x, y, s, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); fn(); ctx.restore(); };
+// Each picture is cut out and scaled once, then reused. That keeps big battles smooth on phones.
+function cut(k, f, size) { const z = Math.max(8, Math.round(size * K)), id = k + f + '|' + z; let c = cuts.get(id); if (c) return c; if (cuts.size > 700) cuts = new Map(); const n = img[k].height; c = document.createElement('canvas'); c.width = c.height = z; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img[k], f * n, 0, n, n, 0, 0, z, z); cuts.set(id, c); return c; }
+function sprite(k, f, x, y, size, o = {}) { // x, y is where the feet stand
+  const i = img[k]; if (!i) return; const n = i.height; if (o.shadow !== 0) ell(x, y, size * .24 * (o.shadow ?? 1), size * .055, 'rgba(90,10,40,.28)'); ctx.save(); ctx.translate(x, y - (o.lift || 0)); if (o.rot) { ctx.translate(0, -size * .33); ctx.rotate(o.rot); ctx.translate(0, size * .33); } ctx.scale((o.flip ? -1 : 1) * (o.sx || 1), o.sy || 1); if (o.alpha !== undefined) ctx.globalAlpha *= o.alpha; ctx.drawImage(cut(k, f, size), -size / 2, -size * .855, size, size); ctx.restore();
+}
+const prop = (f, x, y, size, rot = 0) => { const i = img.props; if (!i) return; const n = i.height; ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(i, f * n, 0, n, n, -size / 2, -size / 2, size, size); ctx.restore(); };
+function tap(x, y, w, h, fn) { hits.push({ x, y, w, h, fn }); return mouse.x > x && mouse.x < x + w && mouse.y > y && mouse.y < y + h; }
+function button(label, x, y, w, h, fn, color = '#19b5c4', size = 34) { const o = tap(x, y, w, h, () => { audio.play('click'); fn(); }) ? 2 : 0; box(x, y + 6, w, h, 20, INK); box(x, y + o, w, h, 20, color, 5); ctx.fillStyle = 'rgba(255,255,255,.24)'; ctx.beginPath(); ctx.roundRect(x + 8, y + 6 + o, w - 16, h * .32, 11); ctx.fill(); text(label, x + w / 2, y + h / 2 + o + 1, size); }
+const star = (x, y, r, full) => shape(full ? '#ffd84d' : '#7a2f56', () => { for (let i = 0; i < 10; i++) { const q = i % 2 ? r * .45 : r, a = i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); }, 5);
+const loop = (n, sp, seed = 0) => Math.floor(clock * sp + seed) % n, blink = seed => (clock + seed * 1.7) % 3.9 < .13;
+const TINT = [null, 'rgba(90,150,255,.13)', 'rgba(255,170,40,.16)', 'rgba(170,70,255,.15)', 'rgba(110,0,50,.26)'];
+function paintBoard(n) {
+  backdrop = document.createElement('canvas'); backdrop.width = canvas.width; backdrop.height = canvas.height; backFor = n; const g = backdrop.getContext('2d'); g.scale(K, K); g.drawImage(img.board, 0, 0, W, H); if (TINT[n]) { g.fillStyle = TINT[n]; g.fillRect(0, 0, W, H); }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { g.fillStyle = (r + c) % 2 ? 'rgba(255,255,255,.13)' : 'rgba(140,10,60,.07)'; g.beginPath(); g.roundRect(X0 + c * CW + 2, Y0 + r * CH + 2, CW - 4, CH - 4, 16); g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.2)'; g.stroke(); }
+}
+
+// ------------------------------------------------------------ which picture to show
+const act = (p, f, times) => { for (const [t, n] of times) if (p.act < t) return n; return f; };
+function teamFrame(p) {
+  const s = p.id, base = blink(s) ? 4 : loop(4, 5, s), hurt = p.bitten < .18;
+  if (p.kind === 'shield') { const d = p.hp / p.maxHp; return d > .66 ? (blink(s) ? 2 : loop(2, 1.2, s)) : d > .33 ? (blink(s) ? 4 : 3) : blink(s) ? 6 : 5; }
+  if (p.jam || p.stun > 0) return { molar: 8, gland: 7, ray: 8, squirt: 8, gum: 8, fairy: 10 }[p.kind];
+  if (p.kind === 'fairy') { if (p.brk) return p.brk > 9.6 || clock % 4 < .9 ? 8 : 9; if (p.fly) return p.fly < .4 ? 5 : p.fly < .6 ? 6 : 7; return hurt ? 10 : blink(s) ? 4 : loop(4, 12, s); }
+  if (p.kind === 'molar') return p.act < .16 ? 6 : p.act < .3 ? 7 : p.timer < .2 && p.act > .9 && p.act < 1.6 ? 5 : hurt ? 8 : base;
+  if (p.kind === 'gland') return act(p, p.timer < .5 ? 5 : hurt ? 7 : base, [[.3, 6]]);
+  if (p.kind === 'ray') return act(p, hurt ? 8 : p.timer < .25 && p.act < 2 ? 5 : base, [[.3, 6], [.5, 7]]);
+  if (p.kind === 'squirt') return act(p, hurt ? 8 : p.timer < .25 && p.act < 2 ? 5 : base, [[.4, 6], [.55, 7]]);
+  return act(p, hurt ? 8 : base, [[.15, 5], [.35, 6], [.7, 7]]);
+}
+function foeFrame(f) {
+  const small = f.kind[0] === 'r', sh = small ? 5 : 8, zz = small ? 6 : 9;
+  if (f.kind === 'jaw') return f.state === 'stun' ? 6 : f.state === 'admire' ? 4 : f.act < .9 || f.state === 'charge' ? 5 : f.eating ? 4 + loop(2, 7) : loop(4, 5);
+  if (f.nap > 0) return zz; if (f.state === 'admire') return small ? 4 : 10; if (['stun', 'flee', 'bubble'].includes(f.state)) return sh;
+  if (f.kind === 'chain' && f.rush > 0) return 11 + loop(2, 14); if (f.stuck) return 11; if (f.kind === 'gumball' && (!f.rolled || f.state === 'bounce')) return 11;
+  if (f.kind === 'slime' && f.act < .3) return 12; if (f.kind === 'slime' && f.cd < .5) return 11; if (f.state === 'hook') return f.act < .35 ? 12 : 11;
+  if (f.eating) return small ? 4 : 6 + loop(2, 7, f.id); if (f.hit < .1) return sh; return small ? Math.floor(f.walked * 9) % 4 : Math.floor(f.walked * 11) % 6;
+}
+const SIZE = { molar: 174, gland: 166, shield: 178, ray: 178, squirt: 186, gum: 176, fairy: 184 }, FSIZE = { bear: 186, chain: 152, gumball: 168, slime: 180, toffee: 182, cane: 206, rred: 118, rgreen: 118, ryellow: 118, jaw: 470 };
+const sheetOf = f => f.kind === 'chain' ? 'germ' : f.kind === 'jaw' ? 'jaw' + f.layer : f.kind;
+function drawFoe(f) {
+  let x = px(f.x), y = py(f.row) + (f.id % 3) * 3, z = FSIZE[f.kind] * (f.small ? .66 : 1), o = {};
+  if (f.kind === 'jaw') { y += CH * .72; if (f.layer === 4) z *= .55; if (f.act < .3 && f.layer === 3) o.lift = 60 * Math.sin(f.act / .3 * Math.PI); }
+  if (f.rush > 0) { z *= 1.45; x += R(-3, 3); const g = ctx.createRadialGradient(x, y - 55, 10, x, y - 55, 95); g.addColorStop(0, 'rgba(255,90,220,.6)'); g.addColorStop(1, 'rgba(255,90,220,0)'); ctx.fillStyle = g; ctx.fillRect(x - 95, y - 150, 190, 190); for (let i = 0; i < 4; i++) shape(null, () => { const q = y - 20 - i * 24; ctx.moveTo(x + 60 + (clock * 300 + i * 31) % 40, q); ctx.lineTo(x + 110 + (clock * 300 + i * 31) % 40, q); }, 5, 'rgba(255,255,255,.7)'); }
+  if (f.hit < .13) { const k = 1 - f.hit / .13; o.sx = 1 - k * (f.kind === 'bear' ? .2 : .1); o.sy = 1 + k * (f.kind === 'bear' ? .16 : .08); }
+  if (f.state === 'bubble') { o.lift = 34 + Math.sin(clock * 4) * 8; o.rot = Math.sin(clock * 3) * .3; }
+  if (f.state === 'flee' && f.kind !== 'jaw') { o.flip = 1; o.lift = Math.abs(Math.sin(clock * 15)) * 9; }
+  if (f.kind === 'gumball' && (!f.rolled || f.state === 'bounce')) { o.rot = -f.walked * 2.6 * (f.state === 'bounce' ? -3 : 1); if (f.state === 'bounce') o.lift = Math.sin(Math.max(0, 1 - f.timer / .8) * Math.PI) * 60; }
+  if (f.kind === 'chain') for (let i = f.n - 1; i > 0; i--) sprite('germb', Math.floor(f.walked * 9 + i * 2) % 4, x + i * 47, y + (i % 2 ? -3 : 3), z * .84, o);
+  sprite(sheetOf(f), foeFrame(f), x, y, z, o);
+  if (f.rider > 0) sprite('germ', f.hit < .1 ? 8 : 6 + loop(2, 3, f.id), x + 4, y - 96 - (o.lift || 0) - Math.abs(Math.sin(f.walked * 17)) * 5, 84, { shadow: 0 });
+  if (f.tan > .4 && f.kind !== 'jaw' && f.state === 'walk') text('tan ' + Math.round(f.tan * 100) + '%', x, y + 6, 15, '#ffd9a0', 'center', 3);
+  if (f.state === 'bubble') { ell(x, y - 88, 68, 68, 'rgba(168,255,216,.3)', 4, 'rgba(255,255,255,.85)'); ell(x - 26, y - 116, 15, 8, 'rgba(255,255,255,.8)'); }
+  if (f.nap > 0) for (let i = 0; i < 3; i++) { const q = (clock * .6 + i / 3) % 1; ctx.globalAlpha = 1 - q; text('z', x + 26 + q * 34, y - 80 - q * 55, 20 + q * 16, '#e4ecff'); ctx.globalAlpha = 1; }
+  if (f.state === 'stun') stars(x, y - (f.kind === 'jaw' ? 330 : 118));
+}
+const stars = (x, y) => { for (let i = 0; i < 3; i++) { const a = clock * 6 + i * 2.1; star(x + Math.cos(a) * 34, y + Math.sin(a) * 9, 11, true); } };
+
+// ------------------------------------------------------------ top bar and controls
+const cards = () => [...sim.stage.team, 'scoop'], cardX = i => 128 + i * 90;
+function icon(k, x, y, s) { if (k === 'scoop') { at(x, y - 26, 1, () => { ctx.rotate(.7); box(-4, -2, 8, 32, 4, '#ffb03a', 3); shape('#e8eef8', () => { ctx.moveTo(-15, -28); ctx.lineTo(15, -28); ctx.lineTo(13, -6); ctx.quadraticCurveTo(0, 4, -13, -6); ctx.closePath(); }); }); } else if (k === 'dentist') prop(4, x, y - 28, s * .78); else sprite(k, k === 'shield' ? 0 : loop(4, 3), x, y, s, { shadow: 0 }); }
+function drawBar() {
+  const no = clock - (denied.drool ?? -9) < .4, wob = Math.max(0, .4 - dripAge); box(8, 6, 112, 84, 18, no ? '#d8304f' : '#5c1740'); prop(0, 42 + (no ? Math.sin(clock * 60) * 4 : 0), 50, 82 + wob * 50); text(String(sim.drool), 85, 50, sim.drool > 999 ? 24 : 32, '#c9f1ff');
+  if (dripAge < .5) prop(0, 42, -20 + dripAge * 130, 34);
+  cards().forEach((k, i) => {
+    const x = cardX(i), t = TEAM[k], cool = t && t.cd ? sim.cooldown[k] / t.cd : 0, ok = k === 'scoop' ? true : k === 'dentist' ? sim.dentistLeft > 0 : sim.drool >= t.cost, sh = clock - (denied[k] ?? -9) < .3 ? Math.sin(clock * 70) * 4 : 0, on = held === k;
+    ctx.save(); ctx.translate(sh, on ? 6 : 0); box(x, 6, 84, 84, 15, on ? '#ffe45c' : k === 'scoop' ? '#8a5aa8' : k === 'dentist' ? '#59b8ff' : '#ffe3ea', on ? 6 : 4); ctx.save(); ctx.beginPath(); ctx.roundRect(x + 2, 8, 80, 80, 13); ctx.clip(); icon(k, x + 42, 72, 96); if (!ok || cool > 0) { ctx.fillStyle = 'rgba(58,13,42,.55)'; ctx.fillRect(x, 6, 84, ok ? 84 * cool : 84); if (!ok && cool > 0) ctx.fillRect(x, 6, 84, 84 * cool); } ctx.restore();
+    text(k === 'scoop' ? 'scoop' : k === 'dentist' ? (sim.dentistLeft ? 'FREE!' : 'used') : String(t.cost), x + 42, 80, k === 'scoop' || k === 'dentist' ? 19 : 23, ok ? '#fff' : '#ffb0c0'); ctx.restore(); hits.push({ x: x - 3, y: 0, w: 90, h: 97, fn: () => grab(k) });
+  });
+  const bx = 952, bw = 136, b = sim.boss; if (!b) { box(bx, 34, bw, 22, 11, '#3a0d2a'); const p = sim.progress; if (p > .04) box(bx, 34, Math.max(22, bw * p), 22, 11, '#ff7ab0'); sprite('bear', loop(6, 8), bx + bw * p, 58, 58, { shadow: 0 }); text(sim.nextWave ? `Stage ${stageNo + 1}` : 'Get ready...', bx + bw / 2, 74, 19, '#fff', 'center', 4); }
+  small(fast ? '2x' : '1x', 1100, () => { fast = !fast; }, fast); small('II', 1160, () => { paused = true; held = null; }); small('', 1220, toggleMute); speaker(1244, 48);
+  if (b) { const c = ['#ff3b4e', '#2f7bff', '#35c94a', '#ffc21a', '#ffffff']; box(330, 690, 620, 24, 12, '#3a0d2a'); for (let i = 0; i < 5; i++) { const q = i < b.layer ? 0 : i === b.layer ? b.hp / b.maxHp : 1; if (q > 0) { ctx.fillStyle = c[i]; ctx.beginPath(); ctx.roundRect(334 + (4 - i) * 123, 694, 119 * q, 16, 7); ctx.fill(); } } text('THE JAWBREAKER', 640, 680, 24, '#fff'); }
+}
+const toggleMute = () => { save.muted = !save.muted; audio.setMuted(save.muted); store(); };
+function small(label, x, fn, on) { const o = tap(x, 18, 54, 62, () => { audio.play('click'); fn(); }); box(x, 21, 54, 54, 15, on ? '#ffb03a' : o ? '#a04a7c' : '#7a2f56'); if (label) text(label, x + 27, 49, 25); }
+function speaker(x, y) { shape('#fff', () => { ctx.moveTo(x - 15, y - 6); ctx.lineTo(x - 7, y - 6); ctx.lineTo(x + 2, y - 14); ctx.lineTo(x + 2, y + 14); ctx.lineTo(x - 7, y + 6); ctx.lineTo(x - 15, y + 6); ctx.closePath(); }, 3); shape(null, () => { if (save.muted) { ctx.moveTo(x + 7, y - 6); ctx.lineTo(x + 17, y + 6); ctx.moveTo(x + 17, y - 6); ctx.lineTo(x + 7, y + 6); } else ctx.arc(x + 4, y, 10, -.9, .9); }, 4, save.muted ? '#ff8a9c' : '#fff'); }
+function grab(k) { if (sim.status !== 'play') return; if (held === k) { held = null; return; } const why = k === 'scoop' ? '' : sim.whyNot(k); if (why) { denied[k] = clock; if (why === 'drool') denied.drool = clock; audio.play('nope'); return; } held = k; dragging = true; audio.play('click'); }
+const cell = () => { const col = Math.floor((mouse.x - X0) / CW), row = Math.floor((mouse.y - Y0) / CH); return col >= 0 && col < COLS && row >= 0 && row < ROWS ? { row, col } : null; };
+function useHeld() { const c = cell(); if (!c || !held) return false; const no = held === 'scoop' ? sim.scoop(c.row, c.col) : sim.place(held, c.row, c.col); if (no) { audio.play('nope'); word({ full: 'Already full!', empty: 'Nothing here!', drool: 'More drool!', wait: 'Not ready!' }[no] || 'Nope!', mouse.x, mouse.y - 30, 28, '#ffb0c0'); } else held = null; return !no; }
+function sweepDrool(reach) { if (screen !== 'play' || !sim || paused) return false; let got = false; for (const d of [...sim.drops]) if (Math.hypot(px(d.x) - mouse.x, Y0 + d.y * CH - mouse.y) < reach) got = sim.collect(d.id) || got; return got; }
+function flickLump() { const l = sim.lumps.find(l => Math.hypot(px(l.x) - mouse.x, py(l.row) - 18 - mouse.y) < 48); return l ? sim.flick(l.id) : false; }
+function sendFairy() { if (!sim.team.some(p => p.kind === 'fairy')) return; const f = sim.foes.filter(f => f.hp > 0).map(f => ({ f, d: Math.hypot(px(f.x) - mouse.x, py(f.row) - (f.kind === 'jaw' ? 60 : 55) - mouse.y) / (f.kind === 'jaw' ? 2.6 : 1) })).filter(q => q.d < 66).sort((a, b) => a.d - b.d)[0]; if (f && sim.bonk(f.f.id)) { const p = sim.team.find(p => p.kind === 'fairy'); word(p.brk ? 'Coffee break!' : 'Hang on!', px(p.col + .5), py(p.row) - 130, 28, '#ffb3de'); } }
+function aim(e) { const b = canvas.getBoundingClientRect(); mouse = { x: (e.clientX - b.left) * W / b.width, y: (e.clientY - b.top) * H / b.height }; }
+canvas.addEventListener('pointerdown', e => {
+  if (e.button > 0) { held = null; return; } aim(e); audio.wake(); try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ } if (!ready() || (since < .35 && screen !== 'play')) return;
+  dragging = false; press = { x: mouse.x, y: mouse.y }; const h = hits.findLast(q => mouse.x >= q.x && mouse.x <= q.x + q.w && mouse.y >= q.y && mouse.y <= q.y + q.h); if (h) { h.fn(); return; }
+  if (screen === 'play' && !paused && sim.status === 'play') { const got = sweepDrool(54); if (held) useHeld(); else if (!got && !flickLump()) sendFairy(); }
+});
+canvas.addEventListener('pointermove', e => { aim(e); sweepDrool(42); });
+canvas.addEventListener('pointerup', e => { aim(e); if (screen === 'play' && held && dragging && !paused && press && Math.hypot(mouse.x - press.x, mouse.y - press.y) > 40) { useHeld(); held = null; } dragging = false; if (e.pointerType !== 'mouse') mouse = { x: -99, y: -99 }; });
+canvas.addEventListener('contextmenu', e => { e.preventDefault(); held = null; });
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; audio.wake(); if (e.key === 'm') toggleMute(); if (screen !== 'play') return; if (e.key === 'Escape' || e.key === 'p') { if (held) held = null; else if (sim.status === 'play') paused = !paused; } const k = cards()[+e.key - 1]; if (k && !paused) { grab(k); dragging = false; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'play' && sim.status === 'play') paused = true; audio.sleep(); } else audio.wake(); });
+
+// ------------------------------------------------------------ playing
+function drawPlay() {
+  if (!backdrop || backFor !== stageNo) paintBoard(stageNo); const t = clock; ctx.save(); if (shake > 0 && !calm) ctx.translate(R(-10, 10) * shake, R(-8, 8) * shake); ctx.drawImage(backdrop, 0, 0, W, H);
+  const danger = r => sim.foes.some(f => sim.covers(f, r) && f.x < 2.6);
+  const c = !paused && held && cell(); if (c) { ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); if (held === 'dentist') ctx.roundRect(X0, Y0 + c.row * CH, COLS * CW, CH, 16); else ctx.roundRect(X0 + c.col * CW + 2, Y0 + c.row * CH + 2, CW - 4, CH - 4, 16); ctx.fill(); if (held in SIZE) { if (['molar', 'ray', 'squirt'].includes(held)) { ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(X0 + (c.col + 1) * CW, Y0 + c.row * CH + 8, held === 'squirt' ? Math.min(4.1, COLS - c.col - 1) * CW : (COLS - c.col - 1) * CW, CH - 16); } sprite(held, 0, px(c.col + .5), py(c.row), SIZE[held], { alpha: .6 }); } }
+  for (const q of sim.puddles) { const a = Math.min(1, (6 - q.age) * 1.5), x = px(q.col + .5), y = py(q.row); ctx.globalAlpha = a * .85; for (const [dx, dy, r] of [[0, 2, 40], [-30, 7, 20], [32, 0, 22], [8, 12, 26]]) ell(x + dx, y + dy, r, r * .36, '#b7e034'); ell(x - 12, y - 2, 12, 3, 'rgba(255,255,255,.6)'); ctx.globalAlpha = 1; }
+  for (const g of ghosts) { ctx.globalAlpha = Math.max(0, .75 - g.age * .6); ell(g.x, g.y, 30 + Math.min(1, g.age * 3) * 26, 12, g.c); ctx.globalAlpha = 1; }
+  for (let r = 0; r < ROWS; r++) {
+    const d = danger(r); sprite('buddy', d ? 3 + loop(2, 9, r) : blink(r * 2) ? 2 : loop(2, 1.6, r), 46 + (d ? Math.sin(t * 40 + r) * 2 : 0), py(r) + 2, 150);
+    const a = sim.apples[r]; if (a.state !== 'gone') a.state === 'ready' ? sprite('apple', d ? 5 : blink(r) ? 4 : loop(4, 3, r), 116, py(r) + 6, 78) : sprite('apple', 5, px(a.x), py(r) + 6, 150, { rot: a.x * 4 });
+    for (const l of sim.lumps) if (l.row === r) { const k = Math.min(1, l.age * 3); prop(2, px(l.x), py(r) - 24 - Math.sin(k * Math.PI) * 50, 66 + (l.age > 11 && Math.sin(l.age * 14) > 0 ? -8 : 0) + Math.sin(t * 5) * 2, 0); }
+    for (const p of sim.team) if (p.row === r) drawTeam(p, t);
+    for (const f of sim.foes.filter(f => f.row + (f.kind === 'jaw' ? 1 : 0) === r).sort((a, b) => b.x - a.x)) drawFoe(f);
+    for (const b of beams) if (b.row === r) drawBeam(b, t);
+    for (const s of sim.shots) if (s.row === r) { const x = px(s.x), y = py(r) - 54 + Math.sin(s.x * 7) * 4; ell(x, y, 15, 15, 'rgba(190,240,255,.6)', 3, '#fff'); ell(x - 5, y - 6, 5, 3.5, '#fff'); }
+    for (const g of sim.goo) if (g.row === r) { const x = px(g.x), y = py(r) - 52; ell(x, y, 17, 13, '#a9dc2c', 3.5, '#4c7a12'); ell(x + 18, y - 3, 8, 6, '#a9dc2c'); ell(x + 32, y + 1, 5, 4, '#a9dc2c'); ell(x - 5, y - 5, 5, 3, 'rgba(255,255,255,.7)'); }
+  }
+  for (const p of sim.team) if (p.fly) { const f = sim.foes.find(q => q.id === p.target), k = p.fly < .42 ? p.fly / .42 : 1 - (p.fly - .64) / .31; if (f) { p.tx = px(f.x) - 70; p.ty = py(f.row) - 26; } const e = Math.max(0, Math.min(1, k)), q = e * e * (3 - 2 * e), hx = px(p.col + .5), hy = py(p.row); sprite('fairy', teamFrame(p), hx + ((p.tx ?? hx) - hx) * q, hy + ((p.ty ?? hy) - hy) * q, SIZE.fairy, { lift: 24 + Math.sin(q * Math.PI) * 50 }); if (Math.random() < .5) bits.push({ kind: 'spark', x: hx + ((p.tx ?? hx) - hx) * q, y: hy + ((p.ty ?? hy) - hy) * q - 80, vx: R(-40, 40), vy: R(20, 80), r: R(3, 7), c: pick(['#ffd84d', '#ffb3de', '#fff']), age: 0, life: .6, floor: 9999, rot: 0, vr: 5 }); }
+  if (glove) { const k = glove.age / 1.5, x = -120 + k * 1500, y = Y0 + glove.row * CH - 110 + Math.sin(glove.age * 22) * 16; prop(4, x, y, 520, .12); for (let i = 0; i < 2; i++) bits.push({ kind: 'spark', x: x + R(-20, 40), y: Y0 + glove.row * CH + R(20, 100), vx: R(-60, 60), vy: R(-60, 20), r: R(4, 10), c: pick(['#fff', '#bfeeff', '#ffef9a']), age: 0, life: .8, floor: 9999, rot: 0, vr: 4 }); }
+  for (const b of bits) drawBit(b);
+  for (const d of sim.drops) { const k = Math.min(1, d.age * 1.5), y = Y0 + d.y * CH; ctx.globalAlpha = d.age > 9 && Math.sin(d.age * 16) > .2 ? .35 : 1; const gy = d.from === 'sky' ? y - (1 - k) * (y - 60) : y - Math.sin(k * Math.PI) * 60 - (1 - k) * 30; const g = ctx.createRadialGradient(px(d.x), gy, 5, px(d.x), gy, 48); g.addColorStop(0, d.lemon ? 'rgba(255,245,120,.9)' : 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(px(d.x) - 48, gy - 48, 96, 96); prop(d.lemon ? 1 : 0, px(d.x), gy + Math.sin(t * 4 + d.id) * 3, d.lemon ? 96 : 82, Math.sin(t * 2 + d.id) * .12); ctx.globalAlpha = 1; }
+  for (const b of bubbles) { const f = sim.foes.find(k => k.id === b.id), p = !f && sim.team.find(k => k.id === b.id); if (!f && !p) continue; text('', 0, 0, 24); const w = ctx.measureText(b.text).width + 32, X = f ? px(f.x) : px(p.col + .5), Y = f ? py(f.row) - (f.kind === 'jaw' ? 265 : f.rider ? 215 : 150) : py(p.row) - 165, x = Math.max(w / 2 + 130, Math.min(W - w / 2 - 12, X)), y = Math.max(118, Y); at(x, y, Math.min(1, b.age * 8), () => { shape('#fff', () => ctx.roundRect(-w / 2, -20, w, 40, 17)); shape('#fff', () => { ctx.moveTo(-9, 17); ctx.lineTo(0, 34); ctx.lineTo(9, 17); }); text(b.text, 0, 1, 24, INK, 'center', 0); }); }
+  if (flash < .15 && !calm) { ctx.fillStyle = `rgba(255,245,215,${.6 - flash * 4})`; ctx.fillRect(0, 0, W, H); } ctx.restore(); drawBar();
+  for (const w of words) { const s = Math.min(1, w.age * 9) * (1 + Math.max(0, .25 - w.age) * 1.4), q = w.fly ? Math.min(1, w.age * 1.8) ** 2 : 0; ctx.globalAlpha = Math.min(1, (1.2 - w.age) * 3); ctx.save(); ctx.translate(w.x + (62 - w.x) * q, w.y + (50 - w.y) * q - (w.fly ? 0 : w.age * 34)); ctx.rotate(w.tilt); ctx.scale(s, s); text(w.text, 0, 0, w.size, w.color); ctx.restore(); ctx.globalAlpha = 1; }
+  if (banner) { const a = banner.age, s = a < .25 ? a * 4.4 : a > 2 ? Math.max(0, 1 - (a - 2) * 4) : 1 + (banner.hot ? Math.sin(a * 14) * .03 : 0); if (s > 0) at(W / 2 + 30, 370, s, () => { ctx.rotate(-.03); text(banner.text, 0, 0, banner.size, banner.hot ? '#ffe45c' : '#fff'); }); }
+  if (held && !cell() && mouse.x > 0) icon(held, mouse.x, mouse.y + 30, 110); drawHint();
+}
+function drawTeam(p, t) {
+  if (p.fly) return; const grow = Math.min(1, p.age * 5), sl = Math.min(1, p.slide / .3), x = px(p.from + (p.col - p.from) * sl + .5) + (p.bitten < .15 ? Math.sin(t * 45) * 3 : 0), y = py(p.row), s = grow < 1 ? .6 + .4 * grow + Math.sin(grow * Math.PI) * .25 : 1, o = { lift: p.kind === 'fairy' && !p.brk ? 16 + Math.sin(t * 4) * 6 : sl < 1 ? Math.sin(sl * Math.PI) * 40 : 0 };
+  if (p.shine > 0) { const g = ctx.createRadialGradient(x, y - 55, 15, x, y - 55, 82); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(160,230,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 82, y - 137, 164, 164); }
+  sprite(p.kind, teamFrame(p), x, y, SIZE[p.kind] * s, o);
+  if (p.kind === 'shield' && p.hp > p.maxHp * .66) { const k = (t * .35 + p.id * .3) % 1; if (k < .3) { const q = k / .3; ctx.save(); ctx.translate(x - 30 + q * 62, y - 100 + q * 50); ctx.rotate(t * 3); ctx.globalAlpha = Math.sin(q * Math.PI); shape('#fff', () => { for (let i = 0; i < 8; i++) { const r = i % 2 ? 4 : 19; ctx.lineTo(Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r); } ctx.closePath(); }, 0); ctx.restore(); } }
+  if (p.stun > 0) stars(x, y - 125); if (p.kind === 'fairy' && !p.brk) for (let i = 0; i < 3; i++) ell(x - 18 + i * 18, y + 8, 6, 6, i < 3 - p.bonks ? '#ffd84d' : '#7a2f56', 3, INK);
+}
+function drawBeam(b, t) {
+  const y = py(b.row) - (b.kind === 'uv' ? 78 : 42), x = px(b.col + .5) + (b.kind === 'uv' ? 26 : 62); ctx.save();
+  if (b.kind === 'uv') { const k = 1 - b.age / .38, h = 26 * k + 4; const g = ctx.createLinearGradient(0, y - h * 1.6, 0, y + h * 1.6); g.addColorStop(0, 'rgba(150,60,255,0)'); g.addColorStop(.5, 'rgba(190,110,255,.95)'); g.addColorStop(1, 'rgba(150,60,255,0)'); ctx.fillStyle = g; ctx.fillRect(x, y - h * 1.6, W - x, h * 3.2); ctx.fillStyle = `rgba(255,240,255,${k})`; ctx.fillRect(x, y - h * .28, W - x, h * .56); }
+  else { const k = Math.min(1, b.age * 6), end = Math.min(W, x + 4.1 * CW * k), a = 1 - Math.max(0, (b.age - .3) / .2); ctx.globalAlpha = a; for (const [w, c] of [[25, '#2f8fd8'], [18, '#5cc8ff'], [7, '#e6f9ff']]) shape(null, () => { ctx.moveTo(x, y); for (let q = x; q <= end; q += 24) ctx.lineTo(q, y + Math.sin(q * .03 - t * 30) * 5 * (q - x) / 300); }, w, c); if (Math.random() < .8) burst(end - 10, y, 3, WATER, { v: 200, r: 7, life: .5 }); } ctx.restore();
+}
+function drawBit(b) {
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (b.life - b.age) * 4)); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+  if (b.kind === 'eyeball') { ell(0, 0, b.r, b.r, '#fff', 3, INK); ell(b.r * .35, 0, b.r * .42, b.r * .42, INK); } else if (b.kind === 'lump') { ctx.restore(); prop(2, b.x, b.y, 60, b.rot); return; } else if (b.kind === 'coin') { ctx.restore(); prop(3, b.x, b.y, 64); return; } else if (b.kind === 'spark') shape(b.c, () => { for (let i = 0; i < 8; i++) { const r = i % 2 ? b.r * .35 : b.r * 1.4; ctx.lineTo(Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r); } ctx.closePath(); }, 0);
+  else { ctx.fillStyle = b.c; ctx.beginPath(); ctx.roundRect(-b.r, -b.r * .8, b.r * 2, b.r * 1.6, b.r * .6); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(-b.r * .3, -b.r * .3, b.r * .3, 0, 7); ctx.fill(); } ctx.restore();
+}
+function drawHint() {
+  if (sim.status !== 'play' || paused) return; let tip = '', a = null; const n = k => sim.team.some(p => p.kind === k), first = !save.stars[stageNo], item = (k, row, col) => { a = held === k ? [px(col + .5), Y0 + row * CH + 20] : [cardX(cards().indexOf(k)) + 42, 100, true]; };
+  if (stageNo === 0 && first) {
+    if (!n('gland') && !sim.stats.placed) { tip = held === 'gland' ? 'Now tap a tile near the good teeth!' : 'Tap the Drool Gland. More drool, more friends!'; item('gland', 2, 0); }
+    else if (!sim.stats.collected && sim.drops[0] && sim.drops[0].age > .6) { tip = 'Tap the drool! (Yes, really.)'; const d = sim.drops[0]; a = [px(d.x), Y0 + d.y * CH - 30]; }
+    else if (!n('molar') && sim.drool >= 100) { tip = held === 'molar' ? 'Drop him in a lane!' : 'Now Captain Molar. He spits.'; item('molar', 2, 2); }
+  }
+  if (!tip && stageNo === 1 && first && sim.t < 90) { if (!n('ray') && sim.foes.some(f => f.type === 'germ') && sim.drool >= 150) { tip = 'GERMS! Quick, get Ray!'; item('ray', sim.foes.find(f => f.type === 'germ').row, 2); } else if (!n('squirt') && sim.foes.some(f => f.type === 'candy') && sim.drool >= 150) { tip = 'CANDY! Squirt can melt it!'; item('squirt', sim.foes.find(f => f.type === 'candy').row, 3); } }
+  if (!tip && !seenLump && sim.lumps.length) { const l = sim.lumps[0]; tip = 'Flick that sugar away before a germ eats it!'; a = [px(l.x), py(l.row) - 60]; if (l.age > 6) seenLump = true; }
+  if (!tip && stageNo === 3 && first && n('fairy') && sim.foes.length && sim.t < 120 && !sim.team.some(p => p.bonks || p.brk || p.fly)) { tip = 'Tap an enemy. The Tooth Fairy will do the rest.'; const f = sim.foes[0]; a = [px(f.x), py(f.row) - 120]; }
+  if (!tip && stageNo === 4 && first && sim.dentistLeft && sim.foes.some(f => f.x < 3.4)) { tip = held === 'dentist' ? 'Pick a lane!' : 'In trouble? Call the Dentist. You only get one!'; if (held !== 'dentist') a = [cardX(cards().indexOf('dentist')) + 42, 100, true]; }
+  if (!tip) return; text('', 0, 0, 27); const w = ctx.measureText(tip).width + 54; box(W / 2 + 40 - w / 2, 660, w, 50, 22, '#fff'); text(tip, W / 2 + 40, 686, 27, INK, 'center', 0);
+  if (a) at(a[0], a[1], 1, () => { if (a[2]) ctx.scale(1, -1); ctx.translate(0, Math.sin(clock * 7) * 9 - 12); shape('#ffe45c', () => { ctx.moveTo(0, 0); ctx.lineTo(-26, -28); ctx.lineTo(-11, -28); ctx.lineTo(-11, -62); ctx.lineTo(11, -62); ctx.lineTo(11, -28); ctx.lineTo(26, -28); ctx.closePath(); }, 5); });
+}
+
+// ------------------------------------------------------------ other screens
+function scene(dim = .25) { if (!backdrop || backFor !== 0) paintBoard(0); ctx.drawImage(img.board, 0, 0, W, H); ctx.fillStyle = `rgba(74,15,46,${dim})`; ctx.fillRect(0, 0, W, H); }
+const cornerMute = () => { const o = tap(1204, 640, 62, 62, () => { toggleMute(); audio.play('click'); }); box(1206, 642, 58, 58, 15, o ? '#a04a7c' : '#7a2f56'); speaker(1235, 671); };
+function drawTitle() {
+  scene(.08); const t = clock, s = t % 1.9; at(W / 2, 140 + Math.sin(t * 2) * 5, 1, () => { ctx.rotate(-.03); text('DROOL', 0, -46, 128, '#7fdcff', 'center', 22); text('DEFENDERS', 0, 70, 118, '#fff', 'center', 20); });
+  sprite('gland', t % 5 < .3 ? 6 : loop(4, 4), 130, 520, 270); sprite('shield', loop(2, 1), 440, 640, 260); sprite('molar', s < .2 ? 6 : loop(4, 5), 285, 640, 290); sprite('ray', t % 3 < .3 ? 6 : loop(4, 4, 1), 60, 690, 250); sprite('fairy', loop(4, 12), 620, 655, 250, { lift: 16 + Math.sin(t * 3) * 10 });
+  sprite('gumball', loop(6, 8), 1085, 470, 220); sprite('cane', loop(6, 8, 2), 1210, 560, 290); sprite('bear', s > .5 && s < .65 ? 8 : loop(6, 8), 850 + Math.sin(t) * 10, 640, 290); for (const i of [2, 1]) sprite('germb', loop(4, 8, i), 1010 + i * 62, 670, 190); sprite('germ', loop(6, 9), 1010, 670, 220);
+  if (s < .5) ell(360 + s * 900, 560, 22, 22, 'rgba(190,240,255,.7)', 4, '#fff'); button('PLAY', W / 2 - 130, 330, 260, 96, () => go('map'), '#ff5c8a', 58); cornerMute();
+}
+const open = i => i === 0 || save.stars[i - 1] > 0, FACE = ['bear', 'gumball', 'toffee', 'rred', 'jaw0'], MAPC = ['#ff9db4', '#8fd0ff', '#ffc76a', '#c9a0ff', '#ff6f7f'];
+function drawMap() {
+  scene(.45); text('WHERE ARE THEY NOW?', W / 2, 78, 58, '#fff');
+  STAGES.forEach((s, i) => { const x = 34 + i * 246, ok = open(i), o = tap(x, 150, 228, 400, () => { if (ok) { audio.play('click'); choose(i); } else audio.play('nope'); }) && ok ? -6 : 0, y = 150 + o; box(x, y + 8, 228, 400, 28, INK); box(x, y, 228, 400, 28, ok ? MAPC[i] : '#6b2b4d', 6); text(String(i + 1), x + 34, y + 38, 44, '#fff');
+    if (ok) { const k = FACE[i]; sprite(k, k[0] === 'r' ? loop(4, 8, i) : k === 'jaw0' ? loop(4, 5) : loop(6, 8, i), x + 114, y + 248, k === 'jaw0' ? 250 : k === 'rred' ? 200 : 235); for (let q = 0; q < 3; q++) star(x + 56 + q * 58, y + 360, 25, save.stars[i] > q); } else { box(x + 72, y + 160, 84, 70, 13, '#ffd84d', 5); shape(null, () => ctx.arc(x + 114, y + 158, 26, Math.PI, 0), 12); text('Not yet!', x + 114, y + 360, 26, '#ffd7e2'); } wrap(s.name, x + 114, y + (s.name.length > 13 ? 283 : 296), 27, 205, ok ? INK : '#ffd7e2'); });
+  if (save.stars.every(s => s === 3)) text('EVERY STAR! Go show somebody. Anybody.', W / 2, 610, 32, '#ffe45c'); button('Back', 24, 640, 140, 60, () => go('title'), '#a04a7c', 28); cornerMute();
+}
+function drawNews() {
+  scene(.45); const s = STAGES[stageNo], n = s.fresh.length, cw = n > 4 ? 240 : n > 3 ? 280 : 320; text(s.name, W / 2, 84, 62, '#fff');
+  s.fresh.forEach((k, i) => { const bad = k in GANG, d = TEAM[k] || GANG[k], x = W / 2 + (i - (n - 1) / 2) * (cw + 8), pop = Math.min(1, Math.max(0, since * 5 - i * .8)); if (pop) at(x, 340, pop, () => { box(-cw / 2, -190, cw - 6, 385, 28, bad ? '#8a2f6b' : '#d9f6ff', 6); text(bad ? 'SUGAR GANG' : 'YOUR TEAM', -3, -160, 26, bad ? '#ff9ee0' : '#fff'); if (k === 'dentist') prop(4, 0, -40, 230); else if (k === 'chain') { for (const j of [2, 1]) sprite('germb', loop(4, 8, j), -30 + j * 42, 52, 140); sprite('germ', loop(6, 8), -30, 52, 165); } else if (k === 'rred') ['rred', 'rgreen', 'ryellow'].forEach((q, j) => sprite(q, loop(4, 8, j), -72 + j * 70, 52 - (j % 2) * 26, 135)); else sprite(k === 'jaw' ? 'jaw0' : k, k === 'shield' || k === 'jaw' ? loop(2, 1) : loop(4, 5), 0, 52, k === 'jaw' ? 260 : 220); text(d.name, -3, 88, cw < 260 ? 27 : 31); wrap(d.blurb, -3, 120, cw < 260 ? 20 : 22, cw - 34, bad ? '#fff' : INK); }); });
+  if (losses[stageNo]) text('Extra drool this time. And the Sugar Gang looks a bit soft.', W / 2, 578, 28, '#ffe45c'); button('OPEN WIDE!', W / 2 - 170, 612, 340, 84, begin, '#ff5c8a', 46); button('Back', 24, 640, 140, 60, () => go('map'), '#a04a7c', 28);
+}
+function panel(title, color) { ctx.fillStyle = `rgba(58,13,42,${Math.min(.7, since * 3)})`; ctx.fillRect(0, 0, W, H); box(290, 124, 700, 480, 36, '#8a2f6b', 7); text(title, W / 2, 188, 66, color); }
+function drawWin() {
+  drawPlay(); hits = []; const last = stageNo === STAGES.length - 1; panel(last ? 'MOUTH SAVED!' : 'SPOTLESS!', '#ffe45c'); const s = sim.stats, ok = [true, s.apples === 0, s.lost <= 3], why = ['Save the teeth', 'No apples bowled', 'Lose 3 friends or fewer'];
+  for (let i = 0; i < 3; i++) { const k = Math.min(1, Math.max(0, since * 3 - i * .8)); at(490 + i * 150, 284, ok[i] ? k * (1 + Math.max(0, .3 - Math.abs(k - .8))) : 1, () => star(0, 0, 50, ok[i] && k > 0)); wrap(why[i], 490 + i * 150, 352, 20, 136, ok[i] ? '#ffef9a' : '#d79aba'); }
+  wrap(last ? 'The Jawbreaker is gone. The Tooth Fairy has gone home. It smells of mint in here.' : joke, W / 2, 428, 27, 620, '#fff'); if (sim.stars() < 3) text('Can you get all three stars?', W / 2, 490, 22, '#ffd7e2'); button('Again', 330, 516, 180, 66, begin, '#a04a7c', 30); button(last ? 'The end! (Map)' : 'Next stage', 540, 516, 410, 66, () => last ? go('map') : choose(stageNo + 1), '#ff5c8a', 34);
+}
+function drawLose() { drawPlay(); hits = []; panel('BLEURGH!', '#ff9ab0'); const k = lostTo === 'jaw' ? 'jaw0' : lostTo === 'chain' ? 'germ' : lostTo, sm = lostTo[0] === 'r'; sprite(k, k === 'jaw0' ? 5 : sm ? 4 : 6 + loop(2, 5), W / 2, 395, 240); wrap(joke, W / 2, 432, 28, 620, '#fff'); text('Next try: more drool, softer candy!', W / 2, 488, 24, '#ffef9a'); button('Stages', 330, 516, 180, 66, () => go('map'), '#a04a7c', 30); button('TRY AGAIN!', 540, 516, 410, 66, begin, '#ff5c8a', 36); }
+function drawPause() { hits = []; ctx.fillStyle = 'rgba(58,13,42,.72)'; ctx.fillRect(0, 0, W, H); text('SWALLOW BREAK', W / 2, 180, 88, '#fff'); button('Keep playing', W / 2 - 170, 262, 340, 78, () => { paused = false; }, '#ff5c8a', 38); button('Start again', W / 2 - 170, 364, 340, 66, begin, '#a04a7c', 30); button('Stages', W / 2 - 170, 452, 340, 66, () => { paused = false; go('map'); }, '#a04a7c', 30); button(save.muted ? 'Sound: off' : 'Sound: on', W / 2 - 170, 540, 340, 66, toggleMute, '#a04a7c', 30); }
+
+// ------------------------------------------------------------ the heartbeat
+let last = performance.now(), owed = 0; const debug = { speed: 1 };
+function update(dt) {
+  if (screen !== 'play' || paused) return; const sp = (fast ? 2 : 1) * debug.speed;
+  if (sim.status === 'play') { owed = Math.min(owed + dt * sp, .25 * sp); while (owed >= STEP && sim.status === 'play') { owed -= STEP; sim.step(); } }
+  else if ((endWait -= dt) <= 0) { if (sim.status === 'won') { save.stars[stageNo] = Math.max(save.stars[stageNo], sim.stars()); losses[stageNo] = 0; store(); go('win'); } else { losses[stageNo]++; go('lose'); } }
+  const ev = sim.events; sim.events = []; for (const e of ev) { if (e.type === 'lost') lostTo = e.kind; react(e); }
+}
+function animate(dt) {
+  const f = paused ? 0 : dt; shake = Math.max(0, shake - f * 2.4); flash += f; dripAge += f; if (glove && (glove.age += f) > 1.5) glove = null;
+  for (const b of bits) { b.age += f; b.x += b.vx * f; b.y += b.vy * f; b.rot += b.vr * f; if (b.kind === 'spark') continue; b.vy += (b.kind === 'coin' ? 700 : 1100) * f; if (b.y > b.floor) { b.y = b.floor; b.vy *= -.55; b.vx *= .6; b.vr *= .6; } }
+  bits = bits.filter(b => b.age < b.life); for (const l of [words, bubbles, beams, ghosts]) for (const q of l) q.age += f; words = words.filter(q => q.age < (q.fly ? .55 : 1.2)); bubbles = bubbles.filter(q => q.age < 2.6); beams = beams.filter(q => q.age < (q.kind === 'uv' ? .38 : .5)); ghosts = ghosts.filter(q => q.age < 1.2); if (banner && (banner.age += f) > 2.4) banner = null;
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if (!ready()) { ctx.setTransform(K, 0, 0, K, 0, 0); ctx.fillStyle = '#4a0f2e'; ctx.fillRect(0, 0, W, H); text('Making saliva...', W / 2, 330, 48); box(W / 2 - 200, 380, 400, 30, 15, '#3a0d2a'); box(W / 2 - 200, 380, Math.max(30, 400 * loaded / (names.length + 1)), 30, 15, '#7fdcff'); return; }
+  since += dt; if (!paused) clock += dt; audio.catchUp(); update(dt); animate(dt); hits = []; ctx.setTransform(K, 0, 0, K, 0, 0); ({ title: drawTitle, map: drawMap, news: drawNews, play: drawPlay, win: drawWin, lose: drawLose })[screen](); if (screen === 'play' && paused) drawPause();
+}
+requestAnimationFrame(frame);
+// A small window into the game, so the automatic play-tests can see what is going on.
+window.droolDefenders = { debug, look: () => ({ ready: ready(), screen, paused, held, stageNo, sim, stars: [...save.stars], cards: sim ? cards() : [] }), geometry: { X0, Y0, CW, CH, W, H } };
