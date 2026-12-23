@@ -398,11 +398,21 @@ AI.guard=AI.spear=(u,dt)=>{if(G.sally){const e=near(u,foe,200);if(e){if(Math.hyp
  else if(viaGate(u,u.hx,u.hz,4,dt)){u.moving=false;const m=Math.max(Math.abs(u.hx),Math.abs(u.hz));if(m>1)u.face=Math.atan2(u.hx,u.hz)}};
 AI.archer=AI.crossbow=(u,dt)=>{const X=u.k==='crossbow';
  if(u.hi){if(!u.b||u.b.st!==INTACT){if(u.b){u.b=null;u.down=3.5}u.down-=dt;if(u.down<=0)perch(u);return}
-  const k=Math.min(1,dt*3);u.x+=(u.b.home.x-u.x)*k;u.z+=(u.b.home.z-u.z)*k}
+  if(!toPost(u,dt))return}
  else if(!viaGate(u,u.hx,u.hz,4.2,dt))return;
  u.moving=false;if(u.cd<=0){const rg=(u.hi?25:20)+(X?3:0),e=X&&near(u,v=>v.k==='catapult'||v.k==='golem',rg)||near(u,foe,rg);if(e){u.cd=(X?3.6:1.7)*R(.9,1.1);u.face=Math.atan2(e.x-u.x,e.z-u.z);const f=V(u.x,u.m.position.y+1.2,u.z);shoot('arrow',f,e,Math.hypot(e.x-u.x,e.z-u.z)/34+.1,X?.5:1.5,()=>hurt(e,(X?(e.k==='catapult'||e.k==='golem'?6:3):1)*(1+.35*up('arrows'))))}else{u.cd=.3;if(G.sally&&u.hi&&(u.idle=(u.idle||0)+.3)>2){u.idle=0;const f=near(u,foe,200);if(f){u.wx=f.x;u.wz=f.z;u.b=null;u.down=.8}}}}};
 /* find the free wall-top stone closest to where the player wanted this unit */
-function perch(u){const used=new Set(units.map(v=>v.b)),L=B.filter(b=>b.st===INTACT&&!used.has(b)&&(b.side>=0&&b.r===HR-1&&b.c%2&&Math.abs(b.a)<W-3||b.tower!==undefined&&b.r===HR+2&&b.c%2));let bd=1e9;for(const b of L){const d=Math.hypot(b.home.x-u.wx,b.home.z-u.wz);if(d<bd){bd=d;u.b=b}}return u.b}
+/* each gap in a wall top holds two soldiers, and a tower holds ten: five in the gaps and five on the floor */
+function slots(){const L=[],top=BH*HR;for(const b of B){if(b.st!==INTACT)continue;
+  if(b.side>=0&&b.r===HR-1&&b.c%2&&Math.abs(b.a)<W-2.4)for(const o of[-.5,.5])L.push({k:b.key+o,b,x:b.home.x+Math.abs(DIR[b.side][1])*o,y:top,z:b.home.z+Math.abs(DIR[b.side][0])*o});
+  if(b.tower!==undefined&&b.r===HR+2){const[tx,tz]=TC[b.tower].map(v=>v*W),f=b.c%2?1:.52;L.push({k:b.key,b,t:b.tower,x:tx+(b.home.x-tx)*f,y:b.c%2?BH*(HR+3):BH*(HR+2.4)+.15,z:tz+(b.home.z-tz)*f})}}return L}
+function perch(u){const used=new Set(units.filter(v=>v!==u&&v.b&&!v.dead).map(v=>v.slot)),t=TC.findIndex(q=>Math.hypot(u.wx-q[0]*W,u.wz-q[1]*W)<3.1);let bd=1e9,s=null;
+ for(const q of slots()){if(used.has(q.k))continue;const d=Math.hypot(q.x-u.wx,q.z-u.wz)+((q.t===undefined?-1:q.t)===t?0:5);if(d<bd){bd=d;s=q}}
+ if(s)Object.assign(u,{b:s.b,slot:s.k,px:s.x,py:s.y,pz:s.z});else u.b=null;return u.b}
+/* run to the post: along the wall top where there is one, otherwise down through the yard */
+function toPost(u,dt){const dx=u.px-u.x,dz=u.pz-u.z,d=Math.hypot(dx,dz);if(d<.12){u.x=u.px;u.z=u.pz;u.run=false;return true}
+ const s=Math.min(d,dt*8);u.x+=dx/d*s;u.z+=dz/d*s;if(d>1.2){u.run=u.moving=true;u.face=Math.atan2(dx,dz)}else u.run=false;return d<.6}
+const topAt=(x,z)=>Math.abs(box(x,z)-W)<1||TC.some(q=>Math.hypot(x-q[0]*W,z-q[1]*W)<3);
 
 /* ---------- building: everything the player places ---------- */
 const cell=v=>Math.round(v/2)*2,ck=(x,z)=>cell(x)+','+cell(z);
@@ -455,13 +465,13 @@ function badPost(k,x,z,hi){if(hi)return'';if(k==='miner')return'';if(box(x,z)>W+
 function post(k,x,z,hi,free){hi=!!hi&&(k==='archer'||k==='crossbow');if(!free){const e=badPost(k,x,z,hi);if(e)return e;if(G.army.length>=room())return'No room for more people. Build a house.';if(!pay(T.army[k].cost))return'Not enough gold.'}
  const a={k,x,z,hi};G.army.push(a);muster(a,G.mode==='prep'||G.mode==='pick');if(!free)did(()=>{if(G.army.includes(a)){dismiss(a);G.gold+=T.army[k].cost}});return''}
 function dismiss(a){G.army=G.army.filter(q=>q!==a);if(a.u&&!a.u.dead){gone(a.u);units=units.filter(u=>u!==a.u)}}
-function snap(u){if(u.k==='miner')return;if(u.hi){u.b=null;perch(u);if(u.b){u.x=u.b.home.x;u.z=u.b.home.z}}else{u.x=u.hx;u.z=u.hz}u.m.position.set(u.x,u.hi&&u.b?u.b.home.y+.55:ground(u.x,u.z),u.z);u.m.rotation.set(0,Math.atan2(u.x,u.z),0)}
-function muster(a,now){const n=G.army.filter(q=>q.k==='miner').indexOf(a),mx=a.k==='miner'?((n%5)-2)*1.2:0,u=unit(a.k,mx,5.8,{a,n:Math.max(0,n),hi:a.hi,wx:a.x,wz:a.z,hx:a.k==='miner'?mx:a.x,hz:a.k==='miner'?5.8:a.z,b:null,down:.3,hp:T.army[a.k].hp});a.u=u;if(now)snap(u)}
-function repost(a,x,z,hi){hi=!!hi&&(a.k==='archer'||a.k==='crossbow');const e=badPost(a.k,x,z,hi);if(e)return e;const o=[a.x,a.z,a.hi],put=(x,z,hi)=>{Object.assign(a,{x,z,hi});const u=a.u;if(u&&!u.dead){Object.assign(u,{wx:x,wz:z,hx:x,hz:z,hi,b:null,down:.8});if(G.mode==='prep')snap(u)}};put(x,z,hi);did(()=>put(...o));return''}
+function snap(u){if(u.k==='miner')return;if(u.hi){u.b=null;perch(u);if(u.b){u.x=u.px;u.z=u.pz}u.run=false}else{u.x=u.hx;u.z=u.hz}u.m.position.set(u.x,u.hi&&u.b?u.py:ground(u.x,u.z),u.z);u.m.rotation.set(0,Math.atan2(u.x,u.z),0)}
+function muster(a,now){const n=G.army.filter(q=>q.k==='miner').indexOf(a),mx=a.k==='miner'?((n%5)-2)*1.2:0,u=unit(a.k,mx,5.8,{a,n:Math.max(0,n),hi:a.hi,wx:a.x,wz:a.z,hx:a.k==='miner'?mx:a.x,hz:a.k==='miner'?5.8:a.z,b:null,down:.3,hp:T.army[a.k].hp});a.u=u;if(now)snap(u);else if(u.hi)perch(u)}
+function repost(a,x,z,hi){hi=!!hi&&(a.k==='archer'||a.k==='crossbow');const e=badPost(a.k,x,z,hi);if(e)return e;const o=[a.x,a.z,a.hi],put=(x,z,hi)=>{Object.assign(a,{x,z,hi});const u=a.u;if(u&&!u.dead){Object.assign(u,{wx:x,wz:z,hx:x,hz:z,hi,b:null,down:0});if(G.mode==='prep')snap(u);else if(hi)perch(u)}};put(x,z,hi);if(hi&&a.u&&!a.u.dead&&!a.u.b){put(...o);return'No free place there.'}did(()=>put(...o));return''}
 function removeAt(p,cx,cy){const a=pickArmy(cx,cy);if(a){const c=T.army[a.k].cost>>1;dismiss(a);G.gold+=c;did(()=>{if(pay(c)){G.army.push(a);muster(a,G.mode==='prep')}});return`${T.army[a.k].n} dismissed, ${c} gold back.`}
  if(!p)return'Nothing here to remove.';const o=G.ob.get(ck(p.x,p.z));if(o){const c=T.obs[o.k].cost>>1;G.ob.delete(o.x+','+o.z);G.gold+=c;drawObs();did(()=>{if(pay(c)){G.ob.set(o.x+','+o.z,o);drawObs()}});return''}
  const b=G.bl.find(b=>Math.abs(b.x-p.x)<2.4&&Math.abs(b.z-p.z)<2.4);if(b){const c=T.builds[b.k].cost>>1;dropBuild(b);G.gold+=c;did(()=>{if(pay(c))addBuild(b.k,b.x,b.z,b.hp)});return`${T.builds[b.k].n} removed, ${c} gold back.`}return'Nothing here to remove.'}
-function pickArmy(cx,cy){let b=null,bd=34;for(const a of G.army){const u=a.u;if(!u||u.dead||a.k==='miner')continue;tv.copy(u.m.position);tv.y+=1;tv.project(cam);const d=Math.hypot((tv.x+1)/2*innerWidth-cx,(1-tv.y)/2*innerHeight-cy);if(d<bd){bd=d;b=a}}return b}
+function pickArmy(cx,cy){let b=null,bd=46;for(const a of G.army){const u=a.u;if(!u||u.dead||a.k==='miner')continue;tv.copy(u.m.position);tv.y+=1;tv.project(cam);const d=Math.hypot((tv.x+1)/2*innerWidth-cx,(1-tv.y)/2*innerHeight-cy);if(d<bd){bd=d;b=a}}return b}
 function resize(w,h){const k=w/W;for(const a of G.army){if(a.hi){a.x*=k;a.z*=k}else if(w!==W&&a.k!=='miner'&&box(a.x,a.z)>W&&box(a.x,a.z)<w+3){const m=(w+4)/box(a.x,a.z);a.x*=m;a.z*=m}}
  let back=0;for(const[q,o]of[...G.ob])if(box(o.x,o.z)<w+1.5||TC.some(c=>Math.hypot(o.x-c[0]*w,o.z-c[1]*w)<4)){G.ob.delete(q);back+=T.obs[o.k].cost}
  for(const b of[...G.bl])if(box(b.x,b.z)>w-3.4&&box(b.x,b.z)<w+4){dropBuild(b);back+=T.builds[b.k].cost}
@@ -533,7 +543,7 @@ function sim(dt){G.time+=dt;
  for(const u of units){u.cd-=foe(u)?dt:dt*md;if(u.dead){u.dead+=dt;u.m.rotation.x=-Math.min(1.5,u.dead*5);if(u.dead>1.6)u.m.position.y-=dt*1.4;continue}AI[u.k](u,dt);
   if(!foe(u)&&!u.hi&&u.moving)for(const b of G.bl){const x=u.x-b.x,z=u.z-b.z,d=Math.hypot(x,z);if(d<2.3&&d>.01){u.x=b.x+x/d*2.3-z/d*dt*2;u.z=b.z+z/d*2.3+x/d*dt*2}}
   const wet=G.ob.size&&foe(u)&&u.k!=='wizard'&&!onBridge(u)&&(G.ob.get(ck(u.x,u.z))||{}).k==='moat';
-  const gy=u.hi&&u.b?u.b.home.y+.55:ground(u.x,u.z)+(onBridge(u)?.45:0)-(wet?u.k==='golem'?.8:.65:0),y=u.m.position.y;u.m.position.set(u.x,y+(gy-y)*Math.min(1,dt*(gy<y?6:12)),u.z);
+  const gy=u.hi&&u.b?(u.run?topAt(u.x,u.z)?BH*HR:ground(u.x,u.z):u.py):ground(u.x,u.z)+(onBridge(u)?.45:0)-(wet?u.k==='golem'?.8:.65:0),y=u.m.position.y;u.m.position.set(u.x,y+(gy-y)*Math.min(1,dt*(gy<y?6:12)),u.z);
   if(u.moving){u.ph+=dt*(u.k==='golem'?4:10);if(u.k!=='catapult'&&u.k!=='wizard'){u.m.position.y+=Math.abs(Math.sin(u.ph))*(u.k==='golem'?.05:.03);u.m.rotation.z=Math.sin(u.ph)*.07}}else u.m.rotation.z*=.8;
   u.m.rotation.x=(u.work||!u.moving&&u.cd>0&&foe(u)&&u.k!=='catapult'&&u.k!=='wizard')?Math.max(0,Math.sin(G.time*8+u.ph))*.35:0;
   if(u.face!==undefined){let d=u.face-u.m.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));u.m.rotation.y+=d*Math.min(1,dt*9)}
@@ -605,17 +615,27 @@ function panel(msg){$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}"
   $('ppl').innerHTML=seg('r','Rations',T.rations,G.ration)+seg('x','Taxes',T.taxes,G.tax)+`<p><b>Popularity ${G.pop}, ${sg(f.sum)} after this wave.</b> ${f.L.map(([t,v])=>`${t} ${sg(v)}`).join(', ')}.</p><p><b>Food ${G.food}.</b> Each wave you grow ${grown()} and eat ${f.need}. Taxes bring ${T.taxes[G.tax][1]*count('house')} gold.</p>`;
   if(!msg)$('info').textContent=G.pop>=75?'People love you. Everyone works faster, and volunteers may join.':G.pop<25?'People are leaving. Lower taxes or feed them better.':G.pop<40?'People are unhappy and work slowly. Below 25, they start to leave.':'At 75 everyone works faster and volunteers join. Below 40 they slow down.'}
  $('qty').hidden=tab!=='army';$('qty').textContent=`Place ${qty}`;$('mv').className=tool==='move'?'on':'';$('rm').className=tool==='remove'?'on':'';$('un').disabled=!undo.length;$('un').style.opacity=undo.length?1:.5;if(pad)padHints()}
-function rings(){let n=0;if(building)for(const a of G.army){if(a.k==='miner'||n>198)continue;const u=a.u,hi=a.hi&&u&&u.b;tv.set(hi?u.b.home.x:a.x,hi?u.b.home.y+.62:ground(a.x,a.z)+.15,hi?u.b.home.z:a.z);const s=a===moving?1.5:1;m4.makeScale(s,s,s).setPosition(tv);spot.setMatrixAt(n++,m4)}spot.count=n;spot.instanceMatrix.needsUpdate=true}
+const route=new THREE.InstancedMesh(new THREE.BoxGeometry(.2,.2,1),new THREE.MeshBasicMaterial({color:0xffe08a,depthTest:false,transparent:true}),1500);route.frustumCulled=false;route.renderOrder=6;route.count=0;sc.add(route);
+/* a ring marks every post. A soldier who has not reached his yet gets a line to it */
+function rings(){let n=0;const P=[];if(building)for(const a of G.army){if(a.k==='miner'||n>198)continue;const u=a.u,hi=a.hi&&u&&!u.dead&&u.b;tv.set(hi?u.px:a.x,hi?u.py+.07:ground(a.x,a.z)+.15,hi?u.pz:a.z);const s=a===moving?1.5:1;
+  if(u&&!u.dead&&Math.hypot(u.x-tv.x,u.z-tv.z)>1.2){const f=u.m.position.clone().add(V(0,1,0)),t=tv.clone().add(V(0,.3,0)),d=t.clone().sub(f),c=Math.max(2,Math.round(d.length()/.9));for(let i=0;i<c;i++)P.push(...f.clone().addScaledVector(d,i/c).toArray(),...f.clone().addScaledVector(d,(i+.6)/c).toArray());
+   const e=V(d.x,0,d.z).normalize();for(const w of[2.6,-2.6]){const h=e.clone().applyAxisAngle(Y,w).multiplyScalar(1.1);P.push(...t.toArray(),...t.clone().add(h).toArray())}}
+  m4.makeScale(s,s,s).setPosition(tv);spot.setMatrixAt(n++,m4)}spot.count=n;spot.instanceMatrix.needsUpdate=true;
+ let k=0;for(let i=0;i<P.length&&k<1500;i+=6){const a=V(P[i],P[i+1],P[i+2]),d=V(P[i+3],P[i+4],P[i+5]).sub(a),l=d.length();route.setMatrixAt(k++,m4.compose(a.addScaledVector(d,.5),tq.setFromUnitVectors(V(0,0,1),d.divideScalar(l)),V(1,1,l)))}route.count=k;route.instanceMatrix.needsUpdate=true}
 function open(){if(!['prep','wave'].includes(G.mode)||building)return;setAim(false);was=paused;building=paused=true;tool=moving=null;toastT=.01;oldPitch=C.pitch;C.pitch=setPitch=Math.max(C.pitch,.95);grid.visible=true;$('bot').hidden=true;$('bp').hidden=false;panel();rings();view()}
 function shut(){if(!building)return;building=false;paused=was;if(C.pitch===setPitch)C.pitch=oldPitch;tool=moving=null;grid.visible=cur.visible=false;$('bp').hidden=true;$('bot').hidden=false;rings();view();if(G.mode==='prep')save()}
 function gp(cx,cy){ray.setFromCamera({x:cx/innerWidth*2-1,y:1-cy/innerHeight*2},cam);const p=ray.ray.intersectPlane(new THREE.Plane(Y,0),V());return p&&box(p.x,p.z)<60?p:null}
-function topPoint(cx,cy){ray.setFromCamera({x:cx/innerWidth*2-1,y:1-cy/innerHeight*2},cam);let b=null,bd=1e9;for(const k of boxes){const p=ray.ray.intersectBox(k.b,V());if(p){const d=p.distanceTo(cam.position);if(d<bd){bd=d;b=p}}}return b}
+function topPoint(cx,cy){ray.setFromCamera({x:cx/innerWidth*2-1,y:1-cy/innerHeight*2},cam);
+ /* the real stones first, then tower floors, then the outline of the wall where stones are missing */
+ wall.computeBoundingSphere();const h=ray.intersectObject(wall)[0],f=ray.intersectObjects(floors.filter(q=>q.visible))[0];if(f&&(!h||f.distance<h.distance))return f.point;
+ if(h){const s=B[h.instanceId];return s.tower!==undefined?s.home.clone():h.point}
+ let b=null,bd=1e9;for(const k of boxes){const p=ray.ray.intersectBox(k.b,V());if(!p||!B.some(q=>q.st!==INTACT&&q.home.distanceTo(p)<2))continue;const d=p.distanceTo(cam.position);if(d<bd){bd=d;b=p}}return b}
 function hover(x,y){const p=gp(x,y),s=T.obs[tool]?2:T.builds[tool]?4:0;cur.visible=!!(p&&s);if(!cur.visible)return;const a=cell(p.x),b=cell(p.z);cur.position.set(a,.5,b);cur.scale.set(s,.9,s);cur.material.color.set(blocked(tool,a,b)?0xff4a3a:0xf6e27a)}
 function brush(x,y){const p=gp(x,y);if(!p)return;let a=cell(p.x),b=cell(p.z);if(!paint.c)paint.c=[a,b,1];let[c,d,first]=paint.c,go=first;while(go||c!==a||d!==b){if(!go){if(Math.abs(a-c)>=Math.abs(b-d))c+=Math.sign(a-c)*2;else d+=Math.sign(b-d)*2}go=0;const e=placeObs(tool,c,d);if(e&&!e.startsWith('Something'))paint.e=e;if(e==='Not enough gold.')break}if(paint.e){$('info').textContent=paint.e}paint.c=[a,b,0]}
 function endStroke(){if(stroke&&stroke.length){const L=stroke;undo.push(()=>L.reverse().forEach(f=>f()));noise(420,.2,.2)}const m=$('info').textContent;stroke=null;panel(/enough|road|drawbridge|Too|room|way/.test(m)?m:'')}
 function buildTap(x,y){let e='';const p=gp(x,y);
  if(tool==='remove')e=removeAt(p,x,y);
- else if(tool==='move'){if(!moving){moving=pickArmy(x,y);if(!moving)e='No soldier there. Tap closer to one.'}else{const w=topPoint(x,y),hi=w&&(moving.k==='archer'||moving.k==='crossbow'),q=hi?w:p;if(!q)return;e=repost(moving,q.x,q.z,hi);if(!e)moving=null}}
+ else if(tool==='move'){if(!moving){moving=pickArmy(x,y);if(!moving)e='No soldier there. Tap closer to one.'}else{const w=topPoint(x,y),hi=w&&(moving.k==='archer'||moving.k==='crossbow'),q=hi?w:p;if(!q)return;e=repost(moving,q.x,q.z,hi);if(e&&w&&!hi)e='Only archers and crossbows can stand on walls and towers.';if(!e){moving=null;if(G.mode==='wave')e='Order given. He goes there when you tap Done and time runs again.'}}}
  else if(T.obs[tool]&&p)e=placeObs(tool,p.x,p.z);
  else if(T.builds[tool]&&p)e=placeBuild(tool,p.x,p.z);
  else if(T.army[tool]){const w=(tool==='archer'||tool==='crossbow')&&topPoint(x,y),q=w||p;if(!q)return;stroke=[];let n=0;for(let i=0;i<qty;i++){const a=i*2.4,r=w?0:Math.sqrt(i)*1.15,f=post(tool,q.x+Math.cos(a)*r,q.z+Math.sin(a)*r,w);if(f)e=f;else n++}const L=stroke;stroke=null;if(L.length)undo.push(()=>L.reverse().forEach(f=>f()));if(n){tone(520,.15,.05);if(!e)e=`${n} placed. ${G.army.length} of ${room()} people.`;else if(qty>1)e=`${n} placed. ${e}`}}
