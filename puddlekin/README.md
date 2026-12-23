@@ -4,6 +4,7 @@ Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts
 
 - Three worlds: the Puddle (4 waters), the Lakes (6 much bigger waters) and the Oceans (6 huge ones), then endless tides.
 - Tough animals and bosses have a weakness to discover: a weapon, a big held shot, or a hit from behind. The nest has a book of all you have found.
+- Currents get stronger from water to water. Speed, Little Legs, Turtle Flippers and the Current Rider instinct help you fight them, and you can ride them.
 - Puzzles in calm spots pay extra DNA. The maths ones are made for about age 11 and get harder from pond to ocean; a wrong answer shows how the sum works. Nothing can hurt you inside a puzzle circle. Nests can be decorated, from leaves to a golden throne.
 - The first complete version is kept as [Puddlekin Classic](https://badrian404.github.io/puddlekin-classic/).
 - Touch: left thumb swims, drag the right thumb to aim, let go to shoot, hold for a big shot. A quick tap shoots right where you tap.

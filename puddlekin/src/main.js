@@ -1,5 +1,5 @@
 import css from './style.js';
-import { World, newSave, partCost, levelCost, traitCost, TAU, hyp, clamp, spine } from './sim.js';
+import { World, newSave, partCost, levelCost, traitCost, TAU, hyp, clamp, spine, pushOf } from './sim.js';
 import { DIETS, PARTS, WEAPONS, TRAITS, STAGES, ADV, ROLES, MOBS, slotsFor, slotType, fitOf, fits, maxLv, segCap, BODY_COST, LAND, stageInfo, WORLDS, worldOf, weakIcon, weakName, NEST, maxNest } from './data.js';
 import { nestArt } from './nestart.js';
 import { MACHINES, STRONG, breaks } from './water.js';
@@ -92,6 +92,11 @@ function goalText() {
   if (sv.growth >= 1) return `👑 Beat ${w.boss ? w.boss.n : ''}`; const s = w.mobs.find(m => m.stalker); if (s) return `⚠️ A giant ${s.n} is hunting you`;
   const a = w.adv.find(a => a.seen && !a.done && !a.puzzle); if (a) { if (a.type === 'babies') return `🐣 Babies home: ${a.list.filter(b => b.st === 2).length}/3`; if (a.type === 'rings' && a.st) return `⭕ Ring ${a.st}/8 · ${Math.max(0, a.t).toFixed(1)}s`; if (['trapped', 'guard'].includes(a.type) && hyp(a.x - w.p.x, a.y - w.p.y) < 600) return `${ADV[a.type].icon} Left to beat: ${a.left ?? a.list.length}`; }
   const f = DIETS[sv.diet].food; return `${f.length > 1 ? '🍱 Eat everything' : f[0] === 'plant' ? '🌿 Eat plants' : '🍖 Eat meat'} to grow`;
+}
+let swept = 0;
+function strongTip(dt) { // once in each world: what to spend DNA on when the water is stronger than you
+  const k = 'swept' + worldOf(w.sv.stage); if (w.sv.stage < 4 || w.sv.tips?.[k] || w.st.grip >= 1.5 || w.p.safe) return; swept = w.p.flow > w.st.speed * .42 ? swept + dt : 0; if (swept < 1.5) return; swept = 0; (w.sv.tips ||= {})[k] = 1;
+  toast('This current is strong!', w.sv.stage > 10 ? 'Turtle Flippers, a faster body or the Current Rider instinct help you fight it.' : 'Little Legs, faster fins or the Current Rider instinct help you fight it.', 5);
 }
 function weakHelp(cur) { // near an animal whose weakness you know, point at the weapon for it
   let b = null, bd = 420; for (const m of w.mobs) if (m.weak && w.sv.known?.[m.key] && WEAPONS[m.weak]) { const d = hyp(m.x - w.p.x, m.y - w.p.y) - m.r; if (d < bd) { bd = d; b = m; } } return b && b.weak !== cur && w.st.weapons.find(x => x.id === b.weak);
@@ -230,7 +235,7 @@ function openNest() {
     const nx = BODY_COST[sv.segs + 1], canGrow = sv.segs < (sv.stage > 10 ? 9 : 7); growB.hidden = tab !== 'body' || !canGrow; growB.textContent = sv.segs < segCap(sv.stage) ? `Longer body (${nx})` : 'Longer body: next water'; growB.setAttribute('aria-disabled', sv.segs >= segCap(sv.stage) || sv.dna < nx); hint.textContent = pad.on ? `${tab === 'body' ? `${key('a')} pick a spot · ${key('y')} body / parts · ` : ''}${key('lb')} ${key('rb')} tabs · ${key('b')} swim` : tab === 'body' ? 'Tap a circle, then pick a part' : '';
     if (tab === 'body') {
       if (!slotsFor(sv.segs).includes(slot)) slot = 'mouth'; const ty = slotType(slot), cur = sv.body[slot], fz = fitOf(slot, sv.segs);
-      list.append(el(`<p class="stat">❤️ ${w.st.maxHp} &nbsp; 💨 ${Math.round(w.st.speed)} &nbsp; 🎯 x${w.st.shot.toFixed(1)} &nbsp; 🛡️ ${Math.round(w.st.arm * 100)}% &nbsp;·&nbsp; <b>${SL[ty]}${ty === 'side' && sv.segs > 1 ? ` (${{ front: 'front', mid: 'middle', back: 'rear' }[fz]})` : ''}</b></p>`));
+      list.append(el(`<p class="stat">❤️ ${w.st.maxHp} &nbsp; 💨 ${Math.round(w.st.speed)} &nbsp; 🎯 x${w.st.shot.toFixed(1)} &nbsp; 🛡️ ${Math.round(w.st.arm * 100)}% &nbsp; 🌊 ${Math.round(100 - pushOf(w.st.grip) * 100)}% &nbsp;·&nbsp; <b>${SL[ty]}${ty === 'side' && sv.segs > 1 ? ` (${{ front: 'front', mid: 'middle', back: 'rear' }[fz]})` : ''}</b></p>`));
       const ids = Object.keys(PARTS).filter(id => PARTS[id].slot === ty).sort((a, b) => (cur?.id === b) - (cur?.id === a) || w.isOpen(b) - w.isOpen(a) || PARTS[a].t - PARTS[b].t);
       for (const id of ids) { const P = PARTS[id], open = w.isOpen(id), on = cur && cur.id === id, best = fits(slot, sv.segs, P); if (!open && P.t > sv.stage + 2 && !P.rare) continue;
         const it = el(`<div class="item ${on ? 'on' : ''} ${open ? '' : 'lock'}"><canvas data-p="${id}"></canvas><div><b>${P.n}${on ? ` · level ${cur.lv}` : ''}</b>${P.w ? '<span class="tag w">weapon</span>' : ''}${P.w && open ? (STRONG.includes(P.w) ? '<span class="tag br">⚙️ breaks every machine</span>' : Object.values(MACHINES).filter(m => m.weak === P.w).map(m => `<span class="tag br">⚙️ breaks: ${m.n}</span>`).join('')) : ''}${P.diet ? `<span class="tag ${P.diet}">${DIETS[P.diet].icon} ${DIETS[P.diet].n}</span>` : ''}${best && sv.segs > 1 ? '<span class="tag">great spot</span>' : ''}<p>${open ? P.d : P.rare ? 'Rare. Win it from a boss or an adventure.' : 'Grows in: ' + stageName(P.t)}</p></div><div class="row" style="flex-direction:column;gap:6px"></div></div>`), box = it.lastChild, B = (t, f, o = {}) => { const b = el(`<button class="btn sm ${o.alt ? 'alt' : ''}">${t}</button>`); b.disabled = !!o.off; b.onclick = f; box.append(b); };
@@ -295,6 +300,7 @@ function frame(now) {
       const k = (a, b) => (keys[a] || keys[b] ? 1 : 0); let mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); if (joy.on) { mx = joy.x; my = joy.y; } else if (pad.on && (pad.mx || pad.my)) { mx = pad.mx; my = pad.my; }
       acc = Math.min(acc + dt, .06);
       while (acc >= 1 / 60) { acc -= 1 / 60; const rapid = opt.auto && aim.on && act.hold; w.step(1 / 60, { mx, my, ax: aim.x, ay: aim.y, hold: act.hold && !opt.auto, fire: act.fire && !(opt.auto && !act.auto && aim.moved && !pad.on) || rapid && w.p.cd <= 0, auto: act.auto, dash: act.dash }); act.fire = act.dash = act.auto = false; }
+      strongTip(dt);
       if (w.p.flow > 38 && !w.sv.tips?.flow && w.sv.stage > 1 && toastT <= .1 && !toastQ.length) { (w.sv.tips ||= {}).flow = 1; toast('You are in a current!', 'Ride it to go faster, or swim across it to get out. Food and enemies drift too.', 4.5); }
       events(); hudStep(); hintStep(dt); toastStep(dt); setMood(w.sv.stage, !!(w.boss && w.boss.awake > 0 && w.sv.growth >= 1)); if ((saveT += dt) > 12) { saveT = 0; save(); }
     }
@@ -380,7 +386,7 @@ function duoFrame(dt) {
     inp[s.i] = { mx, my, ax: s.aim.x, ay: s.aim.y, hold: s.hold, fire: s.fire, auto: s.auto, dash: s.dash };
   }
   acc = Math.min(acc + dt, .06); while (acc >= 1 / 60) { acc -= 1 / 60; if (opt.auto) for (const s of duo.seats) if (s.hold) { inp[s.i].hold = false; if (w.who(s.i).cd <= 0) { inp[s.i].fire = true; inp[s.i].auto = s.dev !== 'kb' && !s.aim.on; } } w.step(1 / 60, inp); for (const s of duo.seats) { s.fire = s.dash = s.auto = false; inp[s.i].fire = inp[s.i].dash = false; } }
-  events(); duo.all = false; if (panel) return; for (const s of duo.seats) { as(s.i); if (s.panel && !w.atNest) closeSeat(s); seatHud(s, dt); if (s.panel && s.panel.tick) s.panel.tick(T); }
+  events(); duo.all = false; if (panel) return; for (const s of duo.seats) { as(s.i); if (!s.panel && !(w.p.down > 0)) strongTip(dt); if (s.panel && !w.atNest) closeSeat(s); seatHud(s, dt); if (s.panel && s.panel.tick) s.panel.tick(T); }
   toastT = 1; setMood(w.sv.stage, !!(w.boss && w.boss.awake > 0 && w.sv.growth >= 1)); if ((saveT += dt) > 12) { saveT = 0; save(); } drawSplit(w, dt, duo.seats.map(s => s.rui), as); as(0);
 }
 title(); requestAnimationFrame(frame);

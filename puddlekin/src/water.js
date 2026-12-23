@@ -52,7 +52,7 @@ export function stepMachine(m, dt, speed) {
 export function machineFlow(m, x, y, out, power) {
   const dx = x - m.x, dy = y - m.y, d = hyp(dx, dy);
   if (m.kind === 'wheel' || m.kind === 'gears') { const R = 250; if (d < R && d > 1) { const k = power * 1.05 * m.v * (1 - d / R) ** .7 * m.dir * (m.kind === 'gears' ? .7 : 1); out.x -= dy / d * k; out.y += dx / d * k; } }
-  else if (m.kind === 'screw') { const c = Math.cos(m.a), s = Math.sin(m.a), f = dx * c + dy * s, q = Math.abs(dy * c - dx * s); if (f > 0 && f < 470 && q < 48 + f * .12) { const k = Math.min(330, power * 2.9) * m.jet * (1 - f / 520) * (1 - (q / (62 + f * .12)) ** 2); out.x += c * k; out.y += s * k; } else if (f <= 0 && d < 190 && d > 1) { const k = power * .55 * m.v * (1 - d / 190); out.x -= dx / d * k; out.y -= dy / d * k; } }
+  else if (m.kind === 'screw') { const c = Math.cos(m.a), s = Math.sin(m.a), f = dx * c + dy * s, q = Math.abs(dy * c - dx * s); if (f > 0 && f < 470 && q < 48 + f * .12) { const k = Math.min(430, power * 2.4) * m.jet * (1 - f / 520) * (1 - (q / (62 + f * .12)) ** 2); out.x += c * k; out.y += s * k; } else if (f <= 0 && d < 190 && d > 1) { const k = power * .55 * m.v * (1 - d / 190); out.x -= dx / d * k; out.y -= dy / d * k; } }
 }
 const near = { x: 0, y: 0 };
 export function closest(p, x, y) { const vx = p.x2 - p.x1, vy = p.y2 - p.y1, L = vx * vx + vy * vy, t = L ? clamp(((x - p.x1) * vx + (y - p.y1) * vy) / L, 0, 1) : 0; near.x = p.x1 + vx * t; near.y = p.y1 + vy * t; return near; }
