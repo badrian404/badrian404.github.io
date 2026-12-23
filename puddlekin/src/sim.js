@@ -193,8 +193,8 @@ export class World {
     if (inp.dash && p.dashCd <= 0) { p.dashCd = st.dashCd; p.dashT = .26; p.inv = Math.max(p.inv, .3); const a = l > .15 ? Math.atan2(my, mx) : p.a; p.dx = Math.cos(a); p.dy = Math.sin(a); this.say('dash', { x: p.x, y: p.y }); p.hits = new Set(); if (st.slam) { this.blast(p.x, p.y, 105 + p.r, st.slam * st.D, { push: 260, w: 'slam', own: 1 }); this.say('slam', { x: p.x, y: p.y, r: 105 + p.r }); } }
     if (p.dashT > 0) { const v = st.speed * (2.9 + st.dash * .4); p.vx = p.dx * v; p.vy = p.dy * v; if (st.trail && (p.trT = (p.trT || 0) - dt) <= 0) { p.trT = .05; this.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 1.1, r: 15, dmg: st.trail * st.D * .5, col: '#ffb35c', w: 'trail', pierce: 1, hits: new Set() }); } }
     else this.steer(p, mx, my, spd, dt, st.grip ? 7 : 6);
-    this.turn(p, dt, 9); this.env(p, dt, 1, st.grip);
-    if (this.boss) for (const o of this.boss.sp || [this.boss]) for (const e of [p, ...this.kin]) { const dx = e.x - o.x, dy = e.y - o.y, q = o.r * .92 + e.r * .8, d = hyp(dx, dy) || 1; if (d < q) { const f = Math.min(q - d, 520 * dt); e.x += dx / d * f; e.y += dy / d * f; } }
+    this.turn(p, dt, 9); this.env(p, dt, 1, st.grip); p.safe = this.solving(p); const shot0 = this.shots.length;
+    if (this.boss) for (const o of this.boss.sp || [this.boss]) for (const e of p.safe ? this.kin : [p, ...this.kin]) { const dx = e.x - o.x, dy = e.y - o.y, q = o.r * .92 + e.r * .8, d = hyp(dx, dy) || 1; if (d < q) { const f = Math.min(q - d, 520 * dt); e.x += dx / d * f; e.y += dy / d * f; } }
     p.hidden = !this.inNest(p) && this.kelp.some(k => hyp(k.x - p.x, k.y - p.y) < k.r * .8) && p.calm > 1.2;
     p.en = Math.min(st.maxEn, p.en + dt * (24 + st.energy * .15));
     const nest = this.inNest(p); this.atNest = nest;
@@ -205,7 +205,8 @@ export class World {
     p.hold = inp.hold ? Math.min(1, p.hold + dt / .85) : p.hold;
     if (inp.fire) { this.want = { ax: inp.ax, ay: inp.ay, auto: inp.auto, c: p.hold < .22 ? 0 : p.hold, t: .35 }; p.hold = 0; } else if (!inp.hold) p.hold = 0;
     if (this.want) { this.want.t -= dt; if (p.cd <= 0) { if (p.en >= W.en) { this.fire(p, w, W, this.want); this.want = null; } else if (this.want.t <= 0) { this.want = null; this.say('empty'); } } else if (this.want.t <= 0) this.want = null; }
-    if (st.pods && (p.podT -= dt) <= 0) { const m = this.nearest(p.x, p.y, 430, 1); if (m) { p.podT = 1.5; for (let i = 0; i < 1 + st.pods; i++) this.shoot(p, 'spore', p.a + Math.PI + (i - .5) * .9, 8 * st.shot, { friendly: 1 }); } else p.podT = .3; }
+    if (st.pods && (p.podT -= dt) <= 0 && !p.safe) { const m = this.nearest(p.x, p.y, 430, 1); if (m) { p.podT = 1.5; for (let i = 0; i < 1 + st.pods; i++) this.shoot(p, 'spore', p.a + Math.PI + (i - .5) * .9, 8 * st.shot, { friendly: 1 }); } else p.podT = .3; }
+    if (p.safe) for (let i = shot0; i < this.shots.length; i++) this.shots[i].pz = p.safe;   // these stay inside the circle: it is a place to think, not a fort
     // biting, spikes, ramming
     const fxn = Math.cos(p.a), fyn = Math.sin(p.a);
     for (const m of this.mobs) {
@@ -267,8 +268,11 @@ export class World {
     if (m.ai === 'puff') { for (let i = 0; i < 8; i++) this.enemyShot(m, 'spit', i / 8 * TAU, { life: .7, col: '#ffe27a' }); this.say('puff', { x: m.x, y: m.y }); }
   }
   unlock(id, x, y) { const isNew = !this.sv.unlocked[id]; if (isNew) { this.sv.unlocked[id] = 1; this.say('part', { id, x, y }); } else { this.give(45, x, y); } return isNew; }
+  // inside a puzzle circle nothing can hurt, push or chase you until it is solved
+  solving(p = this.p) { return this.adv.find(A => A.puzzle && !A.done && hyp(A.x - p.x, A.y - p.y) < PUZ_R + p.r * .5); }
+  busy() { return !!this.solving(); }
   damage(v, x, y, o = {}) { // hurt the player
-    const p = this.p; if (p.inv > 0 || this.inNest(p) && !o.raid) return false;
+    const p = this.p; if (p.inv > 0 || p.safe || this.inNest(p) && !o.raid) return false;
     if (o.ward) v *= 1 - this.st.ward; v *= 1 - this.st.arm; p.hp -= v; p.calm = 0; p.inv = o.dot ? 0 : .45; if (!o.dot) { const d = hyp(p.x - x, p.y - y) || 1; p.vx += (p.x - x) / d * 210; p.vy += (p.y - y) / d * 210; }
     if (o.slow) p.fx.slow = o.slow; p.flash = .15; this.say(o.dot ? 'burn' : 'ouch', { v, x: p.x, y: p.y }); return true;
   }
@@ -311,7 +315,7 @@ export class World {
       m.flash = Math.max(0, (m.flash || 0) - dt); m.hitCd -= dt; m.t -= dt; m.seen = (m.seen || 0) - dt;
       let T = p, d = hyp(p.x - m.x, p.y - m.y);
       const far = d > 1450; if (far && !m.boss && !m.adv && !m.raid && !m.stalker) { m.dead = 1; continue; } if (d > 1250 && m.adv && m.ai !== 'golden') continue;
-      const safe = this.inNest(p); let vis = !safe && !(p.hidden && d > 110) && !this.reviving;
+      const safe = this.inNest(p); let vis = !safe && !p.safe && !(p.hidden && d > 110) && !this.reviving;
       if (!m.boss) for (const k of hunters) { const q = hyp(k.x - m.x, k.y - m.y); if (q < d * .7 && !this.inNest(k)) { T = k; d = q; vis = true; } }
       const dx = T.x - m.x, dy = T.y - m.y, ux = dx / (d || 1), uy = dy / (d || 1);
       if (m.fx.stun) { this.steer(m, 0, 0, 0, dt, 6); this.env(m, dt); continue; }
@@ -321,7 +325,7 @@ export class World {
       // the nest bubble keeps ordinary creatures out
       if (!m.boss && !m.raid && !m.stalker && m.spd) for (const A of this.adv) if (A.puzzle && !A.done) { const nx = m.x - A.x, ny = m.y - A.y, q = hyp(nx, ny) || 1, lim = PUZ_R + m.r; if (q < lim) { m.x = A.x + nx / q * lim; m.y = A.y + ny / q * lim; } }
       if (m.weak && d < 380 && T === p && !(this.sv.seen ||= {})[m.key]) { this.sv.seen[m.key] = 1; if (!m.boss) this.say('newbeast', { id: m.id }); }
-      if (!m.adv || m.ai === 'golden') for (const n of this.nests) if (n.down <= 0) { const nx = m.x - n.x, ny = m.y - n.y, q = hyp(nx, ny) || 1, lim = n.r + m.r; if (q < lim) { m.x = n.x + nx / q * lim; m.y = n.y + ny / q * lim; if (m.raid && m.hitCd <= 0) { m.hitCd = .8; n.hp -= m.dmg; this.say('nesthit', { x: m.x, y: m.y }); } } }
+      if (!m.adv || m.ai === 'golden') for (const n of this.nests) if (n.down <= 0) { const nx = m.x - n.x, ny = m.y - n.y, q = hyp(nx, ny) || 1, lim = n.r + m.r; if (q < lim) { m.x = n.x + nx / q * lim; m.y = n.y + ny / q * lim; if (m.raid && m.hitCd <= 0 && !this.busy()) { m.hitCd = .8; n.hp -= m.dmg; this.say('nesthit', { x: m.x, y: m.y }); } } }
       if (m.dmg > 0 && m.hitCd <= 0) {
         if (this.touch(m, p.x, p.y, p.r * .8) && this.damage(m.dmg * (m.st === 'dash' ? 1.35 : 1), m.x, m.y)) m.hitCd = .7;
         else for (const k of this.kin) if (hyp(k.x - m.x, k.y - m.y) < k.r + m.r && !this.inNest(k)) { this.hurtKin(k, m.dmg); m.hitCd = .7; break; }
@@ -407,6 +411,7 @@ export class World {
       s.life -= dt; if (s.life <= 0 && !s.boom) { if (s.aoe && !s.foe) s.boom = 1; else continue; }
       if (s.home) { const m = this.nearest(s.x, s.y, 330, 1) || this.nearest(s.x, s.y, 240); if (m) { const a = Math.atan2(s.vy, s.vx), b = a + clamp(angDiff(a, Math.atan2(m.y - s.y, m.x - s.x)), -7 * dt, 7 * dt), v = hyp(s.vx, s.vy); s.vx = Math.cos(b) * v; s.vy = Math.sin(b) * v; } }
       s.x += s.vx * dt; s.y += s.vy * dt;
+      if (this.adv.some(A => A.puzzle && (s.foe ? !A.done && hyp(A.x - s.x, A.y - s.y) < PUZ_R : s.pz === A && hyp(A.x - s.x, A.y - s.y) > PUZ_R + 30))) { s.life = 0; continue; }
       if (s.pw && s.life > 0) for (const A of this.adv) if (A.puzzle && popShot(this, A, s.x, s.y, s.r)) { s.life = 0; if (s.aoe) s.aoe = 0; break; }
       if ((s.vx || s.vy) && this.mach.length && this.hitsMachine(s)) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); }
       if (s.vx || s.vy) for (const o of this.rocks) if (hyp(o.x - s.x, o.y - s.y) < o.r) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); break; }
@@ -429,7 +434,7 @@ export class World {
       if (n.lv >= 3 && n.down <= 0 && (n.cd = (n.cd || 0) - dt) <= 0) { const m = this.nearest(n.x, n.y, n.r + 190, 1); if (m && !m.boss) { n.cd = 1.3 - n.lv * .15; this.shoot({ x: n.x, y: n.y, r: 20 }, 'spore', Math.atan2(m.y - n.y, m.x - n.x), 11 * this.KM, { friendly: 1 }); } else n.cd = .3; }
     }
     if (this.raid) { const left = this.mobs.filter(m => m.raid); if (!left.length) { const n = this.raid.nest; for (let i = 0; i < 6; i++) this.addFood('dna', n.x, n.y - 30, 3, rnd(40, 160)); this.say('raidwon'); this.raid = null; this.raidT = rnd(130, 190); } else if ((this.raid.t -= dt) <= 0) { left.forEach(m => m.raid = null); this.raid = null; this.raidT = 150; } }
-    else if (this.sv.stage > 1 && this.t > 70 && !(this.boss && this.boss.awake > 0) && (this.raidT -= dt) <= 0) {
+    else if (this.sv.stage > 1 && this.t > 70 && !(this.boss && this.boss.awake > 0) && !this.busy() && (this.raidT -= dt) <= 0) {
       const n = pick(this.nests), ids = Object.keys(this.S.mobs).filter(k => MOBS[k].dmg && MOBS[k].ai !== 'lurk'), a = rnd(0, TAU), rival = this.mobs.some(m => m.ai === 'rival'); const N = 3 + Math.min(4, this.sv.stage >> 1) + (rival ? 1 : 0);
       for (let i = 0; i < N; i++) { const q = a + i * .16, m = this.mobFrom(pick(ids), n.x + Math.cos(q) * 640, n.y + Math.sin(q) * 640, { raid: n, elite: i === 0 && this.sv.stage > 2 }); m.look = { ...m.look, flag: 1 }; }
       this.raid = { nest: n, t: 75 }; this.say('raid', { x: n.x, y: n.y });
@@ -440,7 +445,7 @@ export class World {
     for (const h of this.hz) {
       const d = hyp(h.x - p.x, h.y - p.y);
       if (h.type === 'sting') { if (d < h.r + p.r * .8) this.damage(9 * this.M, h.x, h.y, { ward: 1 }); }
-      if (h.type === 'vent') { h.t = (h.t + dt) % 6; h.on = h.t > 3.8; if (h.on && d < h.r + p.r) { this.damage(20 * this.M * dt, h.x, h.y, { dot: 1, ward: 1 }); const q = d || 1; p.vx += (p.x - h.x) / q * 700 * dt; p.vy += (p.y - h.y) / q * 700 * dt; } if (h.on) for (const m of this.mobs) if (!m.boss && !m.adv && hyp(m.x - h.x, m.y - h.y) < h.r && !(m.vt > this.t)) { m.vt = this.t + .6; this.hurt(m, 14 * this.S.P, 0, 0, 0); } }
+      if (h.type === 'vent') { h.t = (h.t + dt) % 6; h.on = h.t > 3.8; if (h.on && d < h.r + p.r && !p.safe) { this.damage(20 * this.M * dt, h.x, h.y, { dot: 1, ward: 1 }); const q = d || 1; p.vx += (p.x - h.x) / q * 700 * dt; p.vy += (p.y - h.y) / q * 700 * dt; } if (h.on) for (const m of this.mobs) if (!m.boss && !m.adv && hyp(m.x - h.x, m.y - h.y) < h.r && !(m.vt > this.t)) { m.vt = this.t + .6; this.hurt(m, 14 * this.S.P, 0, 0, 0); } }
       if (h.type === 'cloud') { h.a += rnd(-.6, .6) * dt; if (hyp(h.x, h.y) > this.S.R * .85) h.a = Math.atan2(-h.y, -h.x); h.x += Math.cos(h.a) * 16 * dt; h.y += Math.sin(h.a) * 16 * dt; if (d < h.r * .85) this.damage(8 * this.M * dt, h.x, h.y, { dot: 1, ward: 1 }); }
       if (h.type === 'zap') { h.t = (h.t + dt) % 5; const on = h.t > 3.9; if (on && !h.on) { this.say('shock', { x: h.x, y: h.y, r: h.r + 45 }); if (d < h.r + 45 + p.r) this.damage(18 * this.M, h.x, h.y, { ward: 1 }); for (const m of this.mobs) if (!m.boss && !m.adv && hyp(m.x - h.x, m.y - h.y) < h.r + 45) this.hurt(m, 25 * this.S.P, 0, 0, 0, { stun: 1 }); } h.on = on; }
     }
@@ -460,7 +465,8 @@ export class World {
       else { A.list = A.list.filter(m => !m.dead); A.left = A.list.length; if (!A.list.length) { if (A.type === 'golden') { A.x = p.x; A.y = p.y - 40; } this.finish(A); } else if (A.type === 'golden') { A.x = A.list[0].x; A.y = A.list[0].y; } }
     }
   }
-  puzzleDone(A) { // harder waters and longer puzzles pay more
+  puzzleDone(A) { for (const q of this.seats ? [this.who(0), this.who(1)] : [this.p]) if (hyp(A.x - q.x, A.y - q.y) < PUZ_R + 60) q.inv = Math.max(q.inv, 2.5);   // time to swim off
+    // harder waters and longer puzzles pay more
     this.sv.puzzles = (this.sv.puzzles || 0) + 1; const s = this.sv.stage, v = (14 + 8 * s) * (s > 10 ? 1.5 : 1), was = this.sv.dna; this.give(v, A.x, A.y); this.grow(this.S.grow * .04);
     this.say('puzdone', { a: A, x: A.x, y: A.y, v: Math.round(this.sv.dna - was) }); for (let i = 0; i < 6; i++) this.addFood('dna', A.x, A.y, 2, rnd(50, 170));
   }

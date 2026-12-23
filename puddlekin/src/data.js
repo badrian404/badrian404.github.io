@@ -220,7 +220,7 @@ export const PUZZLES = {
   lights: { n: 'Lamp Lilies', d: 'Touching a lily flips it and both its neighbours. Light them all!', icon: '🧩' },
   pearls: { n: 'Pearl Push', d: 'Push every pearl into the nest with the same shape.', icon: '🧩' },
   pop: { n: 'Bubble Order', d: 'Shoot the bubbles, from the smallest to the biggest.', icon: '🧩' },
-  quiz: { n: 'The Wise Turtle', d: 'Read the question and swim into the right answer.', icon: '🧩' },
+  quiz: { n: 'The Wise Turtle', d: 'Swim into the right answer. Take your time: nothing can hurt you in the circle.', icon: '🧩' },
   chest: { n: 'Number Chest', d: 'Light up the pearls that make the number on the lid.', icon: '🧩' },
   order: { n: 'Number Bubbles', d: 'Shoot the numbers in order, smallest first. Careful: 1/2, 0.4 and 45%!', icon: '🧩' },
 };

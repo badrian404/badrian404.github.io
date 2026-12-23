@@ -21,6 +21,7 @@ export class Duo extends World {
   }
   other(i = this.cur) { return this.seats[1 - i]; }
   who(i) { return i === this.cur ? this.p : this.seats[i].p; }
+  busy() { return !!(this.solving(this.who(0)) || this.solving(this.who(1))); }
   up(i) { return !(this.who(i).down > 0); }
   near(x, y) { const a = this.up(0), b = this.up(1); if (a !== b) return a ? 0 : 1; const p = this.who(0), q = this.who(1); return hyp(p.x - x, p.y - y) <= hyp(q.x - x, q.y - y) ? 0 : 1; }
   say(kind, o = {}) { this.ev.push({ t: kind, pi: this.cur, ...o }); }
@@ -54,7 +55,7 @@ export class Duo extends World {
     const was = new Map(this.hz.map(h => [h, h.on])), drops = this.hz.filter(h => h.type === 'drop' && h.t <= dt); super.stepHazards(dt); this.use(1); if (!this.up(1)) return; const p = this.p;
     for (const h of this.hz) { const d = hyp(h.x - p.x, h.y - p.y);
       if (h.type === 'sting' && d < h.r + p.r * .8) this.damage(9 * this.M, h.x, h.y, { ward: 1 });
-      if (h.type === 'vent' && h.on && d < h.r + p.r) { this.damage(20 * this.M * dt, h.x, h.y, { dot: 1, ward: 1 }); p.vx += (p.x - h.x) / (d || 1) * 700 * dt; p.vy += (p.y - h.y) / (d || 1) * 700 * dt; }
+      if (h.type === 'vent' && h.on && d < h.r + p.r && !p.safe) { this.damage(20 * this.M * dt, h.x, h.y, { dot: 1, ward: 1 }); p.vx += (p.x - h.x) / (d || 1) * 700 * dt; p.vy += (p.y - h.y) / (d || 1) * 700 * dt; }
       if (h.type === 'cloud' && d < h.r * .85) this.damage(8 * this.M * dt, h.x, h.y, { dot: 1, ward: 1 });
       if (h.type === 'zap' && h.on && !was.get(h) && d < h.r + 45 + p.r) this.damage(18 * this.M, h.x, h.y, { ward: 1 }); }
     for (const h of drops) { const dx = p.x - h.x, dy = p.y - h.y, d = hyp(dx, dy) || 1; if (d < 230) { p.vx += dx / d * 520 * (1 - d / 260); p.vy += dy / d * 520 * (1 - d / 260); } }

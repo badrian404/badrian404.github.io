@@ -51,7 +51,7 @@ export function stepPuzzle(w, A, dt, R) {
   if (A.type === 'pop' || A.type === 'order') { for (const q of A.items) { q.x = q.x0 + Math.sin(w.t * .8 + q.i * 2) * 12; q.y = q.y0 + Math.cos(w.t * .7 + q.i * 3) * 12; } }
   if (A.type === 'chest') { const q = touch(33); if (q) { q.on ^= 1; q.lit = .4; w.say('note', { i: q.v % 4, x: q.x, y: q.y }); if (chestNow(A) === A.goal) { if (++A.round >= A.need) good(); else { w.say('puzok', { x: A.x, y: A.y }); newChest(A, R); A.lock = .8; A.items.forEach(q => q.in = 1); } } } }
   if (A.type === 'quiz') {
-    if (!A.q) { ask(A, w, R); A.lock = 1.6; }   // time to see the question before an answer counts
+    if (!A.q) { ask(A, w, R); A.lock = 2.2; }   // time to see the question before an answer counts
     if (A.reveal > 0) { touch(); if ((A.reveal -= dt) <= 0) { ask(A, w, R); A.items.forEach(q => q.in = 1); } return; }
     const q = touch(36); if (q) { if (q.ok) { if (++A.round >= A.need) good(); else { w.say('puzok', { x: q.x, y: q.y }); A.lock = .8; ask(A, w, R); A.items.forEach(q => q.in = 1); } } else { bad(); A.reveal = 5; } }   // wrong: show how it is done, then ask something else
   }
