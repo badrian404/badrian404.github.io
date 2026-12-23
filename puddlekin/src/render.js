@@ -4,7 +4,7 @@ import { WEAPONS, ADV } from './data.js';
 import { creature, glow, hsl } from './draw.js';
 const cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
 export const view = { w: 0, h: 0, d: 1, z: 1, x: 0, y: 0, shake: 0, intro: 0 };
-let bg, bgKey, parts = [], floats = [], fx = [], rockC = new Map(), dark = document.createElement('canvas'), slowT = 0, frame = 0;
+let flow = [], bg, bgKey, parts = [], floats = [], fx = [], rockC = new Map(), dark = document.createElement('canvas'), slowT = 0, frame = 0;
 export function resize() { view.w = innerWidth; view.h = innerHeight; view.d = Math.min(devicePixelRatio || 1, view.lowres ? 1 : 2); cv.width = view.w * view.d; cv.height = view.h * view.d; bgKey = ''; }
 const line = (w, c) => { g.lineWidth = w; g.strokeStyle = c; g.lineCap = 'round'; };
 const dot = (x, y, r, c) => { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.fillStyle = c; g.fill(); };
@@ -40,7 +40,7 @@ const on = (x, y, r) => Math.abs(x - view.x) < view.vw + r && Math.abs(y - view.
 export function spark(x, y, n, col, sp = 120, r = 4, life = .6) { for (let i = 0; i < n && parts.length < 240; i++) { const a = Math.random() * TAU, v = sp * (.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: r * (.5 + Math.random()), col, t: life * (.6 + Math.random() * .6), T: life }); } }
 export function float(x, y, s, col, size = 16) { if (floats.length > 26) floats.shift(); floats.push({ x, y, s, col, size, t: .9 }); }
 export const effect = (k, o) => fx.push({ k, t: 0, ...o });
-export const clearFx = () => { parts = []; floats = []; fx = []; };
+export const clearFx = () => { flow = []; parts = []; floats = []; fx = []; };
 
 export function onEvent(e, w) {
   switch (e.t) {
@@ -60,6 +60,8 @@ export function onEvent(e, w) {
     case 'puff': spark(e.x, e.y, 14, '#ffe27a', 200, 5, .5); break;
     case 'ouch': spark(e.x, e.y, 10, '#ff9ab0', 170, 5, .5); view.shake = Math.max(view.shake, 6); view.hurt = .5; break;
     case 'die': spark(e.x, e.y, 34, '#cfeefa', 260, 7, 1); break;
+    case 'machoff': effect('pop', { x: e.x, y: e.y, r: 70, col: '#ffe27a' }); spark(e.x, e.y, 16, '#ffe27a', 190, 4, .6); float(e.x, e.y - 24, 'Off!', '#ffe27a', 20); break;
+    case 'press': effect('pop', { x: e.x, y: e.y, r: 110, col: '#e8d2a8' }); if (on(e.x, e.y, 0)) view.shake = Math.max(view.shake, 4); break;
     case 'tink': spark(e.x, e.y, 3, e.col, 80, 3, .3); break;
     case 'alert': float(e.x, e.y, '!', '#ff6b6b', 26); break;
     case 'hatch': case 'nest': case 'nestup': effect('pop', { x: e.x, y: e.y, r: 130, col: '#ffe9a8' }); spark(e.x, e.y, 24, '#ffe27a', 200, 5, .9); break;
@@ -72,6 +74,26 @@ export function onEvent(e, w) {
   }
 }
 
+// streaks that ride the current, so you can see where the water goes
+function currents(w, dt) {
+  const N = view.lowres ? 60 : 110, vw = view.vw + 60, vh = view.vh + 60;
+  for (let k = 0; flow.length < N && k < 24; k++) { const x = view.x + (Math.random() * 2 - 1) * vw, y = view.y + (Math.random() * 2 - 1) * vh; if (hyp(x, y) > w.S.R - 10) continue; const f = w.flowAt(x, y), v = hyp(f.x, f.y); if (v < 16) continue; flow.push({ x, y, t: 0, T: .9 + Math.random() * 1.1, p: [x, y] }); }
+  g.lineCap = 'round'; g.strokeStyle = w.S.pal[2] === '#ff7ad9' ? '#ffc4ee' : '#e2f8ff';
+  for (const s of flow) { s.t += dt; const f = w.flowAt(s.x, s.y), v = hyp(f.x, f.y), k = 1.9; s.x += f.x * k * dt; s.y += f.y * k * dt; if (dt) { s.p.push(s.x, s.y); if (s.p.length > 26) s.p.splice(0, 2); } if (v < 9 || Math.abs(s.x - view.x) > vw * 1.2 || Math.abs(s.y - view.y) > vh * 1.2) s.t = 99; const q = s.t / s.T; if (q >= 1 || s.p.length < 6) continue; g.globalAlpha = Math.sin(q * Math.PI) * Math.min(.5, .12 + v / 330); g.lineWidth = 2 + Math.min(3, v / 60); g.beginPath(); g.moveTo(s.p[0], s.p[1]); for (let i = 2; i < s.p.length; i += 2) g.lineTo(s.p[i], s.p[i + 1]); g.stroke(); }
+  g.globalAlpha = 1; flow = flow.filter(s => s.t < s.T);
+}
+const BR = { d: '#5a3a18', m: '#c98f3d', l: '#f3cf7c', w: '#8a5a33', wl: '#b98450', s: '#6b7488', sl: '#aab4c8', sd: '#3a4152' };
+const capsule = (x1, y1, x2, y2, r, c, o) => { line(r * 2, o); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); line(r * 2 - 6, c); g.stroke(); };
+function cog(x, y, r, a, n, c, o) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); for (let i = 0; i < n; i++) { const b = i / n * TAU, h = TAU / n; g.lineTo(Math.cos(b) * r, Math.sin(b) * r); g.lineTo(Math.cos(b + h * .12) * (r + 15), Math.sin(b + h * .12) * (r + 15)); g.lineTo(Math.cos(b + h * .42) * (r + 15), Math.sin(b + h * .42) * (r + 15)); g.lineTo(Math.cos(b + h * .54) * r, Math.sin(b + h * .54) * r); } g.closePath(); g.lineJoin = 'round'; line(7, o); g.stroke(); g.fillStyle = c; g.fill(); line(4, o); g.beginPath(); g.arc(0, 0, r * .72, 0, TAU); g.stroke(); for (let i = 0; i < 5; i++) { const b = i / 5 * TAU; dot(Math.cos(b) * r * .5, Math.sin(b) * r * .5, r * .13, o); } g.restore(); }
+function machineDraw(m, t) {
+  const c = Math.cos(m.a), s = Math.sin(m.a), on = m.off <= 0;
+  if (m.kind === 'wheel') { line(5, BR.d); g.beginPath(); g.arc(m.x, m.y, 74, 0, TAU); g.stroke(); for (const p of m.parts) { if (p.r > 20) continue; capsule(p.x1, p.y1, p.x2, p.y2, 6, BR.m, BR.d); const a = Math.atan2(p.y2 - p.y1, p.x2 - p.x1); g.save(); g.translate(p.x2, p.y2); g.rotate(a); g.beginPath(); g.roundRect(-34, -11, 44, 22, 6); line(5, '#4a2e17'); g.stroke(); g.fillStyle = BR.w; g.fill(); g.fillStyle = BR.wl; g.fillRect(-29, -7, 34, 4); g.fillRect(-29, 1, 34, 4); g.restore(); } dot(m.x, m.y, 29, BR.d); dot(m.x, m.y, 25, BR.m); }
+  if (m.kind === 'screw') { g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.beginPath(); g.moveTo(-60, -26); g.lineTo(-44, -36); g.lineTo(52, -36); g.lineTo(82, -46); g.lineTo(82, 46); g.lineTo(52, 36); g.lineTo(-44, 36); g.lineTo(-60, 26); g.closePath(); line(7, BR.d); g.lineJoin = 'round'; g.stroke(); g.fillStyle = BR.m; g.fill(); g.save(); g.clip(); g.fillStyle = '#123247'; g.fillRect(-40, -25, 90, 50); for (let i = -2; i < 5; i++) { const x = -44 + i * 26 + (m.ph * 38 % 26); line(9, BR.l); g.beginPath(); g.moveTo(x, -27); g.quadraticCurveTo(x + 22, 0, x + 6, 27); g.stroke(); } g.restore(); line(4, BR.d); g.strokeRect(-40, -25, 90, 50); g.fillStyle = BR.l; g.fillRect(-42, -33, 92, 4); g.beginPath(); g.ellipse(80, 0, 9, 40, 0, 0, TAU); g.fillStyle = '#0b2233'; g.fill(); if (m.v > .1) for (let i = 0; i < 9; i++) { const q = (t * 1.1 + i / 9) % 1, z = 6 + (i * 7 % 9); g.globalAlpha = (1 - q) * .8 * m.v; g.drawImage(BUB(), 90 + q * 360 - z, Math.sin(i * 2.7) * (26 + q * 34) - z, z * 2, z * 2); } g.globalAlpha = 1; capsule(-60, 0, -74, 0, 7, BR.m, BR.d); g.restore(); }
+  if (m.kind === 'lever') { const p = m.parts[0]; if (!p) return; line(3, 'rgba(255,240,190,.18)'); g.setLineDash([10, 12]); g.beginPath(); g.arc(m.x, m.y, 140, m.a - 1.15, m.a + 1.15); g.stroke(); g.setLineDash([]); capsule(p.x1, p.y1, p.x2, p.y2, 12, BR.w, '#4a2e17'); line(4, BR.wl); g.beginPath(); g.moveTo(p.x1, p.y1 - 3); g.lineTo(p.x2, p.y2 - 3); g.stroke(); dot(p.x1, p.y1, 15, BR.d); dot(p.x1, p.y1, 11, BR.m); dot(p.x2, p.y2, 30, BR.sd); dot(p.x2, p.y2, 26, BR.s); dot(p.x2 - 8, p.y2 - 9, 9, BR.sl); for (const k of [-1, 1]) { dot(p.x2 + k * 8, p.y2 + 1, 5.5, '#fff'); dot(p.x2 + k * 8, p.y2 + 1, 3, '#222b3d'); } dot(m.x, m.y, 28, BR.d); dot(m.x, m.y, 24, BR.m); }
+  if (m.kind === 'press') { for (const k of [-1, 1]) { const ox = -s * 74 * k, oy = c * 74 * k; line(12, BR.d); g.beginPath(); g.moveTo(m.x + ox - c * 160, m.y + oy - s * 160); g.lineTo(m.x + ox + c * 160, m.y + oy + s * 160); g.stroke(); line(6, BR.m); g.stroke(); } const j = m.shake ? 2.6 : 0; if (m.shake) { g.globalAlpha = .1 + .1 * Math.sin(t * 30); g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.fillStyle = '#ff5a5a'; g.fillRect(-100, -66, 200, 132); g.restore(); g.globalAlpha = 1; } for (const k of [1, -1]) { g.save(); g.translate(m.x + (Math.random() - .5) * j * 2, m.y + (Math.random() - .5) * j * 2); g.rotate(m.a + (k < 0 ? Math.PI : 0)); g.translate(m.gap + 27, 0); capsule(26, 0, 150 - m.gap, 0, 9, BR.sl, BR.sd); g.beginPath(); g.roundRect(-27, -75, 54, 150, 12); line(6, BR.sd); g.stroke(); g.fillStyle = BR.s; g.fill(); g.fillStyle = BR.sl; g.fillRect(6, -66, 13, 132); g.save(); g.beginPath(); g.rect(-27, -72, 15, 144); g.clip(); g.fillStyle = '#ffd75e'; g.fillRect(-27, -75, 15, 150); g.fillStyle = '#3a3320'; for (let i = -5; i < 6; i++) { g.beginPath(); g.moveTo(-27, i * 26); g.lineTo(-12, i * 26 - 13); g.lineTo(-12, i * 26); g.lineTo(-27, i * 26 + 13); g.fill(); } g.restore(); g.restore(); } line(9, BR.d); g.beginPath(); g.moveTo(m.x - s * 74, m.y + c * 74); g.lineTo(m.bulb.x, m.bulb.y); g.stroke(); }
+  if (m.kind === 'gears') { const a = m.ph * .9 * m.dir; cog(m.big.x, m.big.y, 60, a, 12, BR.m, BR.d); cog(m.small.x, m.small.y, 40, -a * 1.5 + .2, 8, BR.sl, BR.sd); dot(m.small.x, m.small.y, 10, BR.sd); }
+  const b = m.bulb, r = m.kind === 'screw' || m.kind === 'press' ? 15 : 14; if (on) glow(g, b.x, b.y, r * 3, '#ff6b4a', .55 + .25 * Math.sin(t * 4)); dot(b.x, b.y, r + 3, '#33210f'); dot(b.x, b.y, r, on ? '#ff6b4a' : '#4f5a55'); dot(b.x - r * .3, b.y - r * .35, r * .3, on ? '#ffe3d6' : '#8b9791'); if (!on) { line(5, '#8df097'); g.beginPath(); g.arc(b.x, b.y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * m.off / 12); g.stroke(); }
+}
 function nestDraw(n, t, w) {
   const up = n.down <= 0; if (!on(n.x, n.y, n.r)) return;
   g.save(); g.translate(n.x, n.y);
@@ -158,6 +180,7 @@ export function draw(w, dt, ui) {
   line(26, S.pal[2] + '55'); g.beginPath(); g.arc(0, 0, S.R + 8, 0, TAU); g.stroke(); line(7, S.pal[2] + 'cc'); g.beginPath(); g.arc(0, 0, S.R, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, S.R, 0, TAU); g.rect(view.x + view.vw + 99, view.y - view.vh - 99, -view.vw * 2 - 198, view.vh * 2 + 198); g.fillStyle = 'rgba(2,10,24,.55)'; g.fill('evenodd');
   for (const k of w.kelp) kelpDraw(k, t, false);
   for (const o of w.rocks) if (on(o.x, o.y, o.r * 1.4)) { const s = o.r * 1.35; g.drawImage(rock(o, S), o.x - s, o.y - s, s * 2, s * 2); }
+  currents(w, dt); for (const m of w.mach) if (on(m.x, m.y, m.reach + 60)) machineDraw(m, t);
   hazards(w, t, false); for (const n of w.nests) nestDraw(n, t, w); for (const A of w.adv) advDraw(A, t, w);
   if (w.portal) { const P = w.portal; glow(g, P.x, P.y, 210, '#9ff5ff', .8); for (let i = 0; i < 5; i++) { line(8 - i, hsl(180 + i * 22, 90, 80, .8)); g.beginPath(); for (let j = 0; j < 26; j++) { const a = j * .16 + t * (2.4 - i * .3) + i * 1.25, r = 20 + j * 3; g.lineTo(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r); } g.stroke(); } }
   const eats = ui.eats; for (const f of w.food) if (on(f.x, f.y, 30)) foodDraw(f, t, eats);
@@ -189,7 +212,7 @@ function aimLine(w, A, t) {
 function darkness(w, t) {
   const S = w.S, s = .25, W = Math.ceil(view.w * s), H = Math.ceil(view.h * s); if (dark.width !== W || dark.height !== H) { dark.width = W; dark.height = H; } const q = dark.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); q.fillStyle = `rgba(3,5,20,${.9 * S.dark})`; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a = 1) => { const X = ((x - view.x) * view.z + view.w / 2) * s, Y = ((y - view.y) * view.z + view.h / 2) * s, R = r * view.z * s; if (X < -R || Y < -R || X > W + R || Y > H + R) return; const G = q.createRadialGradient(X, Y, 0, X, Y, R); G.addColorStop(0, `rgba(0,0,0,${a})`); G.addColorStop(.5, `rgba(0,0,0,${a * .75})`); G.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = G; q.fillRect(X - R, Y - R, R * 2, R * 2); };
-  hole(w.p.x, w.p.y, 290 + w.st.light); for (const n of w.nests) hole(n.x, n.y, n.r * 1.5); for (const f of w.food) if (f.k === 'dna') hole(f.x, f.y, 46, .8); for (const s of w.shots) hole(s.x, s.y, 75, .8); for (const m of w.mobs) if (m.boss) hole(m.x, m.y, m.r * 3); else if (m.look && m.look.parts.head === 'lure') hole(m.x, m.y, 120, .9); else if (m.dmg) hole(m.x, m.y, 46, .45); for (const h of w.hz) if (h.on) hole(h.x, h.y, 170); for (const A of w.adv) hole(A.x, A.y, 170, .9); if (w.portal) hole(w.portal.x, w.portal.y, 330);
+  hole(w.p.x, w.p.y, 290 + w.st.light); for (const n of w.nests) hole(n.x, n.y, n.r * 1.5); for (const f of w.food) if (f.k === 'dna') hole(f.x, f.y, 46, .8); for (const s of w.shots) hole(s.x, s.y, 75, .8); for (const m of w.mobs) if (m.boss) hole(m.x, m.y, m.r * 3); else if (m.look && m.look.parts.head === 'lure') hole(m.x, m.y, 120, .9); else if (m.dmg) hole(m.x, m.y, 46, .45); for (const h of w.hz) if (h.on) hole(h.x, h.y, 170); for (const m of w.mach) { hole(m.x, m.y, m.reach * 1.25, .7); hole(m.bulb.x, m.bulb.y, 80); } for (const A of w.adv) hole(A.x, A.y, 170, .9); if (w.portal) hole(w.portal.x, w.portal.y, 330);
   g.save(); g.setTransform(view.d, 0, 0, view.d, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(dark, 0, 0, view.w, view.h); g.restore();
 }
 function markers(w, t, ui) {

@@ -1,6 +1,7 @@
 import css from './style.js';
 import { World, newSave, partCost, levelCost, traitCost, TAU, hyp, clamp, spine } from './sim.js';
 import { DIETS, PARTS, WEAPONS, TRAITS, STAGES, ADV, ROLES, MOBS, slotsFor, slotType, fitOf, fits, maxLv, segCap, BODY_COST, LAND, stageInfo } from './data.js';
+import { MACHINES } from './water.js';
 import { creature, partIcon, slotPos, hsl } from './draw.js';
 import { view, resize, draw, drawMenu, onEvent, effect, clearFx } from './render.js';
 import { pad, poll, menu, key, rumble, refocus } from './pad.js';
@@ -117,6 +118,7 @@ function events() {
     if (e.t === 'grown') toast('Fully grown!', `Now you are big enough to fight ${w.boss ? w.boss.n : 'anything'}. Follow the 👑`, 4.5);
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
     if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); toastQ.unshift({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}, or grow a different mouth.`, t: 3.8 }); }
+    if (e.t === 'machine') { const T = w.sv.tips ||= {}; if (!T[e.kind]) { T[e.kind] = 1; toast(MACHINES[e.kind].n, MACHINES[e.kind].d + (T.lamp ? '' : ' Shoot its red lamp to stop it for a while.'), 5); T.lamp = 1; } }
     if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
     if (e.t === 'advdone') toast('Adventure complete!', '', 2);
     if (e.t === 'part') { toast(`New part: ${PARTS[e.id].n}`, PARTS[e.id].d + ' Add it at your nest.', 4); }
@@ -250,6 +252,7 @@ function frame(now) {
       const k = (a, b) => (keys[a] || keys[b] ? 1 : 0); let mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); if (joy.on) { mx = joy.x; my = joy.y; } else if (pad.on && (pad.mx || pad.my)) { mx = pad.mx; my = pad.my; }
       acc = Math.min(acc + dt, .06);
       while (acc >= 1 / 60) { acc -= 1 / 60; const rapid = opt.auto && aim.on && act.hold; w.step(1 / 60, { mx, my, ax: aim.x, ay: aim.y, hold: act.hold && !opt.auto, fire: act.fire && !(opt.auto && !act.auto && aim.moved && !pad.on) || rapid && w.p.cd <= 0, auto: act.auto, dash: act.dash }); act.fire = act.dash = act.auto = false; }
+      if (w.p.flow > 38 && !w.sv.tips?.flow && w.sv.stage > 1 && toastT <= .1 && !toastQ.length) { (w.sv.tips ||= {}).flow = 1; toast('You are in a current!', 'Ride it to go faster, or swim across it to get out. Food and enemies drift too.', 4.5); }
       events(); hudStep(); hintStep(dt); toastStep(dt); setMood(w.sv.stage, !!(w.boss && w.boss.awake > 0 && w.sv.growth >= 1)); if ((saveT += dt) > 12) { saveT = 0; save(); }
     }
     draw(w, panel ? 0 : dt, rui);
