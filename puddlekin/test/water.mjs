@@ -4,10 +4,10 @@ import { STAGES } from '../src/data.js';
 import { machineFlow } from '../src/water.js';
 const idle = {}, out = []; const ok = (n, v, x = '') => { out.push(v); console.log(v ? 'ok  ' : 'FAIL', n, x); };
 const make = (st, seed = 3) => { seedRandom(seed); const sv = newSave('T', 'omni'); sv.stage = st; const w = new World(sv); w.kin = []; w.mobs = w.mobs.filter(m => m.boss); w.spawnMob = () => {}; w.rocks = []; w.hz = []; w.kelp = []; w.raidT = 1e9; w.S.rain = 0; return w; };
-for (let st = 1; st <= 10; st++) { // drift distance when doing nothing
+for (let st = 1; st <= 16; st++) { // drift distance when doing nothing
   const w = make(st); w.mach = []; const l = w.flow.loops[0].pts.find(q => hyp(q[0], q[1]) > 420 && hyp(q[0] - w.boss.x, q[1] - w.boss.y) > 700); w.p.x = l[0]; w.p.y = l[1]; const x = w.p.x, y = w.p.y; const f = w.flowAt(x, y), v = hyp(f.x, f.y); for (let i = 0; i < 60; i++) w.step(1 / 60, idle); ok(`water ${st} drifts`, hyp(w.p.x - x, w.p.y - y) > 20, `${v.toFixed(0)}/s, moved ${hyp(w.p.x - x, w.p.y - y).toFixed(0)}, you swim ${w.st.speed.toFixed(0)}/s`);
 }
-for (let st = 1; st <= 10; st++) { let n = 0; for (let s = 1; s <= 20; s++) n += make(st, s).mach.length; ok(`water ${st} machines placed`, n === 20 * (STAGES[st - 1].mach || []).length, (n / 20) + ' of ' + (STAGES[st - 1].mach || []).length); }
+for (let st = 1; st <= 16; st++) { let n = 0; for (let s = 1; s <= 20; s++) n += make(st, s).mach.length; ok(`water ${st} machines placed`, n === 20 * (STAGES[st - 1].mach || []).length, (n / 20) + ' of ' + (STAGES[st - 1].mach || []).length); }
 const get = (st, k) => { for (let s = 1; s < 40; s++) { const w = make(st, s), m = w.mach.find(m => m.kind === k); if (m) { w.mach = [m]; w.mobs = []; w.boss = null; return [w, m]; } } };
 { const [w, m] = get(6, 'press'); w.p.x = m.x; w.p.y = m.y; m.ph = 2; w.p.inv = 0; const hp = w.p.hp; for (let i = 0; i < 90; i++) w.step(1 / 60, idle); ok('squasher hurts and pops you out', w.p.hp < hp * .97 || w.p.hp < hp, `hp ${hp} → ${w.p.hp.toFixed(0)}, now ${hyp(w.p.x - m.x, w.p.y - m.y).toFixed(0)} away`); }
 { const [w, m] = get(7, 'gears'); w.p.x = m.big.x; w.p.y = m.big.y + 80; w.p.inv = 0; const hp = w.p.hp; for (let i = 0; i < 20; i++) w.step(1 / 60, { mx: 0, my: -1 }); ok('gears hurt', w.p.hp < hp); const e = w.mobFrom('nipper', m.big.x + 70, m.big.y); const h0 = e.hp; for (let i = 0; i < 30; i++) w.step(1 / 60, idle); ok('gears hurt enemies too', e.hp < h0 || e.dead); }
