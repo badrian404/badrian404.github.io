@@ -2,7 +2,7 @@
 import { hyp, clamp, TAU, spine, angDiff, crumbs, CRUMBLE } from './sim.js';
 import { WEAPONS, ADV, WORLDS, worldOf, weakIcon } from './data.js';
 import { nestArt } from './nestart.js';
-import { NOTES, PUZ_R } from './puzzles.js';
+import { NOTES, PUZ_R, chestNow } from './puzzles.js';
 import { MACHINES, MACHINE_HP, breaks } from './water.js';
 import { creature, glow, hsl } from './draw.js';
 const cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
@@ -138,6 +138,10 @@ let lookNow = null;
 // ---- puzzles
 function shape(k, r) { g.beginPath(); if (k === 0) { g.arc(0, 0, r, .7, TAU - .7); g.quadraticCurveTo(r * .1, 0, r * Math.cos(.7), r * Math.sin(.7)); } else if (k === 1) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, q = i % 2 ? r * .48 : r * 1.1; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } else if (k === 2) { g.moveTo(0, r); g.bezierCurveTo(-r * 1.6, -r * .1, -r * .8, -r * 1.25, 0, -r * .5); g.bezierCurveTo(r * .8, -r * 1.25, r * 1.6, -r * .1, 0, r); } else { g.moveTo(0, -r * 1.15); g.bezierCurveTo(r * .3, -r * .5, r * .85, 0, r * .8, r * .4); g.arc(0, r * .3, r * .8, .12, Math.PI - .12); g.bezierCurveTo(-r * .85, 0, -r * .3, -r * .5, 0, -r * 1.15); } g.closePath(); }
 function label(s, x, y, size, col = '#fff', max = 9e9) { g.font = `700 ${size}px Fredoka`; g.textAlign = 'center'; g.textBaseline = 'middle'; const words = String(s).split(' '), rows = ['']; for (const v of words) { const q = rows.at(-1) + (rows.at(-1) ? ' ' : '') + v; if (g.measureText(q).width > max && rows.at(-1)) rows.push(v); else rows[rows.length - 1] = q; } rows.forEach((r, i) => { const Y = y + (i - (rows.length - 1) / 2) * size * 1.15; line(4, '#04182bcc'); g.lineJoin = 'round'; g.strokeText(r, x, Y); g.fillStyle = col; g.fillText(r, x, Y); }); g.textBaseline = 'alphabetic'; return rows.length; }
+function quizTop(A) { // drawn over the swimmers, so the question always stays readable
+  if (!on(A.x, A.y, 320)) return; const r = A.reveal > 0; for (let i = 0; i < A.need; i++) dot(A.x + (i - (A.need - 1) / 2) * 18, A.y - 98, 6, i < A.round ? '#8df097' : 'rgba(255,255,255,.35)');
+  for (const q of A.items) { const w = 98; g.globalAlpha = r && !q.ok ? .35 : .93; g.beginPath(); g.roundRect(q.x - w / 2, q.y - 27, w, 54, 18); line(5, '#3a2a55'); g.stroke(); g.fillStyle = r && q.ok ? '#3fae5a' : A.lock > 0 ? '#75699f' : '#8f7bff'; g.fill(); label(q.s, q.x, q.y, String(q.s).length > 7 ? 14 : 24, '#fff', 92); } g.globalAlpha = 1;
+}
 function puzzleDraw(A, t) {
   if (!on(A.x, A.y, 260)) return; const fade = A.done ? Math.max(0, 1 - A.t * .8) : 1; if (fade <= 0) return; g.save(); g.globalAlpha = fade;
   const G = g.createRadialGradient(A.x, A.y, 60, A.x, A.y, PUZ_R); G.addColorStop(0, 'rgba(180,150,255,.07)'); G.addColorStop(1, 'rgba(180,150,255,.2)'); g.fillStyle = G; g.beginPath(); g.arc(A.x, A.y, PUZ_R, 0, TAU); g.fill(); line(4, A.bad > 0 ? '#ff6b6b' : A.done ? '#8df097' : 'rgba(214,196,255,.75)'); g.setLineDash([16, 12]); g.lineDashOffset = -t * 14; g.stroke(); g.setLineDash([]);
@@ -145,7 +149,9 @@ function puzzleDraw(A, t) {
   if (A.type === 'lights') { A.items.forEach((q, i) => { const n = A.items[(i + 1) % 5]; line(4, 'rgba(190,240,200,.35)'); g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(n.x, n.y); g.stroke(); }); for (const q of A.items) { if (q.on) glow(g, q.x, q.y, 100, '#ffe98a', .95); g.save(); g.translate(q.x, q.y); g.rotate(Math.sin(t + q.i) * .08); dot(0, 4, 36, '#1f5a3e'); for (let k = 0; k < 7; k++) { g.save(); g.rotate(k / 7 * TAU); g.beginPath(); g.ellipse(19, 0, 15, 9, 0, 0, TAU); g.fillStyle = q.on ? '#fff3b8' : '#6d7fa6'; g.fill(); line(2.5, q.on ? '#d99a2b' : '#33415f'); g.stroke(); g.restore(); } dot(0, 0, 11, q.on ? '#ffc83a' : '#33415f'); g.restore(); } label(A.items.filter(q => q.on).length + ' / 5', A.x, A.y - 184, 24, '#fff3b8'); }
   if (A.type === 'pearls') { for (const q of A.items) { const c = NOTES[q.s]; dot(q.x, q.y, 35, '#4a3a2a'); dot(q.x, q.y, 30, q.on ? c : '#241c30'); line(5, c); g.beginPath(); g.arc(q.x, q.y, 33, 0, TAU); g.stroke(); g.save(); g.translate(q.x, q.y); g.fillStyle = c; shape(q.s, 13); g.fill(); g.restore(); } for (const b of A.balls) { const c = NOTES[b.s]; dot(b.x, b.y, b.r + 2, '#8f7aa8'); const P = g.createRadialGradient(b.x - 7, b.y - 8, 2, b.x, b.y, b.r); P.addColorStop(0, '#fff'); P.addColorStop(.6, '#fbe9f6'); P.addColorStop(1, '#cdb6d8'); dot(b.x, b.y, b.r, P); g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(b.a) * .5); g.fillStyle = c; shape(b.s, 11); line(2.5, '#5a3a66'); g.stroke(); g.fill(); g.restore(); } }
   if (A.type === 'pop') { for (const q of A.items) if (!q.gone) { g.drawImage(BUB(), q.x - q.r * 1.12, q.y - q.r * 1.12, q.r * 2.24, q.r * 2.24); dot(q.x, q.y, q.r * .86, 'rgba(143,211,255,.28)'); g.save(); g.translate(q.x, q.y + q.r * .1); const e = q.r * .2; for (const s of [-1, 1]) { dot(s * e * 1.4, -e * .5, e, '#fff'); dot(s * e * 1.4, -e * .4, e * .6, '#2b2347'); } line(Math.max(1.5, q.r * .07), '#2b2347'); g.beginPath(); g.arc(0, e * .8, e * .8, .2, Math.PI - .2); g.stroke(); g.restore(); } label('small → big', A.x, A.y - 178, 20, '#dff6ff'); }
-  if (A.type === 'quiz') { creature(g, A.e ||= { x: A.x, y: A.y - 30, a: Math.PI / 2, seed: 5 }, A.look ||= { hue: 140, segs: 2, parts: { back0: 'shell', side0: 'flippers', side1: 'flippers' } }, 36, t * .5); if (A.q && !A.done) { label(A.q, A.x, A.y - 128, 21, '#fff', 340); for (const q of A.items) { const w = 104; g.beginPath(); g.roundRect(q.x - w / 2, q.y - 28, w, 56, 18); line(5, '#3a2a55'); g.stroke(); g.fillStyle = A.lock > 0 && q.in ? '#cbb8ff' : '#8f7bff'; g.fill(); label(q.s, q.x, q.y, String(q.s).length > 6 ? 14 : 25, '#fff', 96); } for (let i = 0; i < A.need; i++) dot(A.x + (i - (A.need - 1) / 2) * 18, A.y - 172, 6, i < A.round ? '#8df097' : 'rgba(255,255,255,.35)'); } else if (A.done) label('Well done!', A.x, A.y - 120, 24, '#8df097'); }
+  if (A.type === 'order') { for (const q of A.items) if (!q.gone) { g.drawImage(BUB(), q.x - q.r * 1.12, q.y - q.r * 1.12, q.r * 2.24, q.r * 2.24); dot(q.x, q.y, q.r * .88, 'rgba(60,40,120,.55)'); label(q.s, q.x, q.y, 23, '#fff'); } }
+  if (A.type === 'chest') { const v = chestNow(A); for (const q of A.items) { if (q.on) glow(g, q.x, q.y, 90, '#ffe98a', .9); dot(q.x, q.y, 34, '#8f7aa8'); dot(q.x, q.y, 30, q.on ? '#ffd75e' : '#fbe9f6'); g.font = '700 27px Fredoka'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3a2a55'; g.fillText(q.v, q.x, q.y + 1); } g.beginPath(); g.roundRect(A.x - 62, A.y - 44, 124, 88, 20); line(6, '#4a2c12'); g.stroke(); g.fillStyle = '#b5702f'; g.fill(); g.fillStyle = '#ffd75e'; g.fillRect(A.x - 62, A.y + 4, 124, 7); label((A.mul ? '× ' : '+ ') + A.goal, A.x, A.y - 18, 32, '#fff'); label(v ? 'now ' + v : A.mul ? 'multiply' : 'add', A.x, A.y + 27, 18, v > A.goal ? '#ffb3b3' : '#fff3b8'); for (let i = 0; i < A.need; i++) dot(A.x + (i - (A.need - 1) / 2) * 18, A.y - 58, 6, i < A.round || A.done ? '#8df097' : 'rgba(255,255,255,.35)'); }
+  if (A.type === 'quiz') { creature(g, A.e ||= { x: A.x, y: A.y - 10, a: Math.PI / 2, seed: 5 }, A.look ||= { hue: 140, segs: 2, parts: { back0: 'shell', side0: 'flippers', side1: 'flippers' } }, 34, t * .5); if (A.done) label('Well done!', A.x, A.y - 120, 24, '#8df097'); }
   g.restore(); g.textBaseline = 'alphabetic';
 }
 function advDraw(A, t, w) {
@@ -222,8 +228,10 @@ export function draw(w, dt, ui) {
   const S = w.S, p = w.p, t = w.t, st = w.st, dt1 = shared ? dt : 0; frame++;
   view.intro = Math.max(0, view.intro - dt / 2.2);
   const base = Math.sqrt(view.w * view.h) / (700 * (1 + st.see) * WORLDS[worldOf(w.sv.stage)].zoom), zi = view.intro ** 2 * (3 - 2 * view.intro), bz = w.boss && w.boss.awake > 0 && w.sv.growth >= 1 ? .84 : 1; view.bz = (view.bz || 1) + (bz - (view.bz || 1)) * Math.min(1, dt * 2);
-  view.z = base * view.bz * (1 + zi * 2.4); view.vw = view.w / 2 / view.z; view.vh = view.h / 2 / view.z;
-  const lx = p.x + p.vx * .22, ly = p.y + p.vy * .22, k = Math.min(1, dt * 6); if (hyp(lx - view.x, ly - view.y) > 900) { view.x = p.x; view.y = p.y; } view.x += (lx - view.x) * k; view.y += (ly - view.y) * k;
+  // near a puzzle the camera leans towards it and, on small screens, steps back until all of it fits
+  const pz = w.adv.find(A => A.puzzle && !A.done && hyp(A.x - p.x, A.y - p.y) < PUZ_R + 110); view.pz = clamp((view.pz || 0) + (pz ? dt : -dt) * 1.6, 0, 1); if (pz) view.pa = pz; const pe = view.pz * view.pz * (3 - 2 * view.pz);
+  view.z = base * view.bz * (1 + zi * 2.4); view.z += (Math.min(view.z, view.w / 2 / 240, (view.h / 2 - 40) / 255) - view.z) * pe; view.vw = view.w / 2 / view.z; view.vh = view.h / 2 / view.z;
+  const pa = view.pa || p, lean = pe * .62, lx = p.x + p.vx * .22 * (1 - pe) + (pa.x - p.x) * lean, ly = p.y + p.vy * .22 * (1 - pe) + (pa.y - p.y) * lean - 38 / view.z * pe, k = Math.min(1, dt * 6); if (hyp(lx - view.x, ly - view.y) > 900) { view.x = p.x; view.y = p.y; } view.x += (lx - view.x) * k; view.y += (ly - view.y) * k;
   view.shake = Math.max(0, view.shake - dt * 24); const sx = (Math.random() - .5) * view.shake, sy = (Math.random() - .5) * view.shake;
   home(); backdrop(S); depths(S, t);
   g.translate(view.w / 2 + sx, view.h / 2 + sy); g.scale(view.z, view.z); g.translate(-view.x, -view.y);
@@ -244,6 +252,7 @@ export function draw(w, dt, ui) {
   // you
   if (ui.aim && ui.aim.on) aimLine(w, ui.aim, t);
   if (p.down > 0) draw2(w, me2, ui, t); else if (!w.extinct) { g.save(); if (p.hidden) g.globalAlpha = .6; else if (p.inv > .1 && p.dashT <= 0 && Math.sin(t * 40) > 0) g.globalAlpha = .55; if (st.light) glow(g, p.x, p.y, 70 + st.light * .3, '#fff3b0', .35); creature(g, p, look, p.r, t, { look: aim }); g.restore(); if (p.hold > .08) { const q = p.hold; line(5, q >= 1 ? '#ffe04a' : '#fff'); g.beginPath(); g.arc(p.x, p.y, p.r * 1.75 + (q >= 1 ? Math.sin(t * 20) * 2 : 0), -Math.PI / 2, -Math.PI / 2 + TAU * q); g.stroke(); } }
+  for (const A of w.adv) if (A.type === 'quiz' && A.q && !A.done) quizTop(A);
   if (me2 >= 0) for (const i of [0, 1]) if (w.up(i)) tagDraw(w.who(i), i + 1, ui.all[i].col, t);
   for (const s of w.shots) if (s.w !== 'epoison' && s.w !== 'trail' && on(s.x, s.y, 40)) shotDraw(s, t);
   hazards(w, t, true); for (const k of w.kelp) kelpDraw(k, t, true);

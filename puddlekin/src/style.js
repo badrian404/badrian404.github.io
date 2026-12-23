@@ -13,7 +13,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe27a;outline-offse
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #c8912a}
 .btn.alt{background:#2c6f96;color:#eafaff;box-shadow:0 4px 0 #17435f}
 .btn.sm{font-size:15px;padding:8px 14px;border-radius:12px;box-shadow:0 3px 0 #c8912a}.btn.alt.sm{box-shadow:0 3px 0 #17435f}
-.btn:disabled{filter:grayscale(.7) brightness(.72);cursor:default}
+.btn:disabled,.btn[aria-disabled=true]{filter:grayscale(.7) brightness(.72);cursor:default}
 /* in-game */
 #hud{position:absolute;inset:0;text-shadow:0 1px 3px #0218}
 .tl{position:absolute;left:calc(12px + var(--sl));top:calc(10px + var(--st));width:min(44vw,230px)}
@@ -105,6 +105,11 @@ kbd{font:inherit;font-weight:700;background:#fff;color:#04182b;border-radius:9px
 .half .tl{width:min(30%,230px)}.ctx2{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;white-space:nowrap}.ctx2 .btn{position:relative}
 .half .panel{background:#06233be8;padding:14px}.half .nb{grid-template-columns:1fr;grid-template-rows:36% 1fr}.half .nh{flex-wrap:wrap}.half .nh .tabs{order:3;flex-basis:100%}.half .nh .pill{flex:1}
 .half .hl{outline:4px solid #fff;outline-offset:2px;box-shadow:0 0 0 8px color-mix(in srgb,var(--c) 60%,transparent);position:relative;z-index:1}
-.low .round{width:52px;height:52px;font-size:20px}.low .round small{display:none}.low .toast2{top:92px}.low .toast2 h2{font-size:18px}.low .toast2 p{font-size:13px}.low .goal2{top:56px;font-size:12px;max-width:80%}.low .tl .bar{height:14px}.low .tl .bar b{font-size:10px;line-height:10px}.low .pill{font-size:14px}
+.half .hl.grow{position:absolute}.low .round{width:52px;height:52px;font-size:20px}.low .round small{display:none}.low .toast2{top:92px}.low .toast2 h2{font-size:18px}.low .toast2 p{font-size:13px}.low .goal2{top:56px;font-size:12px;max-width:80%}.low .tl .bar{height:14px}.low .tl .bar b{font-size:10px;line-height:10px}.low .pill{font-size:14px}
 @media (max-width:560px){.seat{min-height:0;padding:8px}.seat canvas{height:90px}.seat .info{font-size:13px}.seat .big{font-size:14px}}
+#goal.ask,.goal2.ask{background:#04182bee;border:3px solid #d6c4ff;font-size:clamp(17px,1.7vw,24px);font-weight:600;line-height:1.25;padding:9px 18px;z-index:3;width:max-content;max-width:min(50vw,640px)}
+.half .goal2.ask{max-width:52%}.half.low .goal2.ask{font-size:15px;max-width:92%}
+@media (orientation:portrait){#goal.ask{max-width:94vw}}
+@media (max-height:480px){#goal.ask{font-size:15px;padding:6px 12px}}
+.mute{visibility:hidden}
 `;

@@ -51,7 +51,14 @@ export function menu2(panel, dt, P, S, on) { // the same menu moves as below, bu
   if (P.sy) { const sc = root.querySelector('.scroll'); if (sc) sc.scrollTop += P.sy * 900 * dt; }
   if (performance.now() - panel.t0 > 300) { const H = P.hit; if (H[0] && cur) cur.click(); else if (H[1] || H[2]) panel.back(); else if (H[3]) panel.jump(); else if (H[4]) panel.tabStep(-1); else if (H[5]) panel.tabStep(1); else if (H[6]) panel.slotStep(-1); else if (H[7]) panel.slotStep(1); }
 }
-function nextTo(cur, all, d) { const c = mid(cur), v = d === 'u' || d === 'd', s = d === 'd' || d === 'r' ? 1 : -1; let best = null, bs = 1e9; for (const b of all) { if (b === cur) continue; const m = mid(b), f = (v ? m.y - c.y : m.x - c.x) * s, side = Math.abs(v ? m.x - c.x : m.y - c.y); if (f < 6) continue; const over = v ? Math.max(0, side - (m.r.width + c.r.width) / 2) : Math.max(0, side - (m.r.height + c.r.height) / 2); const spots = b.classList.contains('spot') && cur.classList.contains('spot'); if (!v && over > 40 && !spots) continue; if (spots && side > f * 2.2) continue; const q = spots ? f + side * 1.2 : f + over * 2.5 + side * .3; if (q < bs) { bs = q; best = b; } } return best; }
+const is = (b, c) => b.classList.contains(c);
+function nextTo(cur, all, d) { // on the body: up from the top spots leads to the "Longer body" button, and down or left leads back
+  const grow = all.find(b => is(b, 'grow')), best = nearest(cur, all, d);
+  if (grow && is(cur, 'spot') && d === 'u' && !(best && is(best, 'spot'))) return grow;
+  if (cur === grow && (d === 'd' || d === 'l')) { const c = mid(cur), s = all.filter(b => is(b, 'spot')).map(b => { const m = mid(b); return [hyp(m.x - c.x, m.y - c.y), b]; }).sort((a, b) => a[0] - b[0])[0]; if (s) return s[1]; }
+  return best;
+}
+function nearest(cur, all, d) { const c = mid(cur), v = d === 'u' || d === 'd', s = d === 'd' || d === 'r' ? 1 : -1; let best = null, bs = 1e9; for (const b of all) { if (b === cur) continue; const m = mid(b), f = (v ? m.y - c.y : m.x - c.x) * s, side = Math.abs(v ? m.x - c.x : m.y - c.y); if (f < 6) continue; const over = v ? Math.max(0, side - (m.r.width + c.r.width) / 2) : Math.max(0, side - (m.r.height + c.r.height) / 2); const spots = b.classList.contains('spot') && cur.classList.contains('spot'); if (!v && over > 40 && !spots) continue; if (spots && side > f * 2.2) continue; const q = spots ? f + side * 1.2 : f + over * 2.5 + side * .3; if (q < bs) { bs = q; best = b; } } return best; }
 export function menu(panel, dt, on) {
   const root = panel.node; if (lastPanel !== panel) { lastPanel = panel; last = null; } since = (performance.now() - panel.t0) / 1000;
   const all = can(root); let cur = all.includes(document.activeElement) ? document.activeElement : null;
