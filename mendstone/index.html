@@ -120,7 +120,7 @@ const T={start:{wood:110,stone:50,food:70,gold:70,shards:15},startPop:60,startPe
   water:{tab:'dig',p:1,n:'Flood trench',c:{gold:1},d:'Tap or drag over a trench to fill it with water. Water is much slower to cross.'},
   bridge:{tab:'dig',p:1,n:'Drawbridge',c:{wood:3},d:'Place on a trench or moat. It goes up when you ring the bell.'},
   spikes:{tab:'dig',p:1,n:'Wooden spikes',c:{wood:2},hp:16,d:'Hurt and slow anyone who walks over them, until they break.'},
-  clear:{tab:'land',p:1,n:'Cut forest',c:{},d:'Drag over trees to mark them. Idle people and woodcutters cut them down for wood.'},
+  clear:{tab:'land',p:1,n:'Cut forest',c:{},d:'Drag over trees to mark them for cutting. Tap or drag from a marked tree to unmark.'},
   wood:{tab:'land',size:4,n:'Woodcutter',c:{wood:12},hp:10,jobs:2,d:'Two people cut the nearest trees. Place it by a forest.'},
   farm:{tab:'land',size:4,n:'Farmhouse',c:{wood:18},hp:12,jobs:2,d:'Two farmers work the fields around it. Draw farmland next to it.'},
   field:{tab:'land',p:1,n:'Farmland',c:{wood:1},d:'Drag to plough fields within 15 steps of a farmhouse. Each square gives 3 food per harvest.'},
@@ -262,12 +262,12 @@ for(const m of[pines,oaks,stumps,marks]){m.count=0;m.frustumCulled=false;m.castS
 let trees=[],deps=[];const depM={stone:geo([['s',2.6,2,2.4,-.5,.7,-.3,0x9a958b],['s',1.9,1.5,1.8,.9,.5,.6,0x8a857b],['s',1.4,1.1,1.4,-.7,.4,1.1,0xa7a298],['s',1.2,1,1.2,1.1,.4,-.9,0x7e796f]]),gold:geo([['s',2.4,1.9,2.3,-.5,.6,-.3,0x8b7d5e],['s',1.8,1.4,1.8,.9,.5,.6,0x7d7054],['o',.7,.9,.7,-.4,1.6,0,0xf3c34a],['o',.6,.8,.6,.9,1.2,.7,0xf3c34a],['o',.6,.7,.6,-1.3,.9,.4,0xf3c34a],['o',.5,.7,.5,.2,.9,1.1,0xffd968]])};
 const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 function treeAt(t,k=1,tilt=0){tq.setFromEuler(new THREE.Euler(0,t.r,tilt));m4.compose(V(t.x,0,t.z),tq,V(t.s*k,t.s*k,t.s*k));const m=t.oak?oaks:pines;m.setMatrixAt(t.i,m4);m.instanceMatrix.needsUpdate=true}
-function grow(seed,cut){for(const d of deps)sc.remove(d.m);trees=[];deps=[];occ.fill(null);gnd.fill(null);const r=seeded(seed);
+function grow(seed,cut){for(const d of deps){sc.remove(d.m);if(d.s)sc.remove(d.s)}trees=[];deps=[];occ.fill(null);gnd.fill(null);const r=seeded(seed);
  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)occ[id(30+i,30+j)]=KEEP;
  /* rocks, gold and crystals: near ones first, richer ones farther out */
  const want=[['stone',17,22],['stone',28,38],['stone',38,50],['stone',40,52],['ame',20,28],['ame',34,46],['ame',40,52],['gold',26,34],['gold',38,50]];
  for(const[k,a,b]of want)for(let n=0;n<200;n++){const g=r()*6.283,d=a+r()*(b-a),i=Math.round(Math.cos(g)*d/2)+30,j=Math.round(Math.sin(g)*d/2)+30;if(i<2||j<2||i>57||j>57||deps.some(q=>Math.hypot(q.i-i,q.j-j)<6))continue;
-  const q={t:'dep',k,i,j,x:cx(i)+1,z:cx(j)+1,left:k==='stone'?700:k==='gold'?420:260};q.m=mesh(k==='ame'?veinG:depM[k],q.x,0,q.z,k==='ame'?cm:vmat);q.m.rotation.y=r()*6;for(const c of quad(i,j))occ[c]=q;deps.push(q);break}
+  const q={t:'dep',k,i,j,x:cx(i)+1,z:cx(j)+1,left:k==='stone'?700:k==='gold'?420:260};q.full=q.left;q.m=mesh(k==='ame'?veinG:depM[k],q.x,0,q.z,k==='ame'?cm:vmat);q.m.rotation.y=r()*6;for(const c of quad(i,j))occ[c]=q;deps.push(q);break}
  const ox=r()*99,oz=r()*99,f=(x,z)=>Math.sin(x*.085+ox)+Math.sin(z*.093+oz)+.7*Math.sin((x+z)*.06+ox)+.5*Math.sin((x-z)*.13+oz);let np=0,no=0;
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=cx(i),z=cx(j),d=Math.hypot(x,z),q=r(),o=r()<.24,jx=r()-.5,jz=r()-.5,s=.85+r()*.5,ro=r()*6;if(d<15||occ[id(i,j)]||deps.some(p=>Math.hypot(p.x-x,p.z-z)<5))continue;
   if(q>(f(x,z)-.55)*.62)continue;const t={t:'tree',id:id(i,j),x:x+jx*.7,z:z+jz*.7,s,r:ro,oak:o,i:o?no++:np++,mark:false};if(t.i>=TCAP)continue;trees.push(t);occ[t.id]=t}
@@ -296,6 +296,11 @@ function drawGround(){let f=0,s=0,w=0,b=0,p=0,q=0;const up=G.bell;mask.fill(0);
 function bridgeAng(k){const i=ix(k),j=jz(k),o=(a,b)=>{const g=i+a>=0&&j+b>=0&&i+a<N&&j+b<N&&gnd[id(i+a,j+b)];return!(g&&g.k==='trench'&&!g.bridge)};const v=o(0,1)+o(0,-1),h=o(1,0)+o(-1,0);return v>=h?(cx(j)<0?Math.PI:0):(cx(i)<0?-Math.PI/2:Math.PI/2)}
 const green=new THREE.Color(0x7fae3f),ripe=new THREE.Color(0xe6b63f);
 function crops(all){let ch=false;for(const g of G.fields){if(!all&&Math.abs((g.g||0)-(g.d||0))<.03)continue;g.d=g.g||0;const x=cx(ix(g.id)),z=cx(jz(g.id)),h=g.d?.15+g.d*.9:0;iCrop.setMatrixAt(g.n,h?m4.makeScale(1,h,1).setPosition(x,.08,z):m4.makeScale(0,0,0));iCrop.setColorAt(g.n,col.copy(green).lerp(ripe,smooth(.6,1,g.d)));ch=true}if(ch){iCrop.instanceMatrix.needsUpdate=true;if(iCrop.instanceColor)iCrop.instanceColor.needsUpdate=true}}
+
+/* a small sign over every mine with what is left in it. Unused rocks show theirs while you are building */
+function sign(d){if(!d.s){const c=document.createElement('canvas');c.width=192;c.height=84;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;d.s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,fog:false}));d.s.renderOrder=4;d.s.center.set(.5,0);sc.add(d.s);d.s.c=c;d.full=d.full||d.left}
+ if(d.shown!==d.left){d.shown=d.left;const k=d.s.c.getContext('2d'),f=clamp(d.left/d.full,0,1),r=(x,y,w,h,q)=>{k.beginPath();k.moveTo(x+q,y);k.arcTo(x+w,y,x+w,y+h,q);k.arcTo(x+w,y+h,x,y+h,q);k.arcTo(x,y+h,x,y,q);k.arcTo(x,y,x+w,y,q);k.fill()};k.clearRect(0,0,192,84);k.fillStyle='#2b1a35e0';r(0,0,192,84,20);k.fillStyle='#fbf3e6';k.font='800 42px "Alegreya Sans",system-ui,sans-serif';k.textAlign='center';k.textBaseline='middle';k.fillText(d.left||'Empty',96,30);k.fillStyle='#160c1c';r(16,58,160,14,7);if(f>0){k.fillStyle=f<.2?'#ff6b57':{stone:'#b5afa3',gold:'#f0b95b',ame:'#b974ff'}[d.k];r(16,58,Math.max(14,160*f),14,7)}d.s.material.map.needsUpdate=true}}
+function signs_(){for(const d of deps){const on=G.mode==='play'&&(!!d.b||building);if(on)sign(d);if(d.s){d.s.visible=on;if(on){const k=clamp(C.d*.055,2.6,7);d.s.position.set(d.x,d.b?4.3:2.6,d.z);d.s.scale.set(k,k*84/192,1)}}}}
 
 /* ---------- particles ---------- */
 const NP=420,parts=[],pm=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.5,0),new THREE.MeshBasicMaterial(),NP);pm.frustumCulled=false;sc.add(pm);
@@ -397,10 +402,10 @@ const gS=new Float32Array(NN),fr=new Int32Array(NN),st_=new Int32Array(NN);let r
 function push_(k,v){let i=hk.length;hk.push(k);hv.push(v);while(i){const p=i-1>>1;if(hv[p]<=v)break;hk[i]=hk[p];hv[i]=hv[p];i=p}hk[i]=k;hv[i]=v}
 function pop_(){const k=hk[0],lk=hk.pop(),lv=hv.pop(),n=hk.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&hv[c+1]<hv[c])c++;if(hv[c]>=lv)break;hk[i]=hk[c];hv[i]=hv[c];i=c}hk[i]=lk;hv[i]=lv}return k}
 const isB=o=>o&&(o.t==='b'||o.t==='keep'||o.t==='dep');
-function ownCost(k,ok){const o=occ[k];let c=1;if(o&&o!==ok){if(o.t==='tree')c=1.5;else if(isB(o))return Infinity;else if(o.t==='gate')c=1;else if(solidW(o))return Infinity;else c=2.5}const g=gnd[k];if(g){if(g.k==='trench'){if(g.bridge)c=G.bell?(g.water?14:4):1;else c=g.water?16:4}else if(g.k==='spikes')c+=3}return c}
+function ownCost(k,ok,me){const o=occ[k];let c=1;if(o&&o!==ok&&o!==me){if(o.t==='tree')c=1.5;else if(isB(o))return Infinity;else if(o.t==='gate')c=1;else if(solidW(o))return Infinity;else c=2.5}const g=gnd[k];if(g){if(g.k==='trench'){if(g.bridge)c=G.bell?(g.water?14:4):1;else c=g.water?16:4}else if(g.k==='spikes')c+=3}return c}
 function route(ax,az,bx,bz,ok){const s=cid(ax,az),e=cid(bx,bz),ei=ix(e),ej=jz(e),me=occ[s];run_++;hk.length=hv.length=0;gS[s]=0;st_[s]=run_;fr[s]=-1;push_(s,0);let n=0;
  while(hk.length){const k=pop_();if(k===e){const P=[];for(let q=e;q!==-1;q=fr[q])P.push([cx(ix(q)),cx(jz(q))]);P.reverse();P[P.length-1]=[bx,bz];return P}
-  if(++n>NN*3)break;const i=ix(k),j=jz(k),gk=gS[k];for(let d=0;d<8;d++){const a=(d<3?-1:d<5?0:1),b=[-1,0,1,-1,1,-1,0,1][d],u=i+a,v=j+b;if(u<0||v<0||u>=N||v>=N)continue;const c=id(u,v),w=c===e&&!solidW(occ[c])?1:ownCost(c,ok||me);if(w===Infinity)continue;if(a&&b&&(ownCost(id(i+a,j),ok||me)===Infinity||ownCost(id(i,j+b),ok||me)===Infinity))continue;
+  if(++n>NN*3)break;const i=ix(k),j=jz(k),gk=gS[k];for(let d=0;d<8;d++){const a=(d<3?-1:d<5?0:1),b=[-1,0,1,-1,1,-1,0,1][d],u=i+a,v=j+b;if(u<0||v<0||u>=N||v>=N)continue;const c=id(u,v),w=c===e&&!solidW(occ[c])?1:ownCost(c,ok,me);if(w===Infinity)continue;if(a&&b&&(ownCost(id(i+a,j),ok,me)===Infinity||ownCost(id(i,j+b),ok,me)===Infinity))continue;
    const g=gk+w*(a&&b?1.414:1);if(st_[c]!==run_||g<gS[c]-1e-4){st_[c]=run_;gS[c]=g;fr[c]=k;push_(c,g+Math.hypot(u-ei,v-ej)*.98)}}}return null}
 const near=(u,f,r)=>{let b=null,bd=r;for(const v of units)if(!v.dead&&f(v)){const d=Math.hypot(v.x-u.x,v.z-u.z);if(d<bd){bd=d;b=v}}return b};
 function step(u,tx,tz,sp,dt){const dx=tx-u.x,dz=tz-u.z,d=Math.hypot(dx,dz);u.moving=d>.12;if(d<.12)return true;let k=pile[pc(u.x,u.z)]>.3?.7:1;const c=cid(u.x,u.z),g=gnd[c],F=foe(u);
@@ -410,7 +415,7 @@ function step(u,tx,tz,sp,dt){const dx=tx-u.x,dz=tz-u.z,d=Math.hypot(dx,dz);u.mov
 function go(u,x,z,sp,dt,ok,r=.4){if(Math.hypot(x-u.x,z-u.z)<=r){u.moving=false;u.path=null;return true}
  if(u.nr>G.time){u.moving=false;return false}
  if(!u.path||u.gx!==x||u.gz!==z||u.pv!==mapVer&&(u.re-=dt)<=0){u.gx=x;u.gz=z;u.pv=mapVer;u.re=R(.3,1);u.path=route(u.x,u.z,x,z,ok);u.pi=1;u.lost=!u.path}
- if(!u.path){u.moving=false;u.path=null;u.gx=NaN;u.wait=1.5;u.nr=G.time+R(1.5,2.5);return false}
+ if(!u.path){u.moving=false;u.path=null;u.gx=NaN;u.wait=1.5;u.cut=ok||null;u.nr=G.time+R(1.5,2.5);return false}
  const p=u.path[Math.min(u.pi,u.path.length-1)];if(step(u,p[0]+(u.pi<u.path.length-1?u.jx||0:0),p[1]+(u.pi<u.path.length-1?u.jz||0:0),sp,dt)||Math.hypot(p[0]-u.x,p[1]-u.z)<.7&&u.pi<u.path.length-1){if(u.pi<u.path.length-1)u.pi++;else return true}return false}
 /* ---------- workers ---------- */
 const mood=()=>G.pop>=75?1.15:G.pop<25?.65:G.pop<40?.82:1,count=k=>G.bl.filter(b=>b.k===k).length,room=()=>T.keepRoom+T.houseRoom*count('house'),people=()=>units.filter(u=>!foe(u)&&!u.dead).length;
@@ -427,11 +432,11 @@ function deliver(u,b,dt,sp){if(go(u,b.x,b.z,sp,dt,b,b===KEEP?6.4:2.9)){G[u.good]
 function findTree(b){let t=null,bd=1e9;for(const q of trees){if(q.by&&!q.by.dead&&q.by.tgt===q)continue;const d=Math.hypot(q.x-b.x,q.z-b.z)-(q.mark?25:0);if(d<bd&&(q.mark||d<45)){bd=d;t=q}}return t}
 AI.vil=(u,dt)=>{const sp=3.4*mood(),b=u.job;u.busy=false;if(b&&b.gone){setJob(u,null);return}
  const e=u.flee>0?null:near(u,foe,8);if(e)u.flee=5;if(G.bell||u.flee>0){u.flee-=dt;if(!u.hx||u.hv!==mapVer){u.hv=mapVer;const a=u.a0===undefined?(u.a0=R(6.28)):u.a0,s=clearNear(Math.sin(a)*7,Math.cos(a)*7);u.hx=s.x+R(-.6,.6);u.hz=s.z+R(-.6,.6)}go(u,u.hx,u.hz,sp*1.35,dt,null,1.2);u.work=0;return}
- if((u.wait=(u.wait||0)-dt)>0){u.moving=false;if(u.lost&&b&&!b.noway){b.noway=true;if(!G.warned||G.time-G.warned>25){G.warned=G.time;toast(`Your people can't reach the ${T.item[b.k].n.toLowerCase()}. They need a gate or a bridge.`,5)}}return}
+ if((u.wait=(u.wait||0)-dt)>0){u.moving=false;if(u.lost&&b&&!b.noway&&u.cut&&(u.cut===b||u.load)){u.lost=false;b.noway=true;if(!G.warned||G.time-G.warned>25){G.warned=G.time;toast(`The way between the ${T.item[b.k].n.toLowerCase()} and the keep is blocked. Add a gate in the wall, or a bridge over the water.`,6)}}return}
  if(u.load){const d=b&&(b.k==='wood'&&u.good==='wood'||b.k==='farm')?b:store(u);if(deliver(u,d,dt,sp)&&b)b.noway=false;return}
  if(b&&b.k==='farm'){let f=u.tgt;if(!f||gnd[f.id]!==f||f.g>0&&f.g<1){if(f)f.by=null;f=u.tgt=null;let bd=1e9;for(const q of G.fields){if(q.by&&q.by!==u&&!q.by.dead&&q.by.tgt===q||q.g>0&&q.g<1)continue;const x=cx(ix(q.id)),z=cx(jz(q.id)),r=Math.hypot(x-b.x,z-b.z);if(r>16)continue;const d=Math.hypot(x-u.x,z-u.z)-(q.g>=1?30:0);if(d<bd){bd=d;f=q}}if(!f){go(u,b.x+1,b.z+2.4,sp,dt,b,1.5);return}u.tgt=f;f.by=u;u.work=0}
   if(go(u,cx(ix(f.id)),cx(jz(f.id)),sp,dt,null,.6)){u.busy=true;u.work+=dt*mood();if(u.work>1.5){u.work=0;if(f.g>=1){f.g=0;carry(u,'food',3)}else f.g=.01;f.by=null;u.tgt=null}}return}
- if(b&&b.dep){if(go(u,b.x,b.z,sp,dt,b,2.7)){u.busy=true;u.face=Math.atan2(b.x-u.x,b.z-u.z);u.work+=dt*mood()*(1+.3*up('picks'));if(u.cd<=0){u.cd=.8;puff(V(b.x+R(-1,1),1.2,b.z+R(-1,1)),2,b.dep.k==='ame'?SPARK:b.dep.k==='gold'?0xf3c34a:DUST,2,.25,.5)}
+ if(b&&b.dep){if(go(u,b.x,b.z,sp,dt,b,2.7)){b.noway=false;u.busy=true;u.face=Math.atan2(b.x-u.x,b.z-u.z);u.work+=dt*mood()*(1+.3*up('picks'));if(u.cd<=0){u.cd=.8;puff(V(b.x+R(-1,1),1.2,b.z+R(-1,1)),2,b.dep.k==='ame'?SPARK:b.dep.k==='gold'?0xf3c34a:DUST,2,.25,.5)}
    if(u.work>5){u.work=0;if(b.dep.left>0){const n=Math.min(4,b.dep.left);b.dep.left-=n;carry(u,{stone:'stone',gold:'gold',ame:'shards'}[b.dep.k],b.dep.k==='stone'?n:Math.min(3,n));if(b.dep.left<=0)toast(`A ${T.item[b.k].n.toLowerCase()} has run out.`)}}}return}
  if(b&&b.k==='mason'){if(go(u,b.x,b.z,sp,dt,b,2.7))u.busy=G.bl&&b.fixing>0;return}
  /* cutting trees: woodcutters, and anyone idle when trees are marked */
@@ -499,7 +504,7 @@ const corner=v=>clamp(Math.round((v-1)/2)+30,1,58);
 function cellsFor(k,x,z){if(k==='tower'){const i=clamp(ci(x),2,58),j=clamp(ci(z),2,58),L=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)L.push(id(i+a,j+b));return{i,j,x:cx(i),z:cx(j),L}}
  if(k==='gate'||T.obs[k]){const i=ci(x),j=ci(z);return{i,j,x:cx(i),z:cx(j),L:[id(i,j)]}}const i=corner(x),j=corner(z);return{i,j,x:cx(i)+1,z:cx(j)+1,L:quad(i,j)}}
 const depNear=(k,x,z)=>deps.filter(d=>d.k===T.item[k].dep&&!d.b).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
-function blocked(k,x,z){if(k==='remove'){const c=cid(x,z);return structs.includes(occ[c])||gnd[c]?'':'Nothing here to remove.'}
+function blocked(k,x,z){if(k==='remove'){const c=cid(x,z);return structs.includes(occ[c])||gnd[c]||occ[c]&&occ[c].mark?'':'Nothing here to remove.'}
  const I=T.item[k];if(I.dep){const d=depNear(k,x,z);return d&&Math.hypot(d.x-x,d.z-z)<4.5?'':`Place the ${I.n.toLowerCase()} on ${I.dep==='stone'?'grey rocks':I.dep==='ame'?'purple crystals':'golden rocks'}.`}
  const c=cellsFor(k,x,z);if(!inMap(c.i,c.j))return'That is too far out.';
  if(k==='clear')return trees.some(t=>Math.hypot(t.x-x,t.z-z)<3.2)?'':'Something else is here. Drag over trees.';
@@ -511,26 +516,35 @@ function blocked(k,x,z){if(k==='remove'){const c=cid(x,z);return structs.include
  if(k==='field'&&!G.bl.some(b=>b.k==='farm'&&Math.hypot(b.x-c.x,b.z-c.z)<15))return'Farmland must be within 15 steps of a farmhouse.';
  if(units.some(u=>foe(u)&&!u.dead&&Math.hypot(u.x-c.x,u.z-c.z)<4))return'Too close to enemies.';return''}
 function placeObs(k,x,z){if(k==='remove')return removeCell(cid(x,z));const e=blocked(k,x,z);if(e)return e;const I=T.item[k],c=cid(x,z),i=ix(c),j=jz(c);
- if(k==='clear'){const L=trees.filter(t=>!t.mark&&Math.hypot(t.x-x,t.z-z)<3.2);if(!L.length)return'';L.forEach(t=>t.mark=true);drawMarks();did(()=>{L.forEach(t=>t.mark=false);drawMarks()});return''}
+ if(k==='clear'){/* a tap or drag that starts on a marked tree unmarks instead */
+  const N=trees.filter(t=>Math.hypot(t.x-x,t.z-z)<3.2).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z)),un=stroke&&stroke.un!==undefined?stroke.un:!!(N[0]&&N[0].mark);if(stroke&&N.length&&stroke.un===undefined)stroke.un=un;return markTrees(N.filter(t=>t.mark===un),!un)}
  const p=pay(I.c);if(p)return p;
- if(k==='wall'||k==='pal'){rise.on=true;rise.n++;const o=makeWall(k,i,j);rise.on=false;changed();did(()=>{if(!o.gone&&occ[c]===o){unmake(o);refund(I.c)}});return''}
+ if(k==='wall'||k==='pal'){rise.on=true;rise.n++;const o=makeWall(k,i,j);rise.on=false;changed();did(()=>{const q=occ[c];if(q&&q.t===k){unmake(q);refund(I.c)}});return''}
  if(k==='water'||k==='bridge'){const g=gnd[c];g[k]=true;changed();drawGround();did(()=>{if(gnd[c]===g&&g[k]){g[k]=false;refund(I.c);changed();drawGround()}});return''}
  const g={k,id:c,hp:I.hp||0,g:0};gnd[c]=g;if(k==='field')G.fields.push(g);changed();drawGround();did(()=>{if(gnd[c]===g){lift(g);refund(I.c)}});return'';
  function lift(g){dropGround(g)}}
+function markTrees(L,on){if(!L.length)return'';const set=v=>{L.forEach(t=>{t.mark=v;if(!v&&t.by&&t.by.tgt===t&&!t.by.job){t.by.tgt=null;t.by=null}});drawMarks()};set(on);did(()=>set(!on));return''}
 function dropGround(g){gnd[g.id]=null;G.fields=G.fields.filter(q=>q!==g);changed();drawGround()}
 function placeBuild(k,x,z){const e=blocked(k,x,z);if(e)return e;const I=T.item[k];let c=cellsFor(k,x,z);
  if(I.dep){const d=depNear(k,x,z);c={i:d.i,j:d.j,x:d.x,z:d.z,L:quad(d.i,d.j)}}
  else if(!mage.slot&&Math.hypot(mage.x-c.x,mage.z-c.z)<(I.size||2)/2+.6&&k!=='gate'){const s=clearNear(mage.x,mage.z+4);Object.assign(mage.post,{x:s.x,z:s.z,hi:false})}
  const p=pay(I.c);if(p)return p;
- if(k==='gate'||k==='tower'){const old=[...new Set(c.L.map(q=>occ[q]).filter(Boolean))].map(o=>{const r=[o.t,o.i,o.j];unmake(o);return r});rise.on=true;rise.n=0;const o=k==='gate'?makeWall('gate',c.i,c.j):makeTower(c.i,c.j);rise.on=false;changed();layout();noise(300,.25,.3);resit();did(()=>{if(o.gone)return;unmake(o);old.forEach(q=>makeWall(...q));refund(I.c);changed();layout();resit()});if(!mage.post.hi)goPost();return''}
- const b=addBuild(k,c.i,c.j);if(!mage.post.hi)goPost();puff(V(b.x,.6,b.z),14,DUST,3,1);noise(300,.25,.3);did(()=>{if(!b.gone){dropBuild(b);refund(I.c)}});return''}
+ if(k==='gate'||k==='tower'){const old=[...new Set(c.L.map(q=>occ[q]).filter(Boolean))].map(o=>{const r=wallData(o);r.g=salvage(T.item[o.t].c,whole(o));unmake(o);return r});salv={};rise.on=true;rise.n=0;const o=k==='gate'?makeWall('gate',c.i,c.j):makeTower(c.i,c.j);rise.on=false;changed();layout();noise(300,.25,.3);resit();did(()=>{const n=occ[o.id];if(!n||n.t!==o.t)return;unmake(n);refund(I.c);old.forEach(q=>{for(const k in q.g)G[k]=Math.max(0,G[k]-q.g[k]);remake(q)});changed();layout();resit()});if(!mage.post.hi)goPost();return''}
+ const b=addBuild(k,c.i,c.j);if(!mage.post.hi)goPost();puff(V(b.x,.6,b.z),14,DUST,3,1);noise(300,.25,.3);did(()=>{const q=G.bl.find(q=>q.k===k&&q.id===b.id);if(q){dropBuild(q);refund(I.c)}});return''}
 /* soldiers whose place vanished look for the nearest one */
 function resit(){for(const a of G.army)if(a.hi&&a.u&&!a.u.dead&&(!a.u.slot||!a.u.slot.ok()))perch(a.u);if(mage.post.hi&&!mage.away)goPost()}
 function addBuild(k,i,j,hp){const c=quad(i,j),x=cx(i)+1,z=cx(j)+1,b={t:'b',k,i,j,x,z,id:id(i,j),cells:c,hp:hp||T.item[k].hp,cd:2,m:mesh(BG[k],x,.03,z)};if(T.item[k].dep){b.dep=occ[c[0]]&&occ[c[0]].t==='dep'?occ[c[0]]:deps.find(d=>d.i===i&&d.j===j);if(b.dep)b.dep.b=b}for(const q of c)occ[q]=b;
  if(!['ballista','look','quarry','amine','gmine'].includes(k))b.m.rotation.y=Math.abs(x)>Math.abs(z)?(x>0?-1:1)*Math.PI/2:z>0?Math.PI:0;if(k==='ballista')b.bow=mesh(bowG,x,4.6,z);G.bl.push(b);changed();return b}
 function dropBuild(b){b.gone=true;sc.remove(b.m);if(b.bow)sc.remove(b.bow);G.bl=G.bl.filter(q=>q!==b);for(const q of b.cells)if(occ[q]===b)occ[q]=b.dep||null;if(b.dep)b.dep.b=null;for(const u of units)if(u.job===b)setJob(u,null);changed();if(b.k==='look')resit()}
-function removeCell(c){const o=occ[c];if(structs.includes(o)){const I=T.item[o.t],d=[o.t,o.i,o.j];unmake(o);refund(I.c,.5);const half=Object.fromEntries(Object.entries(I.c).map(([k,v])=>[k,Math.floor(v*.5)]));did(()=>{if(occ[c]||pay(half))return;d[0]==='tower'?makeTower(d[1],d[2]):makeWall(...d);changed()});if(!stroke){layout();resit()}return''}
- const g=gnd[c];if(g){if(g.bridge){g.bridge=false;refund(T.item.bridge.c,.5);did(()=>{g.bridge=true;changed();drawGround()})}else{dropGround(g);did(()=>{if(!gnd[c]){gnd[c]=g;if(g.k==='field')G.fields.push(g);changed();drawGround()}})}changed();drawGround();return''}return'Nothing here to remove.'}
+/* taking things down gives back all the wood and stone still in them, and half the gold */
+let salv={};
+function salvage(c,part=1){const g={};for(const k in c){const n=Math.round(c[k]*(k==='gold'?.499:1)*clamp(part,0,1));if(n>0){g[k]=n;G[k]+=n;salv[k]=(salv[k]||0)+n}}return g}
+const salvText=()=>{const t=Object.keys(salv).length?`You got back ${costText(salv)}.`:'';salv={};return t};
+function remake(d){const o=d[0]==='tower'?makeTower(d[1],d[2]):makeWall(d[0],d[1],d[2]);o.stones.forEach((b,i)=>{if(d[3]&&d[3][i]){b.st=GONE;sync(b)}});return o}
+const wallData=o=>[o.t,o.i,o.j,o.stones.map(lost)],whole=o=>1-o.stones.filter(lost).length/Math.max(1,o.stones.length);
+function removeCell(c){const o=occ[c];if(o&&o.t==='tree'&&o.mark)return markTrees([o],false);if(structs.includes(o)){const d=wallData(o),g=salvage(T.item[o.t].c,whole(o)),L=o.cells;unmake(o);did(()=>{if(L.some(q=>occ[q]||gnd[q])||pay(g))return;remake(d);changed()});if(!stroke){layout();resit()}return''}
+ const g=gnd[c];if(g){if(g.bridge){g.bridge=false;const b=salvage(T.item.bridge.c);did(()=>{if(!pay(b)){g.bridge=true;changed();drawGround()}})}else{const I=T.item[g.k],b=salvage(I.c,I.hp?g.hp/I.hp:1);dropGround(g);did(()=>{if(!gnd[c]&&!occ[c]&&!pay(b)){gnd[c]=g;if(g.k==='field')G.fields.push(g);changed();drawGround()}})}changed();drawGround();return''}return'Nothing here to remove.'}
+function removeBuild(b){const g=salvage(T.item[b.k].c,b.hp/T.item[b.k].hp),hp=b.hp;dropBuild(b);did(()=>{if(b.cells.some(q=>occ[q]&&occ[q].t!=='dep'||gnd[q])||pay(g))return;addBuild(b.k,b.i,b.j,hp)});return`${T.item[b.k].n} removed. ${salvText()}`}
 /* ---------- soldiers: hiring, posting and moving ---------- */
 const climbs=a=>a.k==='archer'||a.k==='crossbow'||a.k==='mage';
 function badPost(x,z){const k=cid(x,z);if(Math.max(Math.abs(x),Math.abs(z))>58)return'That is too far out.';const o=occ[k];if(o&&o.t!=='tree'&&!o.down)return o.t==='keep'?'The keep is in the way.':'He can’t stand there.';if(gnd[k]&&gnd[k].k==='trench')return'He can’t stand in a trench.';return''}
@@ -546,7 +560,7 @@ function repost(a,x,z,hi){if(a.k==='mage')return moveMage(x,z,!!hi);hi=!!hi&&cli
  const put=(x,z,hi)=>{Object.assign(a,{x,z,hi});Object.assign(u,{wx:x,wz:z,hx:x,hz:z,hi,slot:null,down:0,path:null});if(hi)perch(u);if(!G.attack)snap(u)};put(x,z,hi);if(hi&&!u.slot){put(...o);return'That spot is full.'}did(()=>{if(!u.dead)put(...o)});return''}
 function pickArmy(px,py,all){let b=null,bd=46;for(const a of all?[...G.army,mage.post]:G.army){const u=a.u;if(!u||u.dead)continue;tv.copy(u.m.position);tv.y+=1;tv.project(cam);const d=Math.hypot((tv.x+1)/2*innerWidth-px,(1-tv.y)/2*innerHeight-py);if(d<bd){bd=d;b=a}}return b}
 function removeAt(p,x,y){const a=pickArmy(x,y);if(a&&!(p&&(structs.includes(occ[cid(p.x,p.z)])))){dismiss(a);refund(T.army[a.k].c,.5);villager();return`${T.army[a.k].n} is a villager again. Half his cost is back.`}
- const w=topPoint(x,y),q=w||p;if(!q)return'Nothing here to remove.';const c=cid(q.x,q.z),b=w&&w.o?w.o:occ[c];if(b&&b.t==='b'){const I=T.item[b.k];dropBuild(b);refund(I.c,.5);return`${I.n} removed. Half its cost is back.`}return removeCell(b&&b.id!==undefined&&structs.includes(b)?b.id:c)}
+ const w=topPoint(x,y),q=w||p;if(!q)return'Nothing here to remove.';const c=cid(q.x,q.z),b=w&&w.o?w.o:occ[c];if(b&&b.t==='b')return removeBuild(b);return removeCell(b&&b.id!==undefined&&structs.includes(b)?b.id:c)||salvText()}
 const damaged=()=>B.filter(lost).length;
 function repairAll(){if(G.attack)return'Repairs wait until the attack is over. Heal the wall instead.';const n=damaged();if(!n)return'The walls are in good shape.';const p=pay({stone:Math.ceil(n/2)});if(p)return`${p} Repairs need ${Math.ceil(n/2)} stone.`;for(const b of B)if(lost(b))mend(b);changed();layout();resit();chime();return`${n} stones are back in place.`}
 /* ---------- save and load ---------- */
@@ -613,7 +627,7 @@ function fx(dt){parts.forEach((q,i)=>{if(q.t<=0)return;q.t-=dt;q.p.addScaledVect
  flag.rotation.y=Math.sin(performance.now()/600)*.25-.4;cm.emissiveIntensity=1+Math.sin(performance.now()/500)*.25;
  if(rise.L.length){for(const r of rise.L){r.t+=dt;const b=r.b,k=clamp(r.t/.28,0,1);if(b.off||b.st!==INTACT){r.t=9;continue}tv.copy(b.home);tv.y+=(1-k)*(1-k)*5;const s=r.t<0?.001:1;wall.setMatrixAt(b.i,m4.compose(tv,b.hq,s===1?b.s:ZERO));if(k>=1)sync(b)}wall.instanceMatrix.needsUpdate=true;rise.L=rise.L.filter(r=>r.t<.28)}if(!rise.L.length)rise.n=0;
  for(const f of falling){f.k+=dt*1.3;treeAt(f.t,f.k>1.25?Math.max(0,1-(f.k-1.25)*3):1,-Math.min(1.5,f.k*f.k*1.5))}while(falling.length&&falling[0].k>1.6){treeAt(falling[0].t,0);falling.shift()}
- crops(false);if(layoutDirty&&paused)layout();
+ crops(false);signs_();if(layoutDirty&&paused)layout();
  const e=clamp(C.d*.95,38,76);tv.set(Math.round(C.x/2)*2,0,Math.round(C.z/2)*2);sun.target.position.copy(tv);sun.position.copy(tv).add(V(-46,44,34));if(sun.e!==e){sun.e=e;Object.assign(sun.shadow.camera,{left:-e,right:e,top:e,bottom:-e,far:190,near:1});sun.shadow.camera.updateProjectionMatrix()}}
 
 const arrows=DIR.map(([x,z])=>{ /* flat arrow lying on the attackers' route, pointing at the castle, with a label */
@@ -677,7 +691,7 @@ const ITEMS=()=>tab==='ppl'?[]:tab==='army'?Object.entries(T.army).map(([k,o])=>
 const usable=(k,t)=>!!(t==='army'?T.army[k]:T.item[k]&&!T.item[k].now);
 function panel(msg){$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${k===tab?'on':''}" aria-pressed="${k===tab}">${n}</button>`).join('');const L=ITEMS();
  const sl=$('items').scrollLeft;padItem=clamp(padItem,0,Math.max(0,L.length-1));$('items').innerHTML=L.map((o,i)=>`<button data-k="${o.k}" class="${pad&&!tool&&i===padItem?'pf ':''}${o.k===tool?'on':''} ${lack(o.c)?'no':''}">${o.n}<small>${o.k==='fix'?(damaged()?`${Math.ceil(damaged()/2)} stone`:'No damage'):costText(o.c)}</small></button>`).join('');$('items').scrollLeft=sl;
- const o=L.find(q=>q.k===tool),v=units.filter(u=>u.k==='vil'&&!u.dead),idle=v.filter(u=>!u.job).length;$('info').textContent=msg||(moving?'Now tap where he should stand.':tool==='move'?'Tap a soldier or your wizard to move him.':tool==='remove'?'Tap or drag over walls, trenches, buildings or soldiers. You get half the cost back.':o?o.d:tab==='army'?`${people()} of ${room()} people, ${v.length} can be trained. Choose a soldier, then tap the ground, a wall or a tower.`:tab==='land'?`${idle} idle ${idle===1?'person':'people'}. Workers find their own jobs when you place a building.`:'Choose something, then tap or drag on the map.');
+ const o=L.find(q=>q.k===tool),v=units.filter(u=>u.k==='vil'&&!u.dead),idle=v.filter(u=>!u.job).length;$('info').textContent=msg||(moving?'Now tap where he should stand.':tool==='move'?'Tap a soldier or your wizard to move him.':tool==='remove'?'Tap or drag over walls, trenches, buildings or soldiers. You get the wood and stone back, less for damaged ones.':o?o.d:tab==='army'?`${people()} of ${room()} people, ${v.length} can be trained. Choose a soldier, then tap the ground, a wall or a tower.`:tab==='land'?`${idle} idle ${idle===1?'person':'people'}. Workers find their own jobs when you place a building.`:'Choose something, then tap or drag on the map.');
  const pe=tab==='ppl';$('items').hidden=pe;$('ppl').hidden=!pe;if(pe){const f=forecast(),seg=(id,n,A,v)=>`<div class="row ${pad&&padRow===(id==='r'?0:1)?'pf':''}"><span>${n}</span>${A.map((a,i)=>`<button data-${id}="${i}" class="${i===v?'on':''}" aria-pressed="${i===v}">${a[0]}</button>`).join('')}</div>`,sg=v=>(v>0?'+':'')+v;
   $('ppl').innerHTML=seg('r','Rations',T.rations,G.ration)+seg('x','Taxes',T.taxes,G.tax)+`<p><b>Popularity ${G.pop}, ${sg(f.sum)} tomorrow.</b> ${f.L.map(([t,v])=>`${t} ${sg(v)}`).join(', ')}.</p><p><b>${people()} of ${room()} people.</b> They eat ${f.need} food and bring ${f.gold} gold a day. ${idle} idle, ${v.length-idle} working, ${G.army.length} soldiers.</p>`;
   if(!msg)$('info').textContent=G.pop>=75?'People love you. Everyone works faster.':G.pop<25?'People are leaving. Lower taxes or feed them better.':G.pop<40?'People are unhappy and work slowly. Nobody new comes below 35.':'At 75 everyone works faster. Below 40 they slow down.'}
@@ -699,8 +713,8 @@ function topPoint(x,y){ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2
  if(h){const s=B[h.instanceId];if(s.o.t==='pal')return null;const p=s.o.t==='tower'?s.home.clone():h.point.clone();if(s.o.t!=='tower'){p.x=clamp(p.x,s.o.x-.8,s.o.x+.8);p.z=clamp(p.z,s.o.z-.8,s.o.z+.8)}p.o=s.o;return p}return null}
 function hover(x,y){const p=gp(x,y),I=T.item[tool];cur.visible=!!(p&&(I||tool==='remove'));if(!cur.visible)return;const s=I&&I.size||(tool==='clear'?6:2);let c=I&&!I.p?cellsFor(tool,p.x,p.z):{x:cx(ci(p.x)),z:cx(ci(p.z))};if(I&&I.dep){const d=depNear(tool,p.x,p.z);if(d&&Math.hypot(d.x-p.x,d.z-p.z)<4.5)c=d}cur.position.set(c.x,.5,c.z);cur.scale.set(s,.9,s);cur.material.color.set(blocked(tool,p.x,p.z)?0xff4a3a:0xf6e27a)}
 function brush(x,y){const p=gp(x,y);if(!p)return;let a=cx(ci(p.x)),b=cx(ci(p.z));if(!paint.c)paint.c=[a,b,1];let[c,d,first]=paint.c,go=first;while(go||c!==a||d!==b){if(!go){if(Math.abs(a-c)>=Math.abs(b-d))c+=Math.sign(a-c)*2;else d+=Math.sign(b-d)*2}go=0;const e=placeObs(tool,c,d);if(e&&!e.startsWith('Something')&&!e.startsWith('Nothing'))paint.e=e;if(e.startsWith('Not enough'))break}if(paint.e)$('info').textContent=paint.e;paint.c=[a,b,0]}
-function endStroke(){const m=paint&&paint.e||stroke&&stroke.e||'';if(stroke&&stroke.length){const L=stroke;undo.push(()=>L.reverse().forEach(f=>f()));noise(420,.2,.2)}stroke=null;if(layoutDirty)layout();resit();panel(m)}
-function about(o){if(!o)return'';if(o.t==='b'){const I=T.item[o.k],w=units.filter(u=>u.job===o&&!u.dead).length;return`${I.n}${I.jobs?`: ${w} of ${I.jobs} workers`:''}${o.dep?`, ${o.dep.left} ${o.dep.k==='ame'?'amethyst':o.dep.k} left`:''}${o.k==='farm'?`, ${G.fields.filter(f=>Math.hypot(cx(ix(f.id))-o.x,cx(jz(f.id))-o.z)<16).length} fields`:''}.${o.noway?' Workers can’t reach it.':''}`}if(o.t==='dep')return`${o.k==='ame'?'Amethyst crystals':o.k==='gold'?'Golden rocks':'Grey rocks'}: ${o.left} left. Build ${o.k==='ame'?'an amethyst mine':o.k==='gold'?'a gold mine':'a quarry'} here.`;if(o.t==='tree')return o.mark?'This tree is marked for cutting.':'A tree. Use Cut forest to clear it.';if(o.t==='keep')return'Your keep. Goods are stored here.';return''}
+function endStroke(){const m=paint&&paint.e||stroke&&stroke.e||'';if(stroke&&stroke.length){const L=stroke;undo.push(()=>L.reverse().forEach(f=>f()));noise(420,.2,.2)}stroke=null;if(layoutDirty)layout();resit();panel([m,salvText()].filter(Boolean).join(' '))}
+function about(o){if(!o)return'';if(o.t==='b'){const I=T.item[o.k],w=units.filter(u=>u.job===o&&!u.dead).length;return`${I.n}${I.jobs?`: ${w} of ${I.jobs} workers`:''}${o.dep?`, ${o.dep.left} ${o.dep.k==='ame'?'amethyst':o.dep.k} left`:''}${o.k==='farm'?`, ${G.fields.filter(f=>Math.hypot(cx(ix(f.id))-o.x,cx(jz(f.id))-o.z)<16).length} fields`:''}.${o.noway?' The way to it is blocked. Add a gate or a bridge.':''}`}if(o.t==='dep')return`${o.k==='ame'?'Amethyst crystals':o.k==='gold'?'Golden rocks':'Grey rocks'}: ${o.left} left. Build ${o.k==='ame'?'an amethyst mine':o.k==='gold'?'a gold mine':'a quarry'} here.`;if(o.t==='tree')return o.mark?'This tree is marked for cutting. To unmark it, use Cut forest and tap it again.':'A tree. Use Cut forest to clear it.';if(o.t==='keep')return'Your keep. Goods are stored here.';return''}
 function buildTap(x,y){let e='';const p=gp(x,y);
  if(tool==='remove')e=removeAt(p,x,y);
  else if(tool==='move'){if(!moving){moving=pickArmy(x,y,true);if(!moving)e='Nobody there. Tap closer to a soldier or your wizard.'}else{const w=topPoint(x,y),hi=w&&climbs(moving),q=hi?w:p;if(!q)return;e=repost(moving,q.x,q.z,hi);if(e&&w&&!hi)e='Only archers, crossbows and your wizard can stand on walls and towers.';if(!e){const wz=moving.k==='mage';moving=null;if(wz)e=`Your wizard is there now. He heals within ${REACH} steps without leaving, or farther from a tower.`;else if(G.attack)e='Order given. He goes there when time runs again.'}}}
