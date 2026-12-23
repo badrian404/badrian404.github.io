@@ -55,7 +55,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 </style>
 <section id="setup" class="scr dlg" hidden><div class="card"><h2>Choose your battle</h2><div id="setupBody"></div><div class="row foot"><button class="btn" data-back>Back</button><button class="btn main" id="b-start">Start the duel</button></div></div></section>
 <section id="settings" class="scr dlg" hidden><div class="card"><h2>Settings</h2><div id="setBody"></div><div class="row foot"><button class="btn main" data-back>Done</button></div></div></section>
-<section id="help" class="scr dlg" hidden><div class="card" style="width:min(760px,100%)"><h2>How to play</h2><ul class="how" id="howA"></ul><h3>Bonus moves: cast one, then still place your rune</h3><ul class="how sp" id="howB"></ul><h3>Controls</h3><p style="margin:0">Mouse or touch: tap a tile. Keyboard: arrows and Enter, 1 to 7 for bonus moves, Esc to pause. Controller: stick or D-pad to aim, A to place, LB and RB to pick a bonus move, X to cast it, B to cancel, Start to pause.</p><div class="row foot"><button class="btn main" data-back>Got it</button></div></div></section>
+<section id="help" class="scr dlg" hidden><div class="card" style="width:min(760px,100%)"><h2>How to play</h2><ul class="how" id="howA"></ul><h3>Bonus moves: cast one, then still place your rune</h3><ul class="how sp" id="howB"></ul><h3>Controls</h3><p style="margin:0">Mouse or touch: tap a tile. Keyboard: arrows and Enter, 1 to 7 for bonus moves, Esc to pause. </p><h3>Game controller (Xbox, PlayStation, Steam Deck)</h3><p style="margin:0">Stick or D-pad to aim. A (Cross) places your rune. LB and RB (L1 and R1) choose a bonus move, X (Square) gets it ready, then A picks the tile. B (Circle) cancels, Start (Options) pauses. Two players can share one controller, or use two: whoever presses a button first plays the left mage.</p><div class="row foot"><button class="btn main" data-back>Got it</button></div></div></section>
 <section id="pause" class="scr dlg" hidden><div class="card" style="width:min(380px,100%)"><h2>Paused</h2><div class="menu" style="width:100%"><button class="btn main" id="p-go">Resume</button><button class="btn" id="p-help">How to play</button><button class="btn" id="p-set">Settings</button><button class="btn" id="p-re">Restart match</button><button class="btn" id="p-quit">Save and quit to menu</button></div></div></section>
 
 <style>
@@ -1009,6 +1009,7 @@ async function growFx(ev) {
   await wait(.35);
   const old = B.tiles, n = ev.n; B.n = n; B.tiles = [];
   for (let i = 0; i < n * n; i++) { const r = Math.floor(i / n), c = i % n, q = old.find(t => t.r + ev.lead === r && t.c + ev.lead === c); if (q) B.tiles[i] = q; else { B.tiles[i] = newTile(r, c); B.tiles[i].fresh = true; } }
+  if (game.cur != null) game.cur = (Math.floor(game.cur / o) + ev.lead) * n + game.cur % o + ev.lead;   // keep the aim on the same tile
   B.tiles.forEach((t, i) => { const fr = t.fresh; t.fresh = false; t.r = Math.floor(i / n); t.c = i % n; const to = cellPos(t.r, t.c), objs = [t.mark, t.bonus, t.fury, t.wall].filter(Boolean).map(m => [m, m.position.y]), a = t.mesh.position.clone();
     if (!fr) return tw(.7, k => { const x = lerp(a.x, to.x, k), z = lerp(a.z, to.z, k), h = Math.sin(k * Math.PI) * .35; t.mesh.position.set(x, -.35 + h, z); objs.forEach(([m, y]) => m.position.set(x, y + h, z)); }, ease.io);
     const d = rr(0, .35), ry = t.mesh.rotation.y, sx = rr(-4, 4); t.mesh.visible = false; wait(d).then(() => { t.mesh.visible = true; return tw(.8, k => { t.mesh.position.set(lerp(to.x * 1.9, to.x, k), lerp(-11, -.35, k), lerp(to.z * 1.9, to.z, k)); t.mesh.rotation.set(sx * (1 - k), ry + (1 - k) * 4, sx * (1 - k)); }, ease.back); }).then(() => { t.mesh.rotation.set(0, ry, 0); t.mesh.position.copy(to).y = -.35; burst(to.clone().setY(.1), 8, '#ffe2b0', {sp: 3, life: .5}); }); });
@@ -1136,7 +1137,19 @@ function show(id, push = false) { if (push && screen) back.push(screen); if (!pu
 function goBack() { const b = back.pop(); snd.click(); const keep = back; if (b) { show(b); back = keep; } else if (game.on) resume(); else toTitle(); }
 const focusables = () => screen ? [...$(screen).querySelectorAll('button,input')].filter(e => !e.disabled && e.offsetParent) : [];
 function focusFirst() { const f = focusables(); (f.find(e => e.classList.contains('main')) || f[0])?.focus(); }
-function moveFocus(dx, dy) { const f = focusables(), a = document.activeElement; if (!f.includes(a)) return focusFirst(); const r = a.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; let b = null, bs = 1e9; for (const e of f) { if (e === a) continue; const q = e.getBoundingClientRect(), ex = q.x + q.width / 2 - x, ey = q.y + q.height / 2 - y, al = ex * dx + ey * dy, cr = Math.abs(ex * dy) + Math.abs(ey * dx); if (al < 6) continue; const s = al + cr * 2.4; if (s < bs) { bs = s; b = e; } } if (b) { b.focus(); b.scrollIntoView({block: 'nearest', inline: 'nearest'}); snd.hover(); } }
+// Move to the nearest button in a direction, measured edge to edge, so every row can be reached.
+function moveFocus(dx, dy) {
+  const f = focusables(), a = document.activeElement; if (!f.includes(a)) return focusFirst();
+  const r = a.getBoundingClientRect(); let b = null, bs = 1e9;
+  for (const e of f) {
+    if (e === a) continue; const q = e.getBoundingClientRect();
+    const gap = dy > 0 ? q.top - r.bottom : dy < 0 ? r.top - q.bottom : dx > 0 ? q.left - r.right : r.left - q.right; if (gap < -6) continue;
+    const off = dy ? Math.max(0, q.left - r.right, r.left - q.right) : Math.max(0, q.top - r.bottom, r.top - q.bottom), mid = dy ? Math.abs(q.left + q.width / 2 - r.left - r.width / 2) : Math.abs(q.top + q.height / 2 - r.top - r.height / 2);
+    if (dx && off > 0) continue; const s = Math.max(0, gap) + off * (dy ? .3 : 3) + mid * .05; if (s < bs) { bs = s; b = e; }
+  }
+  if (b) { b.focus({preventScroll: true}); b.scrollIntoView({block: 'nearest', inline: 'nearest'}); snd.hover(); } else if (dy) scrollScreen(dy * 110);
+}
+function scrollScreen(d) { const e = screen === 'ward' ? $('pick') : screen && $(screen).querySelector('.card'); if (e) e.scrollTop += d; }
 const store = () => { try { localStorage.setItem('eclipse-cfg', JSON.stringify(CFG)); } catch {} };
 const group = (title, key, items) => `<h3>${title}</h3><div class="opts">${items.map(([v, n, d]) => `<button class="chip" id="o-${key}-${v}" data-k="${key}" data-v="${v}" aria-pressed="${String(CFG.set[key]) === String(v)}"><span>${n}${d ? `<small>${d}</small>` : ''}</span></button>`).join('')}</div>`;
 function drawSetup() { $('setupBody').innerHTML = group('Players', 'mode', [['ai', 'One player', 'You against the computer'], ['two', 'Two players', 'Take turns on this device'], ['watch', 'Watch', 'Computer against computer']]) + (CFG.set.mode === 'two' ? '' : group('Computer skill', 'level', LEVELS.map((n, i) => [i, n]))) + group('Match length', 'len', Object.entries(LENS).map(([k, [n, h]]) => [k, n, h + ' health'])); }
@@ -1195,9 +1208,9 @@ $('spells').addEventListener('pointerover', e => { const b = e.target.closest('.
 $('spells').addEventListener('pointerleave', () => { if (!game.arm) tip(''); });
 
 // pointer on the board
-const ray = new THREE.Raycaster(), GP = new THREE.Plane(V3(0, 1, 0), 0), v2 = new THREE.Vector2(); let down = null, tapped = -1;
+const ray = new THREE.Raycaster(), GP = new THREE.Plane(V3(0, 1, 0), 0), v2 = new THREE.Vector2(); let down = null, tapped = -1, mx = -1, my = -1;
 function cellAt(x, y) { if (!game.S) return -1; v2.set(x / vw.w * 2 - 1, 1 - y / vw.h * 2); ray.setFromCamera(v2, cam); const p = ray.ray.intersectPlane(GP, V3()); if (!p) return -1; const c = Math.floor(p.x / T + B.n / 2), r = Math.floor(p.z / T + B.n / 2); return c < 0 || r < 0 || c >= B.n || r >= B.n ? -1 : r * B.n + c; }
-$('c').addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { padMode(false); const i = cellAt(e.clientX, e.clientY); if (i !== game.hover) { hover(i); if (i >= 0 && myTurn()) snd.hover(); } } });
+$('c').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.clientX !== mx || e.clientY !== my)) { mx = e.clientX; my = e.clientY; padMode(false); const i = cellAt(e.clientX, e.clientY); if (i !== game.hover) { hover(i); if (i >= 0 && myTurn()) snd.hover(); } } });
 $('c').addEventListener('pointerdown', e => { audioOn(); padMode(false); down = [e.clientX, e.clientY]; });
 $('c').addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 24) return; down = null; const i = cellAt(e.clientX, e.clientY); if (i < 0) { if (game.arm) disarm(); tapped = -1; return; }
   const a = cellPos(0, 0).project(cam), b = cellPos(0, 1).project(cam), px = Math.abs(a.x - b.x) * vw.w / 2;   // small tiles on touch: tap once to aim, again to place
@@ -1210,16 +1223,20 @@ const nav = (dx, dy) => screen ? (padMode(true), moveFocus(dx, dy)) : aim(dx, dy
 addEventListener('keydown', e => { audioOn(); const typing = e.target.tagName === 'INPUT', K = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key]; if (typing && !(K && K[1])) return;
   if (K) { e.preventDefault(); nav(...K); } else if (e.key === 'Escape') { if (screen === 'ward') $('w-done').click(); else if (screen === 'pause') resume(); else if (screen === 'result') toTitle(); else if (screen && screen !== 'title') goBack(); else if (game.arm) disarm(); else pause(); }
   else if (!screen && (e.key === 'Enter' || e.key === ' ')) { if (document.activeElement?.closest?.('#hud')) document.activeElement.blur(); e.preventDefault(); if (myTurn()) { doTile(game.cur); } } else if (!screen && e.key >= '1' && e.key <= '7') { game.sel = +e.key - 1; doArm(SPELLS[game.sel].id); } });
-const pst = {};
+const pst = {}; let joined = [];   // controllers that have been used, in order: with two, the first is the left mage
+function readPads() { try { return [...(navigator.getGamepads?.() || [])].filter(g => g && g.connected !== false); } catch { return []; } }   // some embedded pages block controllers
+addEventListener('gamepaddisconnected', e => { const was = joined.includes(e.gamepad.index); joined = joined.filter(i => i !== e.gamepad.index); delete pst[e.gamepad.index]; if (was) pause(); });
 function pollPads(now) {
-  const ps = [...(navigator.getGamepads?.() || [])].filter(Boolean); ps.forEach((g, gi) => {
-    if (!screen && game.on && game.mode === 'two' && ps.length > 1 && gi < 2 && game.S && gi !== game.S.turn && !g.buttons[9]?.pressed) return;
-    const s = pst[g.index] || (pst[g.index] = {b: [], t: 0, d: ''}), hitB = i => { const p = !!g.buttons[i]?.pressed, r = p && !s.b[i]; s.b[i] = p; return r; };
-    let x = Math.abs(g.axes[0]) > .55 ? Math.sign(g.axes[0]) : 0, y = Math.abs(g.axes[1]) > .55 ? Math.sign(g.axes[1]) : 0; if (g.buttons[14]?.pressed) x = -1; if (g.buttons[15]?.pressed) x = 1; if (g.buttons[12]?.pressed) y = -1; if (g.buttons[13]?.pressed) y = 1; if (x && y && screen) x = 0;
+  readPads().forEach(g => {
+    const s = pst[g.index] || (pst[g.index] = {b: g.buttons.map(b => b.pressed), t: 0, d: ''});
+    if (!joined.includes(g.index)) { if (!g.buttons.some(b => b.pressed) && !g.axes.slice(0, 2).some(v => Math.abs(v) > .55 && Math.abs(v) <= 1)) return; joined.push(g.index); }
+    const hitB = i => { const p = !!g.buttons[i]?.pressed, r = p && !s.b[i]; s.b[i] = p; return r; };
+    if (!screen && game.on && game.mode === 'two' && joined.length > 1 && game.S && joined.indexOf(g.index) !== game.S.turn) { const st = hitB(9); g.buttons.forEach((q, i) => { s.b[i] = q.pressed; }); if (st) pause(); return; }   // not this player's turn
+    let x = Math.abs(g.axes[0]) > .55 ? Math.sign(g.axes[0]) : 0, y = Math.abs(g.axes[1]) > .55 ? Math.sign(g.axes[1]) : 0; if (g.buttons[14]?.pressed) x = -1; if (g.buttons[15]?.pressed) x = 1; if (g.buttons[12]?.pressed) y = -1; if (g.buttons[13]?.pressed) y = 1; if (x && y && screen) x = 0; if (screen && Math.abs(g.axes[3] || 0) > .3) scrollScreen(g.axes[3] * 14);
     const d = x + ',' + y; if (d === '0,0') s.d = ''; else if (s.d !== d || now > s.t) { s.t = now + (s.d === d ? 130 : 330); s.d = d; nav(x, y); }
     const A = hitB(0), Bb = hitB(1), X = hitB(2), Y = hitB(3), LB = hitB(4), RB = hitB(5), ST = hitB(9); if (A || Bb || X || Y || LB || RB || ST) { audioOn(); padMode(true); }
     if (screen) { if (A) document.activeElement?.matches('button') ? document.activeElement.click() : focusFirst(); if (Bb || (ST && screen === 'pause')) dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); if (screen === 'ward' && (LB || RB)) { const t = [...$('tabs').children], i = t.findIndex(q => q.getAttribute('aria-pressed') === 'true'); t[(i + (RB ? 1 : t.length - 1)) % t.length].click(); $('tabs').querySelector('[aria-pressed=true]').scrollIntoView({inline: 'center', block: 'nearest'}); } }
-    else if (game.on) { if (ST) pause(); if (LB || RB) { game.sel = (game.sel + (RB ? 1 : 6)) % 7; const q = SPELLS[game.sel]; snd.hover(); if (game.arm) disarm(); hud(); if (myTurn()) tip(`<b>${q.name}:</b> ${q.text} X to cast.`); } if ((X || Y) && myTurn()) { doArm(SPELLS[game.sel].id); } if (Bb && game.arm) disarm(); if (A && myTurn()) { doTile(game.cur); } }
+    else if (game.on) { if (ST) pause(); if (LB || RB) { game.sel = (game.sel + (RB ? 1 : 6)) % 7; const q = SPELLS[game.sel]; snd.hover(); if (game.arm) disarm(); hud(); if (myTurn()) tip(`<b>${q.name}:</b> ${q.text} X (Square) to use.`); } if ((X || Y) && myTurn()) { doArm(SPELLS[game.sel].id); } if (Bb && game.arm) disarm(); if (A && myTurn()) { doTile(game.cur); } }
   });
 }
 
@@ -1251,7 +1268,7 @@ document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? 
 
 quiet = CFG.set.fx === 'gentle'; recolor(); rebuildArena(); setMage(0); setMage(1); setQuality(CFG.set.quality === 'auto' ? autoStart() : CFG.set.quality); toTitle();
 $('load').hidden = true; ['b-play', 'b-ward', 'b-help', 'b-set'].forEach(i => $(i).hidden = false); requestAnimationFrame(frame);
-window.ECLIPSE = {game, cam, L, CFG, view, tick, B, run, startMatch, refresh, renderer, scene, setQuality, composer, W, openWard, drawWard, manual: v => { manual = v; }, render: () => composer.render(.016)};
+window.ECLIPSE = {game, cam, pollPads, L, CFG, view, tick, B, run, startMatch, refresh, renderer, scene, setQuality, composer, W, openWard, drawWard, manual: v => { manual = v; }, render: () => composer.render(.016)};
 </script>
 <script data-goatcounter="https://badrian404.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body></html>

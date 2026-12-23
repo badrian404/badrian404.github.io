@@ -15,7 +15,7 @@ Tic-tac-toe as a 3D mage duel. The board starts at 3×3 and grows to 10×10 whil
 
 - **Mouse or touch:** tap a tile. On small tiles, tap once to aim and again to place.
 - **Keyboard:** arrows and Enter, 1 to 7 for bonus moves, Esc to pause.
-- **Controller:** stick or D-pad to aim, A to place, LB and RB to pick a bonus move, X to ready it, B to cancel, Start to pause. With two controllers, each player has their own.
+- **Controller (Xbox, PlayStation, Steam Deck):** stick or D-pad to aim, A (Cross) to place. LB and RB (L1 and R1) choose a bonus move, X (Square) gets it ready, then A picks the tile. B (Circle) cancels, Start (Options) pauses. All menus work too. Two players can share one controller or use two: whoever presses a button first plays the left mage.
 
 ## Changing the game
 
