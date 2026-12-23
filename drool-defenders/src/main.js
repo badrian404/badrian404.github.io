@@ -3,12 +3,13 @@ import boardUrl from './assets/board.webp';
 import { SHEETS } from './sheets.js';
 import { Sim, STAGES, TEAM, GANG, COLS, ROWS, STEP, withHelp } from './sim.js';
 import * as audio from './audio.js';
+import { TEAM_PAGES, GANG_PAGES } from './people.js';
 
 // ------------------------------------------------------------ screen setup
 // The page is always at least 1280 x 720 and grows wider or taller to fill any screen. The board stretches with it.
 const INK = '#3a0d2a', MW = 1280, MH = 720;
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d'), notch = document.getElementById('notch');
-const VERSION = '1.3'; // shown on the title screen; also change ?v= in index.html so browsers fetch the new game
+const VERSION = '1.4'; // shown on the title screen; also change ?v= in index.html so browsers fetch the new game
 let seen = '', W, H, K = 1, S = 1, ROT = false, SW = 1, PX, PY, PW, PH, SL, SR, X0, Y0, CW, CH, Z, OX, OY, backdrop = null, backFor = -1, cuts = new Map();
 function resize() {
   const full = notch.getBoundingClientRect(); let w = Math.max(1, full.width), h = Math.max(1, full.height); seen = full.width + 'x' + full.height + '@' + devicePixelRatio; const dpr = devicePixelRatio || 1; SW = w;
@@ -110,7 +111,7 @@ function react(e) {
 function shape(fill, fn, lw = 4, edge = INK) { ctx.beginPath(); fn(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (lw) { ctx.lineWidth = lw; ctx.strokeStyle = edge; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); } }
 const ell = (x, y, rx, ry, fill, lw = 0, edge) => shape(fill, () => ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, 7), lw, edge), box = (x, y, w, h, r, fill, lw = 4) => shape(fill, () => ctx.roundRect(x, y, w, h, r), lw);
 function text(s, x, y, size, color = '#fff', align = 'center', edge = Math.max(4, size * .16)) { ctx.font = `${size}px Lilita, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle'; if (edge) { ctx.lineWidth = edge; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.strokeText(s, x, y); } ctx.fillStyle = color; ctx.fillText(s, x, y); }
-function wrap(s, x, y, size, width, color) { text('', 0, 0, size); let row = '', n = 0; const put = () => text(row, x, y + n++ * size * 1.2, size, color, 'center', 0); for (const q of s.split(' ')) { const next = row ? row + ' ' + q : q; ctx.font = `${size}px Lilita, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; if (row && ctx.measureText(next).width > width) { put(); row = q; } else row = next; } put(); }
+function wrap(s, x, y, size, width, color) { text('', 0, 0, size); let row = '', n = 0; const put = () => text(row, x, y + n++ * size * 1.2, size, color, 'center', 0); for (const q of s.split(' ')) { const next = row ? row + ' ' + q : q; ctx.font = `${size}px Lilita, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; if (row && ctx.measureText(next).width > width) { put(); row = q; } else row = next; } put(); return y + n * size * 1.2; }
 const at = (x, y, s, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); fn(); ctx.restore(); };
 // Each picture is cut out and scaled once, then reused. That keeps big battles smooth on phones.
 function cut(k, f, size) { const z = Math.max(8, Math.round(size * K)), id = k + f + '|' + z; let c = cuts.get(id); if (c) return c; if (cuts.size > 700) cuts = new Map(); const n = img[k].height; c = document.createElement('canvas'); c.width = c.height = z; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img[k], f * n, 0, n, n, 0, 0, z, z); cuts.set(id, c); return c; }
@@ -214,7 +215,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => { aim(e); sweepDrool(42); });
 canvas.addEventListener('pointerup', e => { aim(e); if (screen === 'play' && held && dragging && !paused && press && Math.hypot(mouse.x - press.x, mouse.y - press.y) > 40) { useHeld(); held = null; } dragging = false; if (e.pointerType !== 'mouse') mouse = { x: -99, y: -99 }; });
 canvas.addEventListener('contextmenu', e => { e.preventDefault(); held = null; });
-addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; audio.wake(); if (e.key === 'm') toggleMute(); if (screen !== 'play') return; if (e.key === 'Escape' || e.key === 'p') { if (held) held = null; else if (sim.status === 'play') paused = !paused; } const k = cards()[+e.key - 1]; if (k && !paused) { grab(k); dragging = false; } });
+addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; audio.wake(); if (e.key === 'm') toggleMute(); if (screen === 'who') { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { page = (page + d + PAGES.length) % PAGES.length; turned = 0; } if (e.key === 'Escape') go(bookFrom); } if (screen !== 'play') return; if (e.key === 'Escape' || e.key === 'p') { if (held) held = null; else if (sim.status === 'play') paused = !paused; } const k = cards()[+e.key - 1]; if (k && !paused) { grab(k); dragging = false; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (screen === 'play' && sim.status === 'play') paused = true; audio.sleep(); } else audio.wake(); });
 
 // ------------------------------------------------------------ playing
@@ -273,6 +274,7 @@ function drawHint() {
   if (!tip && !seenLump && sim.lumps.length) { const l = sim.lumps[0]; tip = 'Flick that sugar away before a germ eats it!'; a = [px(l.x), py(l.row) - 60]; if (l.age > 6) seenLump = true; }
   if (!tip && stageNo === 3 && first && n('fairy') && sim.foes.length && sim.t < 120 && !sim.team.some(p => p.bonks || p.brk || p.fly)) { tip = 'Tap an enemy. The Tooth Fairy will do the rest.'; const f = sim.foes[0]; a = [px(f.x), py(f.row) - 120]; }
   if (!tip && stageNo === 4 && first && sim.dentistLeft && sim.foes.some(f => f.x < 3.4)) { tip = held === 'dentist' ? 'Pick a lane!' : 'In trouble? Call the Dentist. You only get one!'; if (held !== 'dentist') a = [barX() + cardX(cards().indexOf('dentist')) + 42, PY + 100, true]; }
+  if (!tip && held) { const q = TEAM_PAGES.find(q => q[0] === held); tip = held === 'scoop' ? 'Scoop: takes a friend off the board. No drool back!' : q[1] + ': ' + q[2]; }
   if (!tip) return; text('', 0, 0, 27); const w = ctx.measureText(tip).width + 54; box(W / 2 + 40 - w / 2, PY + PH - 60, w, 50, 22, '#fff'); text(tip, W / 2 + 40, PY + PH - 34, 27, INK, 'center', 0);
   if (a) at(a[0], a[1], 1, () => { if (a[2]) ctx.scale(1, -1); ctx.translate(0, Math.sin(clock * 7) * 9 - 12); shape('#ffe45c', () => { ctx.moveTo(0, 0); ctx.lineTo(-26, -28); ctx.lineTo(-11, -28); ctx.lineTo(-11, -62); ctx.lineTo(11, -62); ctx.lineTo(11, -28); ctx.lineTo(26, -28); ctx.closePath(); }, 5); });
 }
@@ -287,21 +289,39 @@ const screen_lock = () => window.screen.orientation?.lock?.('landscape').catch((
 function drawTitle() {
   scene(.08); const t = clock, s = t % 1.9; at(640, 140 + Math.sin(t * 2) * 5, 1, () => { ctx.rotate(-.03); text('DROOL', 0, -46, 128, '#7fdcff', 'center', 22); text('DEFENDERS', 0, 70, 118, '#fff', 'center', 20); });
   const far = Math.max(0, OX - 40), L = -far + SL, E = far - SR;
-  sprite('gland', t % 5 < .3 ? 6 : loop(4, 4), 130 + L, 520, 270); sprite('shield', loop(2, 1), 440 + L, 640, 260); sprite('molar', s < .2 ? 6 : loop(4, 5), 285 + L, 640, 290); sprite('ray', t % 3 < .3 ? 6 : loop(4, 4, 1), 60 + L, 690, 250); sprite('fairy', loop(4, 12), 620 + L * .4, 655, 250, { lift: 16 + Math.sin(t * 3) * 10 });
+  sprite('gland', t % 5 < .3 ? 6 : loop(4, 4), 130 + L, 520, 270); sprite('shield', loop(2, 1), 440 + L, 640, 260); sprite('molar', s < .2 ? 6 : loop(4, 5), 285 + L, 640, 290); sprite('ray', t % 3 < .3 ? 6 : loop(4, 4, 1), 60 + L, 690, 250); sprite('fairy', loop(4, 12), 620 + L * .4, 668, 220, { lift: 16 + Math.sin(t * 3) * 10 });
   sprite('gumball', loop(6, 8), 1085 + E, 470, 220); sprite('cane', loop(6, 8, 2), 1210 + E, 560, 290); sprite('bear', s > .5 && s < .65 ? 8 : loop(6, 8), 850 + E * .5 + Math.sin(t) * 10, 640, 290); for (const i of [2, 1]) sprite('germb', loop(4, 8, i), 1010 + E + i * 62, 670, 190); sprite('germ', loop(6, 9), 1010 + E, 670, 220);
-  if (s < .5) ell(360 + L + s * (900 + (E - L)), 560, 22, 22, 'rgba(190,240,255,.7)', 4, '#fff'); button('PLAY', 640 - 130, 330, 260, 96, () => go('map'), '#ff5c8a', 58); cornerMute(); shift(PX - OX + SL, OY - PY, () => text('v' + VERSION, 16, 704, 16, '#ffd7e2', 'left', 3));
+  if (s < .5) ell(360 + L + s * (900 + (E - L)), 560, 22, 22, 'rgba(190,240,255,.7)', 4, '#fff'); button('PLAY', 640 - 130, 296, 260, 92, () => go('map'), '#ff5c8a', 58); button('Who\'s who?', 640 - 100, 406, 200, 54, () => openBook('title'), '#8a4fd0', 28); cornerMute(); shift(PX - OX + SL, OY - PY, () => text('v' + VERSION, 16, 704, 16, '#ffd7e2', 'left', 3));
 }
 const open = i => i === 0 || save.stars[i - 1] > 0, FACE = ['bear', 'gumball', 'toffee', 'rred', 'jaw0'], MAPC = ['#ff9db4', '#8fd0ff', '#ffc76a', '#c9a0ff', '#ff6f7f'];
 function drawMap() {
   scene(.45); text('WHERE ARE THEY NOW?', 640, 78, 58, '#fff');
   STAGES.forEach((s, i) => { const x = 34 + i * 246, ok = open(i), o = tap(x, 150, 228, 400, () => { if (ok) { audio.play('click'); choose(i); } else audio.play('nope'); }) && ok ? -6 : 0, y = 150 + o; box(x, y + 8, 228, 400, 28, INK); box(x, y, 228, 400, 28, ok ? MAPC[i] : '#6b2b4d', 6); text(String(i + 1), x + 34, y + 38, 44, '#fff');
     if (ok) { const k = FACE[i]; sprite(k, k[0] === 'r' ? loop(4, 8, i) : k === 'jaw0' ? loop(4, 5) : loop(6, 8, i), x + 114, y + 248, k === 'jaw0' ? 250 : k === 'rred' ? 200 : 235); for (let q = 0; q < 3; q++) star(x + 56 + q * 58, y + 360, 25, save.stars[i] > q); } else { box(x + 72, y + 160, 84, 70, 13, '#ffd84d', 5); shape(null, () => ctx.arc(x + 114, y + 158, 26, Math.PI, 0), 12); text('Not yet!', x + 114, y + 360, 26, '#ffd7e2'); } wrap(s.name, x + 114, y + (s.name.length > 13 ? 283 : 296), 27, 205, ok ? INK : '#ffd7e2'); });
-  if (save.stars.every(s => s === 3)) text('EVERY STAR! Go show somebody. Anybody.', 640, 610, 32, '#ffe45c'); back(() => go('title')); cornerMute();
+  if (save.stars.every(s => s === 3)) text('EVERY STAR! Go show somebody. Anybody.', 640, 610, 32, '#ffe45c'); button('Who\'s who?', 640 - 110, 642, 220, 58, () => openBook('map'), '#8a4fd0', 29); back(() => go('title')); cornerMute();
 }
 function drawNews() {
   scene(.45); const s = STAGES[stageNo], n = s.fresh.length, cw = n > 4 ? 240 : n > 3 ? 280 : 320; text(s.name, 640, 84, 62, '#fff');
   s.fresh.forEach((k, i) => { const bad = k in GANG, d = TEAM[k] || GANG[k], x = 640 + (i - (n - 1) / 2) * (cw + 8), pop = Math.min(1, Math.max(0, since * 5 - i * .8)); if (pop) at(x, 340, pop, () => { box(-cw / 2, -190, cw - 6, 385, 28, bad ? '#8a2f6b' : '#d9f6ff', 6); text(bad ? 'SUGAR GANG' : 'YOUR TEAM', -3, -160, 26, bad ? '#ff9ee0' : '#fff'); if (k === 'dentist') prop(4, 0, -40, 230); else if (k === 'chain') { for (const j of [2, 1]) sprite('germb', loop(4, 8, j), -30 + j * 42, 52, 140); sprite('germ', loop(6, 8), -30, 52, 165); } else if (k === 'rred') ['rred', 'rgreen', 'ryellow'].forEach((q, j) => sprite(q, loop(4, 8, j), -72 + j * 70, 52 - (j % 2) * 26, 135)); else sprite(k === 'jaw' ? 'jaw0' : k, k === 'shield' || k === 'jaw' ? loop(2, 1) : loop(4, 5), 0, 52, k === 'jaw' ? 260 : 220); text(d.name, -3, 88, cw < 260 ? 27 : 31); wrap(d.blurb, -3, 120, cw < 260 ? 20 : 22, cw - 34, bad ? '#fff' : INK); }); });
   if (losses[stageNo]) text('Extra drool this time. And the Sugar Gang looks a bit soft.', 640, 578, 28, '#ffe45c'); button('OPEN WIDE!', 640 - 170, 612, 340, 84, begin, '#ff5c8a', 46); back(() => go('map'));
+}
+// The Who's Who book: tap a face, read all about them
+const PAGES = [...TEAM_PAGES, ...GANG_PAGES]; let page = 0, bookFrom = 'title', turned = 9;
+const openBook = from => { bookFrom = from; page = 0; go('who'); };
+function face(k, x, y, z, live = true) { // x, y: feet
+  const l = (n, sp) => live ? loop(n, sp) : 0; if (k === 'dentist') prop(4, x, y - z * .32, z * .95); else if (k === 'lemon') prop(1, x, y - z * .3, z * .8); else if (k === 'jaw') sprite('jaw0', l(4, 5), x, y, z * 1.12);
+  else if (k === 'chain') { for (const j of [2, 1]) sprite('germb', l(4, 8), x - z * .16 + j * z * .2, y, z * .66); sprite('germ', l(6, 9), x - z * .16, y, z * .78); } else if (k === 'rider') { sprite('bear', l(6, 8), x, y, z * .86); sprite('germ', live ? 6 + loop(2, 3) : 6, x + z * .02, y - z * .43, z * .4, { shadow: 0 }); }
+  else sprite(k, k === 'shield' || k === 'buddy' ? l(2, 1) : k[0] === 'r' && k !== 'ray' ? l(4, 8) : ['bear', 'gumball', 'slime', 'toffee', 'cane'].includes(k) ? l(6, 8) : l(4, 5), x, y, z);
+}
+function drawWho() {
+  scene(.45); text('WHO\'S WHO?', 640, 50, 54, '#fff'); turned = Math.min(9, turned + .06);
+  for (const [list, y0, label, color, from] of [[TEAM_PAGES, 98, 'YOUR SIDE', '#d9f6ff', 0], [GANG_PAGES, 366, 'THE SUGAR GANG', '#e7a3d6', TEAM_PAGES.length]]) {
+    text(label, 36, y0 + 12, 25, '#fff', 'left'); list.forEach(([k], i) => { const n = from + i, x = 34 + i % 6 * 100, y = y0 + 32 + Math.floor(i / 6) * 106, on = n === page, o = tap(x - 2, y - 2, 96, 102, () => { if (page !== n) { page = n; turned = 0; } audio.play('click'); }); box(x, y + 4, 92, 96, 17, INK); box(x, y + (on ? 3 : o ? -2 : 0), 92, 96, 17, on ? '#ffe45c' : color, on ? 6 : 4); ctx.save(); ctx.beginPath(); ctx.roundRect(x + 3, y + 3, 86, 91, 14); ctx.clip(); face(k, x + 46, y + 82, 106, on); ctx.restore(); });
+  }
+  const [k, name, does, story, tip] = PAGES[page], bad = page >= TEAM_PAGES.length, cost = TEAM[k]?.cost, x = 660, w = 586, cx = x + w / 2; box(x, 106, w, 520, 32, INK); box(x, 98, w, 520, 32, bad ? '#8a2f6b' : '#d9f6ff', 6);
+  const pop = turned < 1 ? 1 + Math.sin(turned * Math.PI) * .09 : 1; at(cx, 300, pop, () => face(k, 0, 0, 255)); const ink = bad ? '#fff' : INK; text(name, cx, 344, 46, bad ? '#ff9ee0' : '#fff'); if (cost) { prop(0, x + 48, 144, 56); text(String(cost), x + 74, 146, 32, '#fff', 'left'); }
+  let y = wrap(does, cx, 388, 26, w - 60, ink) + 12; wrap(story, cx, y, 22, w - 80, bad ? '#f3bfe2' : '#8a2f6b'); box(x + 22, 534, w - 44, 70, 18, bad ? '#6b2350' : '#fff', 3); text('', 0, 0, 21); const long = ctx.measureText('Trick: ' + tip).width > w - 70; wrap('Trick: ' + tip, cx, long ? 557 : 570, 21, w - 70, bad ? '#ffe45c' : INK);
+  back(() => go(bookFrom)); cornerMute();
 }
 function panel(title, color) { veil(`rgba(58,13,42,${Math.min(.7, since * 3)})`); box(290, 124, 700, 480, 36, '#8a2f6b', 7); text(title, 640, 188, 66, color); }
 function drawWin() {
@@ -327,8 +347,8 @@ function animate(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now; if (!ready()) { ctx.setTransform(K, 0, 0, K, 0, 0); ctx.fillStyle = '#4a0f2e'; ctx.fillRect(0, 0, W, H); text('Making saliva...', W / 2, H / 2 - 30, 48); box(W / 2 - 200, H / 2 + 20, 400, 30, 15, '#3a0d2a'); box(W / 2 - 200, H / 2 + 20, Math.max(30, 400 * loaded / (names.length + 1)), 30, 15, '#7fdcff'); return; }
-  since += dt; if (!paused) clock += dt; audio.catchUp(); update(dt); animate(dt); hits = []; ctx.setTransform(K, 0, 0, K, 0, 0); if (sim && ['play', 'win', 'lose'].includes(screen)) drawPlay(); const menu = { title: drawTitle, map: drawMap, news: drawNews, win: drawWin, lose: drawLose }[screen] || (paused && drawPause); if (menu) shift(OX, OY, menu);
+  since += dt; if (!paused) clock += dt; audio.catchUp(); update(dt); animate(dt); hits = []; ctx.setTransform(K, 0, 0, K, 0, 0); if (sim && ['play', 'win', 'lose'].includes(screen)) drawPlay(); const menu = { title: drawTitle, who: drawWho, map: drawMap, news: drawNews, win: drawWin, lose: drawLose }[screen] || (paused && drawPause); if (menu) shift(OX, OY, menu);
 }
 requestAnimationFrame(frame);
 // A small window into the game, so the automatic play-tests can see what is going on.
-window.droolDefenders = { debug, look: () => ({ ready: ready(), screen, paused, held, stageNo, sim, stars: [...save.stars], cards: sim ? cards() : [] }), geometry: () => ({ X0, Y0, CW, CH, W, H, OX, OY, S, ROT, SW, SL, SR, PX, PY, PW, PH, cards: barX() }) };
+window.droolDefenders = { debug, look: () => ({ ready: ready(), screen, paused, held, stageNo, sim, stars: [...save.stars], cards: sim ? cards() : [] }), pages: PAGES.length, geometry: () => ({ X0, Y0, CW, CH, W, H, OX, OY, S, ROT, SW, SL, SR, PX, PY, PW, PH, cards: barX() }) };

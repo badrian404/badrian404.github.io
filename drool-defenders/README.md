@@ -6,6 +6,7 @@ Candy and germs have teamed up to take over a mouth. Stop them. Works with a fin
 - **Light fries germs, water melts candy.** Light also sunburns candy, so everyone else hits it harder. Bubbles work on everyone, but not very well later on.
 - Beaten candy leaves sugar behind. Flick it away, or a germ eats it and goes on a sugar rush.
 - Your team: Captain Molar, Drool Gland, Shiny Shield, Ray, Squirt, Bubbles, the Tooth Fairy (tap an enemy to send her) and, once per stage, the Dentist.
+- **Who's who?** on the title and stage screens tells you all about every character. The words are in `src/people.js`.
 - Five stages. The last one ends with the Jawbreaker, who has five layers.
 - Lose a stage and the next try comes with more drool and softer candy.
 - Keys: 1-9 pick a card, Esc or P pauses, M turns the sound off.
