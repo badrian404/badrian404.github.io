@@ -4,8 +4,9 @@ import { DIETS, PARTS, WEAPONS, TRAITS, STAGES, ADV, ROLES, MOBS, slotsFor, slot
 import { nestArt } from './nestart.js';
 import { MACHINES, STRONG, breaks } from './water.js';
 import { creature, partIcon, slotPos, hsl } from './draw.js';
-import { view, resize, draw, drawMenu, onEvent, effect, clearFx } from './render.js';
-import { pad, poll, menu, key, rumble, refocus } from './pad.js';
+import { view, resize, draw, drawMenu, onEvent, effect, clearFx, drawSplit, splitView, useView } from './render.js';
+import { Duo, newDuo } from './duo.js';
+import { pad, poll, menu, key, rumble, refocus, pads, menu2, buzz } from './pad.js';
 import { sfx, wake, setAudio, setMood, tune, sleep } from './audio.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
@@ -25,12 +26,14 @@ const joy = { on: false, id: -1, x: 0, y: 0 }, aim = { on: false, id: -1, x: 1, 
 const rui = { joy, aim, eats: [], look: null, kidParts: {} };
 
 const lookOf = sv => ({ hue: sv.hue, segs: sv.segs, parts: sv.body, pattern: sv.pattern });
-function relook() { rui.look = lookOf(w.sv); rui.eats = DIETS[w.sv.diet].food; rui.kidParts = Object.fromEntries(Object.entries(w.sv.body).filter(([k]) => ['mouth', 'head', 'side0', 'tail'].includes(k)).map(([k, p]) => [k, { id: p.id, lv: 1 }])); }
-const save = () => { if (w && !w.extinct) store.set('save', { ...w.sv, dna: Math.floor(w.sv.dna) }); };
+function relook() { if (duo) return duoLook(w.cur); rui.look = lookOf(w.sv); rui.eats = DIETS[w.sv.diet].food; rui.kidParts = Object.fromEntries(Object.entries(w.sv.body).filter(([k]) => ['mouth', 'head', 'side0', 'tail'].includes(k)).map(([k, p]) => [k, { id: p.id, lv: 1 }])); }
+let duo = null;   // two players: { seats: [...] }, see the end of this file
+const save = () => { if (duo) { if (w && !w.extinct) store.set('duo', w.pack()); return; } if (w && !w.extinct) store.set('save', { ...w.sv, dna: Math.floor(w.sv.dna) }); };
 
 // ---------- input
 const onStick = x => x < innerWidth * .42;
 function pdown(e) {
+  if (duo) return duoPointer(e);
   pad.on = false; padHold = false;
   wake(); if (state !== 'play' || panel) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { }
   if (e.pointerType === 'mouse') { aim.touch = false; mouse(e); if (e.button === 2) act.dash = true; else { aim.on = true; aim.id = e.pointerId; act.hold = true; } return; }
@@ -44,24 +47,25 @@ const mouse = e => point(e.clientX, e.clientY);
 function drag(e) { const dx = e.clientX - aim.x0, dy = e.clientY - aim.y0, d = hyp(dx, dy); if (d > (aim.moved ? 4 : 9)) { aim.on = aim.moved = true; aim.x = dx / d; aim.y = dy / d; } }
 let padHold = false;
 function pmove(e) {
-  if (state !== 'play' || !w) return;
+  if (state !== 'play' || !w) return; if (duo) { if (e.pointerType === 'mouse') duo.mouse = [e.clientX, e.clientY]; return; }
   if (e.pointerType === 'mouse') { if (pad.on && hyp(e.movementX, e.movementY) < 3) return; pad.on = false; mouse(e); return; }
   if (e.pointerId === joy.id && joy.on) { let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0; const d = hyp(dx, dy); if (d > 74) { joy.x0 += dx / d * (d - 74); joy.y0 += dy / d * (d - 74); dx *= 74 / d; dy *= 74 / d; } joy.x = clamp(dx / 52, -1, 1); joy.y = clamp(dy / 52, -1, 1); const l = hyp(joy.x, joy.y); if (l > 1) { joy.x /= l; joy.y /= l; } }
   if (e.pointerId === aim.id && aim.touch) drag(e);
 }
 function pup(e, cancel) {
+  if (duo) { const s = duo.seats.find(s => s.dev === 'kb'); if (s && s.hold && e.button !== 2) { s.hold = false; s.fire = !cancel; s.auto = false; } return; }
   if (e.pointerId === joy.id) { if (!cancel && state === 'play' && !panel && aim.id === -1 && performance.now() - joy.t < 200 && hyp(e.clientX - joy.tx, e.clientY - joy.ty) < 9) { aim.moved = false; act.fire = true; act.auto = point(e.clientX, e.clientY) < w.p.r * view.z; } joy.on = false; joy.id = -1; joy.x = joy.y = 0; }
   if (e.pointerId === aim.id) { if (!cancel && act.hold && state === 'play') { act.fire = true; act.auto = false; if (aim.touch) { drag(e); if (!aim.moved) act.auto = point(e.clientX, e.clientY) < w.p.r * view.z; } } aim.on = false; aim.id = -1; act.hold = false; }
 }
 cv.addEventListener('pointerdown', pdown); addEventListener('pointermove', pmove); addEventListener('pointerup', e => pup(e)); addEventListener('pointercancel', e => pup(e, true)); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; wake(); pad.on = false; keys[e.code] = true; if (state !== 'play') return; if (panel) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; wake(); if (panel && panel.join) return panel.join.key(e); pad.on = false; keys[e.code] = true; if (duo) return duoKey(e); if (state !== 'play') return; if (panel) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
   if (e.code === 'Space') { act.dash = true; e.preventDefault(); } if (e.code === 'KeyQ') swap(); if (/^Digit[1-9]$/.test(e.code)) { const i = +e.code[5] - 1; if (i < w.st.weapons.length) { w.sv.weapon = i; sfx('click'); } } if (e.code === 'KeyE') context(); if (e.code === 'KeyB') build(); if (e.code === 'Escape' || e.code === 'KeyP') pauseMenu(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 const calm = () => { for (const k in keys) keys[k] = false; joy.on = aim.on = act.hold = act.fire = act.dash = false; joy.x = joy.y = 0; joy.id = aim.id = -1; };
 addEventListener('blur', calm);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleep(); if (state === 'play' && !panel) pauseMenu(); } else wake(); });
-addEventListener('pagehide', save); addEventListener('resize', () => { resize(); if (panel && panel.redraw) panel.redraw(); }); resize();
+addEventListener('pagehide', save); addEventListener('resize', () => { resize(); if (panel && panel.redraw) panel.redraw(); if (duo) duoLayout(); }); resize();
 
 // ---------- hud
 const hud = el(`<div id="hud" hidden>
@@ -103,7 +107,7 @@ function hudStep() {
   set('ctx', nearPortal() ? 'p' : w.atNest ? 'n' : '', x => { H.c.hidden = !x; H.c.textContent = x === 'p' ? '🌀 Swim on' : '🏠 Open nest'; });
   const c = w.nestCost(); set('bld', w.canBuild() && sv.dna >= c && !b && !w.atNest ? c : 0, x => { H.b.hidden = !x; H.b.textContent = `🏠 Build nest (${x})`; });
 }
-function toast(h, p = '', t = 3.2) { toastQ.push({ h, p, t }); if (toastQ.length > 3) toastQ.splice(0, toastQ.length - 3); }
+function toast(h, p = '', t = 3.2) { if (duo) return duoToast(h, p, t); toastQ.push({ h, p, t }); if (toastQ.length > 3) toastQ.splice(0, toastQ.length - 3); }
 function toastStep(dt) { toastT -= dt; if (toastT <= 0) { const n = toastQ.shift(); if (n) { $('h2', toastEl).textContent = n.h; $('p', toastEl).textContent = n.p; toastEl.style.opacity = 1; toastT = n.t; } else { toastEl.style.opacity = 0; toastT = .1; } } }
 
 // ---------- first steps
@@ -120,13 +124,14 @@ function hintStep(dt) { if (w.sv.stage > 1 || hintI >= HINTS.length) return; con
 // ---------- what happens in the water
 function events() {
   for (const e of w.ev) {
+    if (duo) { as(e.pi || 0); if (duoEvent(e)) continue; }
     onEvent(e, w); const d = e.x !== undefined ? hyp(e.x - w.p.x, e.y - w.p.y) : 0, v = d > 900 ? 0 : 1 - d / 1100;
     if (e.t === 'note') sfx('note' + e.i); else if (e.t === 'fire') sfx(WEAPONS[e.w].line ? 'beam' : e.w === 'spit' ? 'fire' : e.w === 'ink' ? 'goo' : e.w === 'sonic' ? 'dash' : e.w); else if (v > 0) sfx({ stalker: 'bosswind', grown: 'grown', adv: 'ring', babyhome: 'baby', nestdown: 'die', nestup: 'nest', raidwon: 'advdone', reborn: 'hatch', deliver: 'baby', puff: 'boom', nesthit: 'bite', kindead: 'die', ringfail: 'no' }[e.t] || e.t, v);
     if (e.t === 'dash') w.dashed = true;
-    if (opt.rumble && pad.on) { if (e.t === 'ouch') rumble(.7, .5, 180); else if (e.t === 'fire' && e.c > .9) rumble(.25, .5, 110); else if (e.t === 'bossdead' || e.t === 'die') rumble(1, 1, 500); else if (e.t === 'grown') rumble(.4, .7, 260); }
+    if (duo) duoRumble(e); else if (opt.rumble && pad.on) { if (e.t === 'ouch') rumble(.7, .5, 180); else if (e.t === 'fire' && e.c > .9) rumble(.25, .5, 110); else if (e.t === 'bossdead' || e.t === 'die') rumble(1, 1, 500); else if (e.t === 'grown') rumble(.4, .7, 260); }
     if (e.t === 'grown') toast('Fully grown!', `Now you are big enough to fight ${w.boss ? w.boss.n : 'anything'}. Follow the 👑`, 4.5);
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
-    if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); toastQ.unshift({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}, or grow a different mouth.`, t: 3.8 }); }
+    if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); (duo ? x => duoToast(x.h, x.p, x.t) : x => toastQ.unshift(x))({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}, or grow a different mouth.`, t: 3.8 }); }
     if (e.t === 'machine') { const T = w.sv.tips ||= {}; if (!T[e.kind]) { T[e.kind] = 1; const M = MACHINES[e.kind], W = WEAPONS[M.weak], part = Object.values(PARTS).find(p => p.w === M.weak); toast(M.n, `${M.d} Break it with ${W.icon} ${W.n}: ${/s$/.test(W.n) ? 'they' : 'it'} ${M.why}.${w.st.weapons.some(x => x.id === M.weak) ? '' : ` Grow a ${part.n} at your nest.`}`, 6); if (!T.lamp) { T.lamp = 1; toast('', 'Any weapon can stop a machine for a while. Aim for its red lamp.', 3.6); } } }
     if (e.t === 'machbreak') toast(`${MACHINES[e.kind].n} destroyed!`, 'The water is calmer here now. Grab the DNA!', 2.8);
     if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
@@ -143,20 +148,21 @@ function events() {
     if (e.t === 'reborn') toast('You were eaten…', `but your young carry on! ${e.left ? `${e.left} young left.` : 'No young left. Hatch some more!'}`, 4);
     if (e.t === 'kindead') toast('', `A ${ROLES[e.role].n.toLowerCase()} was lost.`, 1.8);
     if (e.t === 'ringfail') toast('', 'Too slow! Start again at ring 1.', 2);
-    if (e.t === 'extinct') setTimeout(extinctPanel, 1100);
+    if (e.t === 'extinct' && !w.gone) { w.gone = 1; const W = w; setTimeout(() => { W.gone = 0; if (w === W && w.extinct) extinctPanel(); }, 1100); }
   }
   w.ev.length = 0;
 }
-function begin(sv, fresh) { w = new World(sv); w.p.hp = w.st.maxHp; relook(); state = 'play'; closePanel(true); hud.hidden = false; for (const k in memo) delete memo[k]; clearFx(); toastQ = []; toastT = 0; hintI = 0; hintT = fresh ? 3 : 1; enter(); save(); }
-function enter() { view.intro = 1; view.x = w.p.x; view.y = w.p.y; setMood(w.sv.stage, false); const W = worldOf(w.sv.stage); if (W && WORLDS[W].from === w.sv.stage) toast(`World ${W + 1}: ${WORLDS[W].n}`, W === 1 ? 'Much bigger water. Some animals here are tough until you find what they hate.' : 'The biggest water there is. Everybody here has a weakness. Find it!', 5); toast(w.S.n, w.S.sub, 3); if (w.sv.stage > 1) { const news = Object.values(PARTS).filter(p => p.t === w.sv.stage && !p.rare).map(p => p.n); if (news.length) toast('New body parts!', news.join(', '), 3.4); } }
+function begin(sv, fresh) { if (duo) endDuo(); w = new World(sv); w.p.hp = w.st.maxHp; relook(); state = 'play'; closePanel(true); hud.hidden = false; for (const k in memo) delete memo[k]; clearFx(); toastQ = []; toastT = 0; hintI = 0; hintT = fresh ? 3 : 1; enter(); save(); }
+function enter() { if (duo) for (const i of [1, 0]) { as(i); view.intro = 1; view.x = w.p.x; view.y = w.p.y; } view.intro = 1; view.x = w.p.x; view.y = w.p.y; setMood(w.sv.stage, false); const W = worldOf(w.sv.stage); if (W && WORLDS[W].from === w.sv.stage) toast(`World ${W + 1}: ${WORLDS[W].n}`, W === 1 ? 'Much bigger water. Some animals here are tough until you find what they hate.' : 'The biggest water there is. Everybody here has a weakness. Find it!', 5); toast(w.S.n, w.S.sub, 3); if (w.sv.stage > 1) { const news = Object.values(PARTS).filter(p => p.t === w.sv.stage && !p.rare).map(p => p.n); if (news.length) toast('New body parts!', news.join(', '), 3.4); } }
 function next() {
   const was = w.sv.stage; if (!w.advance()) return; relook(); clearFx(); save(); sfx('grown');
   if (was === LAND && !w.sv.landed) { w.sv.landed = true; save(); landPanel(); } else if (was === WORLDS[1].to) oceanPanel(); else if (was === STAGES.length) legendPanel(); else enter();
 }
 
 // ---------- panels
-function openPanel(node, o = {}) { closePanel(true); calm(); panel = { node, t0: performance.now(), ...o }; ui.append(node); hud.hidden = true; toastEl.style.opacity = 0; if (o.redraw) requestAnimationFrame(o.redraw); return node; }
-function closePanel(quiet) { if (!panel) return; const p = panel; panel = null; p.node.remove(); if (state === 'play') hud.hidden = false; if (!quiet) { sfx('click'); p.onclose && p.onclose(); } for (const k in memo) delete memo[k]; }
+const openMain = (n, o) => openPanel(n, o), closeMain = q => closePanel(q);
+function openPanel(node, o = {}) { closePanel(true); calm(); panel = { node, t0: performance.now(), ...o }; ui.append(node); hud.hidden = true; if (duo) duoHide(true); toastEl.style.opacity = 0; if (o.redraw) requestAnimationFrame(o.redraw); return node; }
+function closePanel(quiet) { if (!panel) return; const p = panel; panel = null; p.node.remove(); if (duo) duoHide(false); else if (state === 'play') hud.hidden = false; if (!quiet) { sfx('click'); p.onclose && p.onclose(); } for (const k in memo) delete memo[k]; }
 const canvasFor = (c, f, W, H) => { const d = Math.min(devicePixelRatio || 1, 2), b = c.getBoundingClientRect(), ww = W || b.width, hh = H || b.height; if (c.width !== Math.round(ww * d) || c.height !== Math.round(hh * d)) { c.width = Math.round(ww * d); c.height = Math.round(hh * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, ww, hh); f(g, ww, hh); };
 const posed = (look, x, y, a, r) => { const e = { x, y, a, seed: 2 }; spine(e, look.segs, r); return e; };
 const stageName = s => stageInfo(s).n;
@@ -164,10 +170,10 @@ const stageName = s => stageInfo(s).n;
 const NAMES = ['Bloop', 'Wobbles', 'Squidgit', 'Pip', 'Noodle', 'Blip', 'Mossy', 'Gub', 'Tiddle', 'Zuzu'];
 let crew = [];
 function title() {
-  state = 'title'; w = null; closePanel(true); hud.hidden = true; toastQ = []; toastEl.style.opacity = 0;
+  if (duo) endDuo(); state = 'title'; w = null; closePanel(true); hud.hidden = true; toastQ = []; toastEl.style.opacity = 0;
   crew = Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * view.w, y: Math.random() * view.h, a: Math.random() * TAU, v: 20 + Math.random() * 25, r: 18 + i * 5, seed: i * 9, look: [MOBS.zoomlet, MOBS.wigglet, MOBS.dartle, MOBS.emberfin, MOBS.frostling, MOBS.gooper].map(m => ({ ...m.look, angry: 0 }))[i % 6] }));
-  const sv = store.get('save', null), n = el(`<div class="panel" style="background:#06233b70"><div class="center scroll"><h1>Puddlekin</h1><p class="lede">You are one tiny cell in one drop of water. Eat, evolve, raise a family, and grow into a real animal.</p><div class="row" style="flex-direction:column">${sv ? `<button class="btn" id="go">Continue: ${esc(sv.name)}, ${esc(stageName(sv.stage))}</button><button class="btn alt sm" id="new">Start a new species</button>` : '<button class="btn" id="new">Play</button>'}</div></div></div>`);
-  openPanel(n); if (sv) $('#go', n).onclick = () => { wake(); begin(sv); }; $('#new', n).onclick = () => { wake(); create(!!sv); };
+  const sv = store.get('save', null), n = el(`<div class="panel" style="background:#06233b70"><div class="center scroll"><h1>Puddlekin</h1><p class="lede">You are one tiny cell in one drop of water. Eat, evolve, raise a family, and grow into a real animal.</p><div class="row" style="flex-direction:column">${sv ? `<button class="btn" id="go">Continue: ${esc(sv.name)}, ${esc(stageName(sv.stage))}</button><button class="btn alt sm" id="new">Start a new species</button>` : '<button class="btn" id="new">Play</button>'}<button class="btn alt sm" id="two">👥 Two players</button></div></div></div>`);
+  openPanel(n); if (sv) $('#go', n).onclick = () => { wake(); begin(sv); }; $('#new', n).onclick = () => { wake(); create(!!sv); }; $('#two', n).onclick = () => { wake(); twoPlayers(); };
 }
 function create(had) {
   let diet = 'herb', mode = 1;
@@ -188,7 +194,7 @@ function pauseMenu() {
   openPanel(n, { back: () => closePanel(), pause: 1 }); $('#r', n).onclick = () => closePanel(); $('#q', n).onclick = title;
 }
 function story(h, txt, btns, scene) { const n = el(`<div class="panel" style="background:#06233b99"><div class="center scroll"><canvas style="width:100%;height:min(34vh,260px);display:block"></canvas><h2 style="font-size:clamp(28px,7vw,46px);margin:6px 0 2px">${h}</h2><p class="lede">${txt}</p><div class="row">${btns.map((b, i) => `<button class="btn ${i ? 'alt' : ''}" data-i="${i}">${b[0]}</button>`).join('')}</div></div></div>`); openPanel(n, { tick: t => canvasFor($('canvas', n), (g, W, H) => scene(g, W, H, t)) }); n.querySelectorAll('[data-i]').forEach(b => b.onclick = btns[b.dataset.i][1]); }
-const me = (g, W, H, t, y = .55, k = .17) => { const look = lookOf(w.sv), r = H * k, e = posed(look, W / 2 + r * (look.segs - 1) * .35, H * y + Math.sin(t * 2) * 4, 0, r); creature(g, e, look, r, t); };
+const me = (g, W, H, t, y = .55, k = .17) => { if (duo) { for (const i of [0, 1]) { const look = duo.seats[i].rui.look, r = H * k * .85, e = posed(look, W * (.36 + i * .28), H * y + Math.sin(t * 2 + i) * 4, 0, r); creature(g, e, look, r, t); } return; } const look = lookOf(w.sv), r = H * k, e = posed(look, W / 2 + r * (look.segs - 1) * .35, H * y + Math.sin(t * 2) * 4, 0, r); creature(g, e, look, r, t); };
 const facts = () => `Minutes: ${Math.floor(w.sv.time / 60)} · Creatures beaten: ${w.sv.kills} · Adventures: ${w.sv.advDone} · Times eaten: ${w.sv.deaths}`;
 function extinctPanel() { const name = esc(w.sv.name); story('The last one is gone…', `But look! In the mud, two forgotten eggs of the ${name} are wobbling. Your body design is safe.`, [['Hatch and try again', () => { w.restart(); relook(); clearFx(); closePanel(); enter(); save(); }], ['Quit to title', title]], (g, W, H, t) => { for (const s of [-1, 1]) { g.save(); g.translate(W / 2 + s * 44, H * .62); g.rotate(Math.sin(t * 5 + s) * .14); g.beginPath(); g.ellipse(0, 0, 30, 40, 0, 0, TAU); g.fillStyle = hsl(w.sv.hue, 70, 82); g.fill(); g.lineWidth = 5; g.strokeStyle = hsl(w.sv.hue, 50, 40); g.stroke(); for (const [x, y] of [[-9, -10], [10, 4], [-4, 16]]) { g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fillStyle = hsl(w.sv.hue + 30, 70, 62); g.fill(); } g.restore(); } }); }
 function landPanel() { sfx('part'); story('You are out of the puddle!', `The ${esc(w.sv.name)} crawl onto land. From one tiny cell to a real animal!<br><b>${facts()}</b><br><br>And behind the grass there is a lake. A really, really big one…`, [['Jump into the lake', () => { closePanel(); enter(); }], ['Save and rest', title]], (g, W, H, t) => { g.fillStyle = '#8fdcff'; g.beginPath(); g.roundRect(0, 0, W, H, 18); g.fill(); g.save(); g.clip(); g.beginPath(); g.arc(W * .8, H * .24, H * .13, 0, TAU); g.fillStyle = '#fff3a8'; g.fill(); g.fillStyle = '#2f8fb8'; g.fillRect(0, H * .5, W * .4 + Math.sin(t) * 8, H); g.fillStyle = '#ffe1a0'; g.beginPath(); g.moveTo(W * .2, H); g.quadraticCurveTo(W * .35, H * .55, W, H * .5); g.lineTo(W, H); g.fill(); me(g, W, H, t, .62, .14); g.restore(); }); }
@@ -199,7 +205,7 @@ function legendPanel() { sfx('part'); story('You are a legend!', `The ocean hers
 const TABS = [['body', '🧬 Body'], ['family', '🥚 Family'], ['nest', '🏠 Nest'], ['mind', '✨ Instincts'], ['book', '📖 Animals'], ['looks', '🎨 Looks']];
 let tab = 'body', slot = 'mouth';
 function openNest() {
-  if (!w.atNest) return; w.opened = true; const was = w.sv.diet; sfx('click');
+  const D = duo && duo.seats[w.cur], openPanel = D ? (n, o) => seatPanel(D, n, o) : openMain, closePanel = D ? () => closeSeat(D) : closeMain; if (!w.atNest) return; w.opened = true; const was = w.sv.diet; sfx('click');
   const n = el(`<div class="panel"><div class="nh"><div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}">${t}</button>`).join('')}</div><div class="pill"></div><button class="btn sm" id="x">Swim! 🌊</button></div><div class="nb"><div class="pv"><canvas></canvas><button class="btn sm grow"></button><div class="hint"></div></div><div class="list scroll"></div></div></div>`);
   const c = $('.pv canvas', n), list = $('.list', n), growB = $('.grow', n); let marks = [];
   const paint = t => canvasFor(c, (g, W, H) => {
@@ -207,15 +213,19 @@ function openNest() {
     const look = lookOf(w.sv), port = H > W * .9, len = 1 + (look.segs - 1) * .86, r = Math.min((port ? H : W) * .84 / (len * 1.02 + 2.4), Math.min(W, H) * .2), a = port ? -Math.PI / 2 : 0, off = r * (len - 1) * .5;
     const e = posed(look, W / 2 + Math.cos(a) * off * .5, H / 2 + Math.sin(a) * off * .5, a, r); creature(g, e, look, r, t); marks = [];
     if (tab !== 'body') return;
-    for (const s of slotsFor(look.segs)) for (const k of slotType(s) === 'side' ? [1, -1] : [1]) { const q = slotPos(e.sp, s, k), out = { mouth: .75, tail: .9, side: .62, head: 0, back: 0 }[slotType(s)], x = q.x + Math.cos(q.a) * r * out, y = q.y + Math.sin(q.a) * r * out, on = s === slot, has = w.sv.body[s]; g.beginPath(); g.arc(x, y, on ? 15 + Math.sin(t * 6) * 1.5 : 11, 0, TAU); g.fillStyle = on ? 'rgba(255,215,94,.4)' : has ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.28)'; g.fill(); g.lineWidth = on ? 4 : 2.5; g.strokeStyle = on ? '#ffd75e' : '#ffffffb0'; g.stroke(); if (!has) { g.fillStyle = '#fff'; g.font = '700 17px Fredoka'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+', x, y + 1); } marks.push({ s, x, y }); }
+    for (const s of slotsFor(look.segs)) for (const k of slotType(s) === 'side' ? [1, -1] : [1]) { const q = slotPos(e.sp, s, k), out = { mouth: .75, tail: .9, side: .62, head: 0, back: 0 }[slotType(s)], x = q.x + Math.cos(q.a) * r * out, y = q.y + Math.sin(q.a) * r * out, on = s === slot, has = w.sv.body[s]; g.beginPath(); g.arc(x, y, on ? 15 + Math.sin(t * 6) * 1.5 : 11, 0, TAU); g.fillStyle = on ? 'rgba(255,215,94,.4)' : has ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.28)'; g.fill(); g.lineWidth = on ? 4 : 2.5; g.strokeStyle = on ? '#ffd75e' : '#ffffffb0'; g.stroke(); if (!has) { g.fillStyle = '#fff'; g.font = '700 17px Fredoka'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+', x, y + 1); } marks.push({ s, x, y }); const b = holder.querySelector(`[data-s="${s}:${k}"]`); if (b) { b.style.left = x + 'px'; b.style.top = y + 'px'; } }
   });
   c.addEventListener('pointerdown', e => { if (tab !== 'body') return; const b = c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; const m = marks.map(m => [hyp(m.x - x, m.y - y), m]).sort((a, b) => a[0] - b[0])[0]; if (m && m[0] < 60) { slot = m[1].s; sfx('click'); fill(true); } });
+  // the same circles as real buttons, so a controller can move over the body and pick a spot
+  const holder = $('.pv', n), cp = () => D ? D.panel : panel, BODY = '.spot.on, .list .btn', LIST = '.list .btn';
+  const goTo = where => { const P = cp(); if (where === LIST && ![...list.querySelectorAll('.btn')].some(b => !b.disabled)) { sfx('no'); return; } P.first = where; if (D) { D.menu.cur?.classList.remove('hl'); D.menu.cur = D.menu.last = null; } else refocus(); };
+  const spots = () => { const want = tab === 'body' ? slotsFor(w.sv.segs).flatMap(s => slotType(s) === 'side' ? [s + ':1', s + ':-1'] : [s + ':1']) : [], have = [...holder.querySelectorAll('.spot')]; if (have.map(b => b.dataset.s).join() !== want.join()) { have.forEach(b => b.remove()); for (const k of want) { const s = k.split(':')[0], b = el(`<button class="spot" tabindex="-1" data-s="${k}" aria-label="${s}"></button>`); b.addEventListener('hl', () => { if (slot !== s) { slot = s; sfx('click', .6); fill(true); } }); b.onclick = () => { slot = s; sfx('click'); fill(true); goTo(LIST); }; holder.append(b); } } let one = 0; holder.querySelectorAll('.spot').forEach(b => { b.classList.toggle('on', b.dataset.s.split(':')[0] === slot && !one++); }); };
   const did = ok => { sfx(ok ? 'buy' : 'no'); if (ok) { relook(); save(); fill(); } };
   const icons = () => list.querySelectorAll('canvas[data-p]').forEach(q => canvasFor(q, g => partIcon(g, q.dataset.p, PARTS[q.dataset.p].slot, 58, w.sv.hue), 58, 58));
   function fill(top) {
     const sv = w.sv, y = list.scrollTop; n.querySelectorAll('.tab').forEach(t => { t.setAttribute('aria-selected', t.dataset.t === tab); if (t.dataset.t === tab && top) t.scrollIntoView({ block: 'nearest', inline: 'center' }); }); $('.pill', n).textContent = `🧬 ${num(sv.dna)}`; list.innerHTML = '';
     const SL = { mouth: 'Mouth', head: 'Head', side: 'Side', back: 'Back', tail: 'Tail' }, hint = $('.hint', n);
-    const nx = BODY_COST[sv.segs + 1], canGrow = sv.segs < (sv.stage > 10 ? 9 : 7); growB.hidden = tab !== 'body' || !canGrow; growB.textContent = sv.segs < segCap(sv.stage) ? `Longer body (${nx})` : 'Longer body: next water'; growB.disabled = sv.segs >= segCap(sv.stage) || sv.dna < nx; hint.textContent = pad.on ? `${tab === 'body' ? `${key('lt')} / ${key('rt')} place · ` : ''}${key('lb')} / ${key('rb')} tabs · ${key('b')} swim` : tab === 'body' ? 'Tap a circle, then pick a part' : '';
+    const nx = BODY_COST[sv.segs + 1], canGrow = sv.segs < (sv.stage > 10 ? 9 : 7); growB.hidden = tab !== 'body' || !canGrow; growB.textContent = sv.segs < segCap(sv.stage) ? `Longer body (${nx})` : 'Longer body: next water'; growB.disabled = sv.segs >= segCap(sv.stage) || sv.dna < nx; hint.textContent = pad.on ? `${tab === 'body' ? `${key('a')} pick a spot · ${key('y')} body / parts · ` : ''}${key('lb')} ${key('rb')} tabs · ${key('b')} swim` : tab === 'body' ? 'Tap a circle, then pick a part' : '';
     if (tab === 'body') {
       if (!slotsFor(sv.segs).includes(slot)) slot = 'mouth'; const ty = slotType(slot), cur = sv.body[slot], fz = fitOf(slot, sv.segs);
       list.append(el(`<p class="stat">❤️ ${w.st.maxHp} &nbsp; 💨 ${Math.round(w.st.speed)} &nbsp; 🎯 x${w.st.shot.toFixed(1)} &nbsp; 🛡️ ${Math.round(w.st.arm * 100)}% &nbsp;·&nbsp; <b>${SL[ty]}${ty === 'side' && sv.segs > 1 ? ` (${{ front: 'front', mid: 'middle', back: 'rear' }[fz]})` : ''}</b></p>`));
@@ -228,7 +238,7 @@ function openNest() {
       if (cur && cur.paid) list.append(el('<p class="stat">Swapping a part gives back all the DNA you spent on it.</p>'));
     }
     if (tab === 'family') {
-      const c = w.hatchCost(), full = w.kin.length >= w.st.broodMax; list.append(el(`<p class="stat">If you are eaten, one of your young takes over. Your species lives on while one is left. <b>${w.kin.length} of ${w.st.broodMax} young</b></p>`));
+      const c = w.hatchCost(), most = duo ? w.brood() : w.st.broodMax, full = w.kin.length >= most; list.append(el(`<p class="stat">If you are eaten, one of your young takes over. Your species lives on while one is left. <b>${w.kin.length} of ${most} young</b></p>`));
       for (const r in ROLES) { const R = ROLES[r], k = w.kin.filter(k => k.role === r).length, it = el(`<div class="item"><div class="em">${R.icon}</div><div><b>${R.n}: ${k}</b><p>${R.d}</p></div><button class="btn sm">${full ? 'Nest full' : `Hatch<br>🧬 ${num(c)}`}</button></div>`); const b = it.lastChild; b.disabled = full || w.sv.dna < c; b.onclick = () => did(w.hatch(r)); list.append(it); }
       for (const k of w.kin) { const it = el(`<div class="item"><div class="em">🐾</div><div><b>${ROLES[k.role].n}</b><p>Health ${Math.ceil(k.hp)} / ${Math.round(k.maxHp)}</p></div><button class="btn alt sm">Change job</button></div>`); it.lastChild.onclick = () => { const o = Object.keys(ROLES); w.setRole(k, o[(o.indexOf(k.role) + 1) % 3]); sfx('click'); save(); fill(); }; list.append(it); }
     }
@@ -247,15 +257,16 @@ function openNest() {
     }
     if (tab === 'mind') { list.append(el('<p class="stat">Instincts stay with your species for ever.</p>')); for (const t in TRAITS) { const T = TRAITS[t], lv = sv.traits[t] || 0, c = traitCost(t, lv), it = el(`<div class="item"><div class="em">${T.icon}</div><div><b>${T.n} · ${lv}/${T.max}</b><p>${T.d}</p></div><button class="btn sm">${lv >= T.max ? 'Mastered' : `Learn<br>🧬 ${num(c)}`}</button></div>`); it.lastChild.disabled = lv >= T.max || sv.dna < c; it.lastChild.onclick = () => did(w.trait(t)); list.append(it); } }
     if (tab === 'looks') { const a = el('<div><p class="stat">Colour</p><div class="row" style="justify-content:flex-start"></div><p class="stat" style="margin-top:14px">Pattern</p><div class="row" style="justify-content:flex-start"></div></div>'); const [r1, r2] = a.querySelectorAll('.row'); for (const h of [0, 28, 48, 95, 130, 165, 190, 215, 245, 270, 300, 335]) { const b = el(`<button class="sw" style="background:${hsl(h, 72, 63)}" aria-label="Colour ${h}" aria-pressed="${sv.hue === h}"></button>`); b.onclick = () => { sv.hue = h; sfx('click'); relook(); save(); fill(); }; r1.append(b); } ['Spots', 'Stripes', 'Soft belly', 'Fireflies'].forEach((p, i) => { const b = el(`<button class="btn sm ${sv.pattern === i ? '' : 'alt'}">${p}</button>`); b.onclick = () => { sv.pattern = i; sfx('click'); relook(); save(); fill(); }; r2.append(b); }); list.append(a); }
-    icons(); list.scrollTop = top ? 0 : y;
+    icons(); list.scrollTop = top ? 0 : y; spots();
   }
   growB.onclick = () => did(w.longer()); n.querySelectorAll('.tab').forEach(t => t.onclick = () => { tab = t.dataset.t; sfx('click'); fill(true); }); $('#x', n).onclick = () => closePanel();
   const step = (list, cur, d) => list[(list.indexOf(cur) + d + list.length) % list.length];
-  openPanel(n, { tick: paint, onclose: () => { save(); if (w.sv.diet !== was) { const d = DIETS[w.sv.diet]; w.yuckN = 0; w.yuckTold = 0; toast(`You are now ${w.sv.diet === 'omni' ? 'an' : 'a'} ${d.n} ${d.icon}`, { herb: 'Eat green plants. Red meat gives you nothing now.', carn: 'Eat red meat. Green plants give you nothing now.', omni: 'You can eat green and red. Each bite gives only a third as much.' }[w.sv.diet], 4); } }, first: '.list .btn', back: () => closePanel(), tabStep: d => { tab = step(TABS.map(t => t[0]), tab, d); sfx('click'); fill(true); refocus(); }, slotStep: d => { if (tab !== 'body') return; const L = slotsFor(w.sv.segs), order = ['mouth', 'head', ...L.filter(s => /^side/.test(s)), 'tail', ...L.filter(s => /^back/.test(s))]; slot = step(order, slot, d); sfx('click'); fill(true); refocus(); } }); fill(true);
+  openPanel(n, { tick: paint, onclose: () => { save(); if (w.sv.diet !== was) { const d = DIETS[w.sv.diet]; w.yuckN = 0; w.yuckTold = 0; toast(`You are now ${w.sv.diet === 'omni' ? 'an' : 'a'} ${d.n} ${d.icon}`, { herb: 'Eat green plants. Red meat gives you nothing now.', carn: 'Eat red meat. Green plants give you nothing now.', omni: 'You can eat green and red. Each bite gives only a third as much.' }[w.sv.diet], 4); } }, first: BODY, jump: () => { if (tab !== 'body') return; const P = cp(), h = n.querySelector('.spot.hl, .spot:focus'); sfx('click', .6); goTo(h ? LIST : BODY); }, back: () => closePanel(), tabStep: d => { tab = step(TABS.map(t => t[0]), tab, d); sfx('click'); fill(true); cp().first = BODY; D ? D.menu.last = null : refocus(); }, slotStep: d => { if (tab !== 'body') return; const L = slotsFor(w.sv.segs), order = ['mouth', 'head', ...L.filter(s => /^side/.test(s)), 'tail', ...L.filter(s => /^back/.test(s))]; slot = step(order, slot, d); sfx('click'); fill(true); goTo(n.querySelector('.spot.hl, .spot:focus') ? BODY : LIST); } }); fill(true); paint(0);
 }
 
 // ---------- controller
 function padStep(dt) {
+  if (duo && !panel) return; if (panel && panel.join) { panel.join.step(); return; }
   poll(dt); document.body.classList.toggle('pad', pad.on);
   if (pad.gone) { padHold = act.hold = aim.on = false; if (state === 'play' && !panel) { pauseMenu(); return; } }
   if (!pad.on) { if (padHold) padHold = act.hold = aim.on = false; return; }
@@ -274,7 +285,7 @@ function padStep(dt) {
 let last = performance.now(), acc = 0, T = 0, slow = 0;
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000); last = now; T += dt; padStep(dt);
-  if (state === 'play' && w) {
+  if (duo && state === 'play') duoFrame(dt); else if (state === 'play' && w) {
     if (!panel) {
       slow = slow * .98 + (dt > .03 ? 1 : 0) * .02; if (slow > .6 && !view.lowres && w.t > 6) { view.lowres = true; resize(); }
       if (aim.touch && aim.id !== -1 && !aim.moved) { point(aim.tx, aim.ty); if (performance.now() - aim.t > 160) aim.on = true; }   // holding still aims at your finger
@@ -288,5 +299,84 @@ function frame(now) {
   } else drawMenu(STAGES[2], T, crew, dt);
   if (panel && panel.tick) panel.tick(T); tune();
 }
+
+// ---------- two players, one screen
+const COL = ['#ffd75e', '#8fe3ff'], small = () => touchy || innerWidth < 1000 || innerHeight < 560, usable = () => { let n = 0; try { n = [...navigator.getGamepads()].filter(g => g && g.connected).length; } catch { } return n; };
+let joinT = null;
+function as(i) { if (!duo) return; if (w.cur !== i || duo.cur !== i) { const a = duo.seats[duo.cur]; a.tab = tab; a.slot = slot; w.use(i); duo.cur = i; const b = duo.seats[i]; tab = b.tab; slot = b.slot; useView(i); } const s = duo.seats[i]; pad.on = s.dev !== 'kb'; pad.kind = s.kind; }
+function duoLook(i) { const s = duo.seats[i]; s.rui.look = lookOf(w.sv); s.rui.eats = DIETS[w.sv.diet].food; s.rui.kid = { ...s.rui.look, segs: Math.max(1, Math.ceil(w.sv.segs * .6)), parts: Object.fromEntries(Object.entries(w.sv.body).filter(([k]) => ['mouth', 'head', 'side0', 'tail'].includes(k)).map(([k, p]) => [k, { id: p.id, lv: 1 }])) }; }
+function twoPlayers() {
+  if (!small()) return joinPanel();
+  const n = el(`<div class="panel"><div class="center scroll" style="width:min(100%,560px)"><div style="font-size:54px">📺👥</div><h2 style="font-size:clamp(24px,6vw,34px);margin:4px 0">Made for large screens</h2><p class="lede">Two players share one screen, so each gets only half of it. It plays best on a TV or a big monitor.</p><p class="lede"><b>You need at least two controllers</b> connected to this device.${touchy ? '' : ' One controller and a keyboard also works.'}<br>Connected now: ${usable()}</p><div class="row"><button class="btn" id="ok">I understand, try it</button><button class="btn alt" id="bk">Back</button></div></div></div>`);
+  openPanel(n, { back: title }); $('#ok', n).onclick = joinPanel; $('#bk', n).onclick = title;
+}
+function joinPanel() {
+  const old = store.get('duo', null), js = [0, 1].map(i => ({ dev: null, kind: 'xbox', diet: ['herb', 'carn'][i], hue: [48, 200][i], ready: false, dir: '' })), H12 = [48, 200, 95, 335, 270, 20, 165, 300]; let mode = 1, done = false;
+  const n = el(`<div class="panel"><div class="center scroll" style="width:min(100%,980px)"><h2 style="font-size:clamp(26px,4vw,42px);margin:4px 0">Two players, one water</h2><p class="lede" style="margin-top:0">You are a team. Food and DNA count for both of you, and if one is eaten, the other can pop the bubble to bring them back.</p><div class="join">${[0, 1].map(i => `<div class="seat" style="--c:${COL[i]}"><b class="who">Player ${i + 1}</b><canvas></canvas><div class="info"></div></div>`).join('')}</div><p class="lede need2"></p><div class="row"><button class="btn alt sm" id="bk">Back</button></div></div></div>`);
+  const cards = [...n.querySelectorAll('.seat')], D = Object.keys(DIETS); let shown = '';
+  const claim = (dev, kind) => { const s = js.find(s => s.dev === null); if (!s || js.some(s => s.dev === dev)) return; s.dev = dev; s.kind = kind; s.t = performance.now(); sfx('hatch'); paint(); };
+  const act = (s, a) => { if (!s || !s.dev && s.dev !== 0) return; if (a === 'ok') { s.ready = true; sfx('buy'); } else if (a === 'no') { if (s.ready) s.ready = false; else s.dev = null; sfx('click'); } else if (!s.ready) { if (a === 'l' || a === 'r') s.diet = D[(D.indexOf(s.diet) + (a === 'r' ? 1 : 2)) % 3]; else s.hue = H12[(H12.indexOf(s.hue) + (a === 'd' ? 1 : 7)) % 8]; sfx('click'); } paint(); if (js.every(s => s.ready)) go(); };
+  const go = () => { if (done) return; done = true; if (old) choose(); else startDuo(js, newDuo(js[0], js[1], mode)); };
+  const choose = () => { const q = el(`<div class="panel"><div class="center scroll"><h2 style="font-size:34px;margin:0 0 10px">Ready!</h2><div class="row" style="flex-direction:column"><button class="btn" id="c">Continue: ${esc(stageName(old.stage))}</button><button class="btn alt" id="f">Start a new team</button></div></div></div>`); openPanel(q, { back: title }); $('#c', q).onclick = () => startDuo(js, old); $('#f', q).onclick = () => startDuo(js, newDuo(js[0], js[1], mode)); };
+  function paint() {
+    js.forEach((s, i) => { const kb = s.dev === 'kb', K = k => { pad.kind = s.kind; return key(k); }; cards[i].classList.toggle('in', s.dev !== null); cards[i].classList.toggle('ready', s.ready); $('.info', cards[i]).innerHTML = s.dev === null ? `<div class="big">Press <kbd>A</kbd> or <kbd>✕</kbd> on a controller${touchy || js.some(q => q.dev === 'kb') ? '' : '<br>or <kbd>Space</kbd> on the keyboard'}</div>` : `<div>${kb ? '⌨️ Keyboard and mouse' : '🎮 Controller'}</div><div class="big">◀ ${DIETS[s.diet].icon} ${DIETS[s.diet].n} ▶</div><div>▲ ▼ colour</div><div class="big">${s.ready ? '✅ Ready!' : `<kbd>${kb ? 'Space' : K('a')}</kbd> ready &nbsp; <kbd>${kb ? 'Esc' : K('b')}</kbd> leave`}</div>`; });
+    const c = usable(); $('.need2', n).textContent = c === 0 ? touchy ? 'Connect two controllers to start.' : 'Connect a controller to start. You need two controllers, or one controller and a keyboard.' : js[0].dev === null || js[1].dev === null ? `${c} controller${c > 1 ? 's' : ''} connected` : '';
+  }
+  joinT = { key: e => { if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); const s = js.find(s => s.dev === 'kb'); s ? act(s, 'ok') : claim('kb', 'xbox'); } const s = js.find(s => s.dev === 'kb'); const a = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', Escape: 'no' }[e.code]; if (a && s) act(s, a); else if (a === 'no') title(); }, step: () => {
+    for (const P of pads()) { const s = js.find(s => s.dev === P.index); if (!s) { if (P.hit[0] || P.hit[9]) claim(P.index, P.kind); else if (P.hit[1] && js.every(s => s.dev === null)) { title(); return; } continue; } const d = P.now[14] || P.mx < -.5 ? 'l' : P.now[15] || P.mx > .5 ? 'r' : P.now[12] || P.my < -.6 ? 'u' : P.now[13] || P.my > .6 ? 'd' : ''; if (d && d !== s.dir) act(s, d); s.dir = d; if (done) return; if (performance.now() - s.t > 250) { if (P.hit[0]) act(s, 'ok'); else if (P.hit[1]) act(s, 'no'); } }
+    if (shown !== (shown = usable() + '')) paint(); } };
+  openPanel(n, { join: joinT, tick: t => { js.forEach((s, i) => canvasFor($('canvas', cards[i]), (g, W, H) => { const look = { hue: s.hue, segs: 1, parts: { ...DIETS[s.diet].start } }; if (s.dev === null) g.globalAlpha = .3; creature(g, posed(look, W / 2, H / 2, -.4 + Math.sin(t * 2 + i) * .1, H * .27), look, H * .27, s.dev === null ? 0 : t * (s.ready ? 2 : 1)); g.globalAlpha = 1; })); } }); paint(); $('#bk', n).onclick = title;
+}
+const HUD2 = i => `<div class="half" style="--c:${COL[i]}"><div class="h2"><div class="tl"><div class="bar"><i style="background:#ff6f86"></i><b></b></div><div class="bar"><i style="background:#7be07f"></i><b></b></div><div class="bar en"><i style="background:#8fe3ff"></i></div></div><div class="tr"><div class="pill dna"></div></div><div class="goal2"></div><div class="boss2" hidden><span></span><div class="bar"><i></i></div></div><div class="act"><div class="round wep"><span></span></div><div class="round dash"><i></i><span>💨<small>Dash</small></span></div></div><div class="ctx2"><span class="btn c" hidden></span><span class="btn alt sm b" hidden></span></div></div><div class="toast2"><h2></h2><p></p></div></div>`;
+function startDuo(js, sv) {
+  closePanel(true); splitView(true); duo = { cur: 0, mouse: [innerWidth / 4, innerHeight / 2], seats: js.map((s, i) => ({ i, dev: s.dev, kind: s.kind || 'xbox', tab: 'body', slot: 'mouth', menu: {}, hold: false, q: [], tt: 0, memo: {}, aim: { on: false, x: 1, y: 0 }, node: el(HUD2(i)), rui: { col: COL[i] } })) };
+  duo.seats.forEach(s => { s.rui.aim = s.aim; s.rui.all = duo.seats.map(q => q.rui); ui.append(s.node); }); tab = 'body'; slot = 'mouth';
+  w = new Duo(sv); w.ev.length = 0; state = 'play'; hud.hidden = true; toastEl.style.opacity = 0; toastQ = []; for (const i of [1, 0]) { as(i); w.p.hp = w.st.maxHp; duoLook(i); } clearFx(); duoLayout(); enter(); if (sv.stage === 1 && !sv.time) duo.seats.forEach(s => { s.q.push({ h: '', p: s.dev === 'kb' ? 'WASD to swim, mouse to aim, click to shoot, Space to dash' : 'Left stick swims, right stick aims', t: 5 }, { h: '', p: `Eat ${{ herb: 'the green plants', carn: 'the red meat', omni: 'plants and meat' }[w.seats[s.i].own.diet]}. You both grow from it.`, t: 5 }); }); save();
+}
+function endDuo() { save(); duo.seats.forEach(s => s.node.remove()); duo = null; splitView(false); view.bz = 1; view.shake = view.hurt = 0; w = null; pad.on = false; }
+function duoLayout() { const wide = innerWidth >= innerHeight; duo.seats.forEach((s, i) => { Object.assign(s.node.style, wide ? { left: i * 50 + '%', top: 0, width: '50%', height: '100%' } : { left: 0, top: i * 50 + '%', width: '100%', height: '50%' }); s.node.classList.toggle('low', innerHeight * (wide ? 1 : .5) < 560); }); }
+const duoHide = h => duo.seats.forEach(s => s.node.style.visibility = h ? 'hidden' : '');
+function duoToast(h, p, t) { const s = duo.all ? duo.seats : [duo.seats[w.cur]]; for (const q of s) { q.q.push({ h, p, t }); if (q.q.length > 3) q.q.shift(); } }
+function duoEvent(e) { // what both should hear about, and the few things that work differently for a team
+  duo.all = ['grown', 'stalker', 'raid', 'raidwon', 'nestdown', 'bossdead', 'part', 'puzdone', 'advdone', 'weakfound', 'machbreak'].includes(e.t);
+  if (e.t === 'bubbled') { onEvent({ ...e, t: 'die' }, w); toast('You are in a bubble!', 'Your friend can pop it. Or wait for one of your young.', 4); as(1 - e.pi); toast(`Player ${e.pi + 1} was eaten!`, 'Swim to the bubble 🫧 and pop it.', 3.5); return true; }
+  if (e.t === 'freed') { onEvent({ ...e, t: 'puzdone' }, w); sfx('hatch'); toast('Back in the water!', '', 2); return true; }
+  if (e.t === 'reborn') { sfx('hatch'); toast('One of your young takes over', e.left ? `${e.left} young left.` : 'No young left. Hatch some more!', 3.5); return true; } return false;
+}
+function duoRumble(e) { const s = duo.seats[w.cur]; if (!opt.rumble || !s.raw) return; if (e.t === 'ouch') buzz(s.raw, .7, .5, 180); else if (e.t === 'fire' && e.c > .9) buzz(s.raw, .25, .5, 110); else if (e.t === 'bossdead' || e.t === 'die') buzz(s.raw, 1, 1, 500); }
+function duoPointer(e) { wake(); const s = duo.seats.find(s => s.dev === 'kb'); if (!s || panel || s.panel || e.pointerType !== 'mouse') return; duo.mouse = [e.clientX, e.clientY]; if (e.button === 2) s.dash = true; else s.hold = true; }
+function duoKey(e) { const s = duo.seats.find(s => s.dev === 'kb'); if (state !== 'play') return; if (panel) { if (e.code === 'Escape' && panel.pause) closePanel(); return; } if (e.code === 'KeyP' || e.code === 'Escape' && !(s && s.panel)) return pauseMenu(); if (!s) return; as(s.i); if (s.panel) { if (e.code === 'Escape' || e.code === 'KeyE') closeSeat(s); return; } if (e.code === 'Space') { s.dash = true; e.preventDefault(); } if (e.code === 'KeyQ') duoSwap(1); if (e.code === 'KeyE') context(); if (e.code === 'KeyB') build(); }
+function duoSwap(d) { const n = w.st.weapons.length; if (n < 2) return toast('', 'Grow a weapon part at your nest to get more shots.', 2.4); w.sv.weapon = (w.sv.weapon + d + n) % n; sfx('click'); }
+function seatPanel(s, n, o) { closeSeat(s, true); s.panel = { node: n, t0: performance.now(), ...o }; s.menu.cur = s.menu.last = null; s.hold = false; for (const ev of ['click', 'pointerdown']) n.addEventListener(ev, () => as(s.i), true); s.node.append(n); s.node.classList.add('nesting'); }
+function closeSeat(s, quiet) { const p = s.panel; if (!p) return; s.panel = null; p.node.remove(); s.node.classList.remove('nesting'); s.t0 = performance.now(); if (!quiet) { sfx('click'); p.onclose && p.onclose(); } }
+function seatHud(s, dt) {
+  const n = s.node, m = s.memo, p = w.p, st = w.st, sv = w.sv, put = (k, v, f) => { if (m[k] !== v) { m[k] = v; f(v); } }, B = s.bars ||= [...n.querySelectorAll('.tl .bar')], q = c => (s.els ||= {})[c] ||= $(c, n), K = (e, k) => { e.dataset.key = s.dev === 'kb' ? { y: 'Q', a: 'Space', x: 'E', up: 'B' }[k] : k === 'up' ? '▲' : key(k); };
+  const bar = (i, v, t) => { put('b' + i, Math.round(clamp(v, 0, 1) * 200), x => B[i].firstChild.style.transform = `scaleX(${x / 200})`); if (t !== undefined) put('t' + i, t, x => B[i].lastChild.textContent = x); }; bar(0, p.hp / st.maxHp, `${Math.max(0, Math.ceil(p.hp))} / ${st.maxHp}`); bar(1, sv.growth, sv.growth >= 1 ? 'Fully grown!' : `Growth ${Math.floor(sv.growth * 100)}%`); bar(2, p.en / st.maxEn);
+  put('dna', `🧬 ${num(sv.dna)} <small>&nbsp;🥚 ${w.kin.length}/${w.brood()}</small>`, x => q('.dna').innerHTML = x); put('goal', p.down > 0 ? '🫧 Hold on, help is coming' : w.who(1 - s.i).down > 0 ? `🫧 Pop Player ${2 - s.i}'s bubble` : goalText(), x => q('.goal2').textContent = x);
+  const W = st.weapons[sv.weapon] || st.weapons[0]; put('wep', W.id, () => { const e = q('.wep'); e.firstChild.innerHTML = `${WEAPONS[W.id].icon}<small>${WEAPONS[W.id].n}</small>`; K(e, 'y'); K(q('.dash'), 'a'); K(q('.c'), 'x'); K(q('.b'), 'up'); });
+  const mc = w.mach.filter(m => hyp(m.x - p.x, m.y - p.y) < 470).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y))[0], need = mc && !breaks(W.id, mc.kind) && st.weapons.find(x => breaks(x.id, mc.kind)) || !mc && weakHelp(W.id); put('need', need ? need.id : '', x => { q('.wep').classList.toggle('need', !!x); if (x) q('.wep').dataset.need = WEAPONS[x].icon; });
+  put('dash', Math.round(clamp(p.dashCd / st.dashCd, 0, 1) * 30), x => q('.dash').firstChild.style.transform = `scaleY(${x / 30})`);
+  const b = w.boss && w.boss.awake > 0 && hyp(w.boss.x - p.x, w.boss.y - p.y) < 1300 ? w.boss : null; put('boss', b ? Math.ceil(b.hp / b.maxHp * 200) : -1, x => { q('.boss2').hidden = x < 0; if (b) { q('.boss2').firstChild.textContent = sv.growth < 1 ? `${b.n} is too big for you. Swim away!` : `${b.n}, ${b.title}`; q('.boss2').lastChild.firstChild.style.transform = `scaleX(${x / 200})`; } });
+  put('ctx', p.down > 0 ? '' : nearPortal() ? 'p' : w.atNest ? 'n' : '', x => { q('.c').hidden = !x; q('.c').textContent = x === 'p' ? '🌀 Swim on' : '🏠 Open nest'; }); const c = w.nestCost(); put('bld', !(p.down > 0) && w.canBuild() && sv.dna >= c && !b && !w.atNest ? c : 0, x => { q('.b').hidden = !x; q('.b').textContent = `🏠 Build nest (${x})`; });
+  if ((s.tt -= dt) <= 0) { const v = s.q.shift(), e = q('.toast2'); if (v) { e.firstChild.textContent = v.h; e.lastChild.textContent = v.p; e.style.opacity = 1; s.tt = v.t; } else { e.style.opacity = 0; s.tt = .1; } }
+}
+function duoFrame(dt) {
+  if (panel) { drawSplit(w, 0, duo.seats.map(s => s.rui), as); as(0); return; }
+  const all = pads(), inp = []; slow = slow * .98 + (dt > .03 ? 1 : 0) * .02; if (slow > .6 && !view.lowres && w.t > 6) { view.lowres = true; resize(); }
+  for (const s of duo.seats) {
+    as(s.i); let mx = 0, my = 0; const k = (a, b) => (keys[a] || keys[b] ? 1 : 0);
+    if (s.dev === 'kb') { if (!s.panel) { mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); const X = (w.p.x - view.x) * view.z + view.w / 2 + view.ox, Y = (w.p.y - view.y) * view.z + view.h / 2 + view.oy, dx = duo.mouse[0] - X, dy = duo.mouse[1] - Y, d = hyp(dx, dy) || 1; s.aim.x = dx / d; s.aim.y = dy / d; s.aim.on = s.hold; } }
+    else {
+      const P = all.find(p => p.index === s.dev); if (!P) { const free = all.find(p => p.hit[0] && !duo.seats.some(q => q.dev === p.index)); if (free) { s.dev = free.index; s.lost = 0; } else if (!s.lost) { s.lost = 1; s.hold = false; pauseMenu(); $('.lede', panel.node).textContent = `Player ${s.i + 1}'s controller is gone. Connect it again and press A.`; return; } }
+      else { s.raw = P.raw; if (Object.keys(P.hit).length) wake();
+        if (s.panel) menu2(s.panel, dt, P, s.menu, { move: () => sfx('click', .6) });
+        else if (performance.now() - (s.t0 || 0) > 200) { mx = P.mx; my = P.my; s.aim.on = P.aiming; if (P.aiming) { s.aim.x = P.ax; s.aim.y = P.ay; } const H = P.hit; if (H[7]) s.hold = true; if (s.hold && !P.fire) { s.hold = false; s.fire = true; s.auto = !P.aiming; } if (H[0] || H[6] || H[4]) s.dash = true; if (!(w.p.down > 0)) { if (H[3] || H[5] || H[15]) duoSwap(1); if (H[14]) duoSwap(-1); if (H[2]) { context(); if (panel) return; } else if (H[12]) build(); } if (H[9]) { pauseMenu(); return; } } }
+    }
+    inp[s.i] = { mx, my, ax: s.aim.x, ay: s.aim.y, hold: s.hold, fire: s.fire, auto: s.auto, dash: s.dash };
+  }
+  acc = Math.min(acc + dt, .06); while (acc >= 1 / 60) { acc -= 1 / 60; w.step(1 / 60, inp); for (const s of duo.seats) { s.fire = s.dash = s.auto = false; inp[s.i].fire = inp[s.i].dash = false; } }
+  events(); duo.all = false; if (panel) return; for (const s of duo.seats) { as(s.i); if (s.panel && !w.atNest) closeSeat(s); seatHud(s, dt); if (s.panel && s.panel.tick) s.panel.tick(T); }
+  toastT = 1; setMood(w.sv.stage, !!(w.boss && w.boss.awake > 0 && w.sv.growth >= 1)); if ((saveT += dt) > 12) { saveT = 0; save(); } drawSplit(w, dt, duo.seats.map(s => s.rui), as); as(0);
+}
 title(); requestAnimationFrame(frame);
-if (location.hash === '#test') window.game = { get w() { return w; }, begin, newSave, openNest, next, relook, view, landPanel, oceanPanel, legendPanel, save, set tab(t) { tab = t; }, set slot(s) { slot = s; } };
+if (location.hash === '#test') window.game = { get w() { return w; }, get duo() { return duo; }, as: i => as(i), startDuo: (...a) => startDuo(...a), twoPlayers: () => twoPlayers(), begin, newSave, openNest, next, relook, view, landPanel, oceanPanel, legendPanel, save, set tab(t) { tab = t; }, set slot(s) { slot = s; } };

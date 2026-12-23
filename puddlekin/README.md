@@ -11,6 +11,8 @@ Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts
 - Controller: left stick swims, right stick aims, right trigger shoots (hold for a big shot), A or left trigger dashes, Y changes weapon, X opens the nest or swims on, D-pad up builds a nest, Menu pauses. All menus work with the controller too.
 - Your mouth decides your diet: grow another mouth at a nest to become a herbivore, carnivore or omnivore. Food crumbles away if nobody eats it.
 - Currents carry everything in the water. From the third water on there are machines in them: paddle wheels, water screws, swinging levers, squashers and gears. The sign on a machine shows which weapon breaks it: Goo for paddle wheels, Spores for water screws, Bubbles for levers, Shards for squashers, Zap for gears. Urchin and Prism break them all. Any weapon can stop one for a while by hitting its red lamp.
+- In the nest with a controller: move over the body with the stick or D-pad, press A on a spot, then choose a part. Y jumps between the body and the parts.
+- Two players on one split screen, as a team: two controllers, or one controller and a keyboard. Made for large screens. If one is eaten, the other can pop the bubble to bring them back.
 - The game saves itself in the browser.
 
 `index.html`, `game.js` and `icon.svg` are the finished game. The code is in `src/`: `data.js` has all the body parts, creatures, waters and bosses to tune, `sim.js` the rules, `draw.js` the creatures, `render.js` the water, `main.js` the controls and menus.
