@@ -671,7 +671,7 @@ function repairAll(){if(G.attack)return'Repairs wait until the attack is over. H
 /* ---------- save and load ---------- */
 const KEY='mendstone-realm',RES=['wood','stone','food','gold','shards'],KEEPS=['pop','tax','ration','keep','ups','healed','wave','next','day','dayT','diff','seed','cut','sides','won'];
 /* on loading, a soldier whose place is taken stands as near to it as he can */
-function settle(k,x,z,hi){if(!post(k,x,z,hi,1))return;for(let r=0;r<=40;r+=2)for(let i=0,n=r?r*4:1;i<n;i++)if(!post(k,x+Math.cos(i/n*6.283)*r,z+Math.sin(i/n*6.283)*r,0,1))return}
+function billet(k,x,z,hi){if(!post(k,x,z,hi,1))return;for(let r=0;r<=40;r+=2)for(let i=0,n=r?r*4:1;i<n;i++)if(!post(k,x+Math.cos(i/n*6.283)*r,z+Math.sin(i/n*6.283)*r,0,1))return}
 const pack=()=>({v:2,...Object.fromEntries([...RES,...KEEPS].map(k=>[k,G[k]])),ppl:units.filter(u=>u.k==='vil'&&!u.dead).length,marks:trees.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),deps:deps.map(d=>d.left),lords:G.lords.map(l=>({alive:l.alive,mine:l.mine,hp:l.hp,gold:Math.round(l.gold),stage:l.stage})),vills:G.vills.map(v=>v.own),w:structs.filter(o=>!o.own).map(o=>[o.t,o.i,o.j,o.stones.map(b=>lost(b)?1:0).join('')]),bl:G.bl.map(b=>[b.k,b.i,b.j,Math.round(b.hp*10)/10]),gr:gnd.filter(Boolean).map(g=>[g.k,g.id,(g.water?1:0)+(g.bridge?2:0)+(g.v?4:0),Math.round((g.g||0)*100)/100]),army:G.army.map(a=>[a.k,+a.x.toFixed(1),+a.z.toFixed(1),a.hi?1:0]),mage:[mage.post.x,mage.post.z,mage.post.hi?1:0]});
 let saved=null,saveT=0;const save=()=>{if(G.mode!=='play'||G.attack)return;saved=pack();try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}},wipe=()=>{saved=null;try{localStorage.removeItem(KEY)}catch(e){}};
 /* ---------- attacks ---------- */
@@ -694,7 +694,7 @@ function reset(s){const grew=s&&!(s.v>1);s=older(s);shut();parts.forEach(q=>q.t=
  G=fresh(s&&s.seed||(Math.random()*1e9|0),s&&s.diff||diff);const cut=s&&s.cut;if(s)for(const k of[...RES,...KEEPS])if(k!=='cut'&&s[k]!==undefined)G[k]=s[k];grow(G.seed,cut);navOK=false;layout();sites.forEach((q,i)=>foundLord(q,i,s&&s.lords&&s.lords[i]));spots.forEach((q,i)=>foundVill(q,i,s&&s.vills?s.vills[i]:null));
  if(s){(s.deps||[]).forEach((v,i)=>{if(deps[i])deps[i].left=v});const M=new Set(s.marks);trees.forEach(t=>t.mark=M.has(t.id));drawMarks();for(const[k,i,j,m]of s.w){const o=k==='tower'?makeTower(i,j):makeWall(k,i,j);o.stones.forEach((b,q)=>{if(m[q]==='1'){b.st=GONE;sync(b)}})}for(const[k,c,f,g]of s.gr){const q={k,id:c,water:!!(f&1),bridge:!!(f&2),v:f&4?1:0,g,hp:(T.item[k]||{}).hp||0};gnd[c]=q;if(k==='field')G.fields.push(q)}for(const b of s.bl)addBuild(...b)}
  layout();drawGround();for(let i=0;i<(s?s.ppl:T.startPeople);i++)villager(R(-4,4),R(5.4,8));
- if(s){for(const q of s.army)settle(...q);const m=s.mage;Object.assign(mage.post,{x:m[0],z:m[1],hi:!!m[2]})}else{Object.assign(mage.post,{x:2.5,z:7.5,hi:false});post('archer',-3,9,0,1);post('archer',3,9.5,0,1);pickSides();G.next=G.diff==='calm'?1e9:mode().first}
+ if(s){for(const q of s.army)billet(...q);const m=s.mage;Object.assign(mage.post,{x:m[0],z:m[1],hi:!!m[2]})}else{Object.assign(mage.post,{x:2.5,z:7.5,hi:false});post('archer',-3,9,0,1);post('archer',3,9.5,0,1);pickSides();G.next=G.diff==='calm'?1e9:mode().first}
  if(!G.sides.length)pickSides();mage.away=false;mage.slot=null;goPost();navigate();assign();$('start').hidden=$('end').hidden=$('pick').hidden=true;$('top').hidden=$('bot').hidden=$('cam').hidden=$('map').hidden=false;$('mt').textContent='Ring bell';$('mine').classList.remove('on');G.mode='play';Object.assign(C,{x:0,z:3,yaw:.5,pitch:.72});fit();if(grew){C.d=190;toast('Your kingdom is now part of a much larger world. Rival castles and villages are on the map.',9)}save()}
 const fresh=(seed,d)=>({mode:'title',...T.start,pop:T.startPop,tax:1,ration:2,keep:100,ups:{},healed:0,magic:0,lost:0,wave:0,next:1e9,attack:false,spawn:[],t:0,quiet:0,sides:[],bell:false,army:[],lords:[],vills:[],bl:[],fields:[],cut:[],seed,diff:d,cast:null,time:0,dayT:0,day:1,won:false});
 /* what to do next, for a new ruler */
@@ -870,7 +870,7 @@ const mapGo=e=>{const r=mc.getBoundingClientRect();C.x=clamp(((e.clientX-r.left)
 mc.addEventListener('pointerdown',e=>{e.preventDefault();try{mc.setPointerCapture(e.pointerId)}catch(_){}mapGo(e)});mc.addEventListener('pointermove',e=>{if(e.buttons)mapGo(e)});
 const vClose=()=>{$('vil').hidden=true;paused=wasP};$('vx').onclick=vClose;$('vg').onclick=()=>{const p=pay(GIFT);if(p)return;setVill(vAsk,'me');vClose()};
 /* ---------- new versions: browsers can keep an old copy for a while, so the game looks for a newer one itself ---------- */
-const VERSION='Dec 23, 12:29 PM';
+const VERSION='Dec 23, 12:34 PM';
 $('ver').textContent=`Version of ${VERSION}`;let checked=0;
 async function newer(){if(Date.now()-checked<60000||!/^https?:/.test(location.protocol))return;checked=Date.now();try{const t=await(await fetch(location.pathname,{cache:'reload'})).text(),m=t.match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION)$('upd').hidden=false}catch(e){}}
 $('upd').onclick=()=>{save();location.reload()};newer();setInterval(newer,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
