@@ -163,15 +163,24 @@ sc.add(new THREE.Mesh(new THREE.SphereGeometry(300,24,16),new THREE.ShaderMateri
  fragmentShader:'varying vec3 p;void main(){float h=clamp(p.y*2.2,0.,1.);vec3 a=vec3(.93,.72,.53),b=vec3(.55,.68,.72),c=vec3(.16,.33,.45);gl_FragColor=vec4(h<.4?mix(a,b,h/.4):mix(b,c,(h-.4)/.6),1.);}'})));
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const wob=(x,z)=>Math.sin(x*.11+1)*Math.cos(z*.09)+.5*Math.sin(x*.23+z*.19);
-function H(x,z){const r=Math.hypot(x,z);return -7*smooth(40,76,r)+wob(x,z)*1.3*smooth(38,56,r)+smooth(80,170,r)*(26+wob(x*.5,z*.5)*13)}
-{const g=new THREE.PlaneGeometry(400,400,110,110).rotateX(-Math.PI/2).toNonIndexed(),p=g.attributes.position,c=new Float32Array(p.count*3),k=new THREE.Color();
+/* middle of the road: straight out of the gate, then winding. The ground shader below uses the same curve */
+const roadX=z=>3.4*Math.sin((z-30)*.06)*smooth(30,54,z);
+function H(x,z){const r=Math.hypot(x,z),flat=z>0?1-.85*(1-smooth(4,13,Math.abs(x-roadX(z)))):1;return -7*smooth(40,76,r)+wob(x,z)*1.3*flat*smooth(38,56,r)+smooth(80,170,r)*(26+wob(x*.5,z*.5)*13)}
+{const g=new THREE.PlaneGeometry(400,400,110,110).rotateX(-Math.PI/2).toNonIndexed(),p=g.attributes.position,c=new Float32Array(p.count*3),k=new THREE.Color(),rock=new THREE.Color(0x6f7f6b);
  for(let i=0;i<p.count;i++)p.setY(i,H(p.getX(i),p.getZ(i)));
  for(let i=0;i<p.count;i+=3){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z),n=wob(x*2.3,z*2.1)*.5+R(-.3,.3);
-  const road=Math.abs(x-Math.sin(z*.06)*3)<3&&z>12&&z<85;
-  k.set(road?0xb89a6a:r>112?0x6f7f6b:0x7f9a4a).offsetHSL(n*.012,0,n*.035);
+  k.set(0x7f9a4a).lerp(rock,smooth(88,132,r)).offsetHSL(n*.012,0,n*.035);
   for(let j=0;j<3;j++)k.toArray(c,(i+j)*3)}
  g.setAttribute('color',new THREE.BufferAttribute(c,3));g.computeVertexNormals();
- const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.receiveShadow=true;sc.add(m)}
+ /* the road is painted per pixel, so its edges stay smooth over any slope */
+ const gm=new THREE.MeshLambertMaterial({vertexColors:true});gm.onBeforeCompile=q=>{q.uniforms.uRoad={value:new THREE.Color(0xb8945f)};
+  q.vertexShader='varying vec2 vW;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position.xz;');
+  q.fragmentShader='varying vec2 vW;uniform vec3 uRoad;\n'+q.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  {float z=vW.y,d=vW.x-3.4*sin((z-30.)*.06)*smoothstep(30.,54.,z),e=abs(d)+.16*sin(z*.9)+.1*sin(z*2.3+d);
+  float on=(1.-smoothstep(2.65,2.95,e))*smoothstep(11.,12.,z)*(1.-smoothstep(88.,104.,z));
+  float rut=1.-smoothstep(.18,.5,abs(abs(d)-1.15)),shade=clamp(diffuseColor.g/.31,.85,1.15);
+  diffuseColor.rgb=mix(diffuseColor.rgb,uRoad*shade*(1.-.13*rut)*(1.-.12*smoothstep(2.1,2.7,e)),on);}`)};
+ const m=new THREE.Mesh(g,gm);m.receiveShadow=true;sc.add(m)}
 
 /* merge coloured shapes into one low-poly mesh: [shape,w,h,d,x,y,z,colour,rx,ry,rz] */
 const SH={b:new THREE.BoxGeometry(1,1,1),c:new THREE.CylinderGeometry(.5,.5,1,8),k:new THREE.ConeGeometry(.5,1,8),p:new THREE.ConeGeometry(.71,1,4).rotateY(Math.PI/4),s:new THREE.IcosahedronGeometry(.5,1),o:new THREE.OctahedronGeometry(.5)};
@@ -184,7 +193,7 @@ function mesh(g,x=0,y=0,z=0,mat=vmat){const m=new THREE.Mesh(g,mat);m.position.s
 
 const yard=new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0xb39c70}));yard.position.y=.05;yard.receiveShadow=true;sc.add(yard);
 /* trees and rocks */
-{const put=(g,n,r0,r1,s0,s1)=>{const m=new THREE.InstancedMesh(g,vmat,n),o=new THREE.Object3D();for(let i=0;i<n;i++){let x,z;do{const a=R(6.283),r=R(r0,r1);x=Math.cos(a)*r;z=Math.sin(a)*r}while((Math.abs(x)<9||Math.abs(z)<7)&&r0<90&&Math.hypot(x,z)<78);
+{const put=(g,n,r0,r1,s0,s1)=>{const m=new THREE.InstancedMesh(g,vmat,n),o=new THREE.Object3D();for(let i=0;i<n;i++){let x,z;do{const a=R(6.283),r=R(r0,r1);x=Math.cos(a)*r;z=Math.sin(a)*r}while((Math.abs(x)<9||Math.abs(z)<7)&&r0<90&&Math.hypot(x,z)<78||z>0&&Math.abs(x-roadX(z))<6);
   o.position.set(x,H(x,z)-.1,z);o.rotation.y=R(6);o.scale.setScalar(R(s0,s1));o.updateMatrix();m.setMatrixAt(i,o.matrix)}m.castShadow=true;m.frustumCulled=false;sc.add(m)};
  put(geo([['c',.6,2,.6,0,1,0,0x5f4630],['k',4,4,4,0,3.4,0,0x3f6b46],['k',3,3.4,3,0,5.4,0,0x4c7c4d]]),150,56,125,.8,1.5);
  put(geo([['c',.6,2.4,.6,0,1.2,0,0x6b4d33],['s',4,3.6,4,0,4,0,0xc98b3a],['s',2.6,2.4,2.6,1.2,3.2,.7,0xb87630]]),46,54,95,.7,1.2);
