@@ -6,7 +6,7 @@ import { MACHINES, STRONG, breaks } from './water.js';
 import { creature, partIcon, slotPos, hsl } from './draw.js';
 import { view, resize, draw, drawMenu, onEvent, effect, clearFx, drawSplit, splitView, useView } from './render.js';
 import { Duo, newDuo } from './duo.js';
-import { pad, poll, menu, key, rumble, refocus, pads, menu2, buzz } from './pad.js';
+import { pad, poll, menu, key, rumble, refocus, pads, menu2, buzz, GRACE } from './pad.js';
 import { sfx, wake, setAudio, setMood, tune, sleep } from './audio.js';
 
 document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
@@ -176,11 +176,12 @@ const stageName = s => stageInfo(s).n;
 
 const NAMES = ['Bloop', 'Wobbles', 'Squidgit', 'Pip', 'Noodle', 'Blip', 'Mossy', 'Gub', 'Tiddle', 'Zuzu'];
 let crew = [];
+const DECK = /linux/i.test(navigator.platform + navigator.userAgent) && !/android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) <= 800 && Math.max(screen.width, screen.height) <= 1280;   // the size of a Steam Deck screen
 function title() {
   if (duo) endDuo(); state = 'title'; w = null; closePanel(true); hud.hidden = true; toastQ = []; toastEl.style.opacity = 0;
   crew = Array.from({ length: 7 }, (_, i) => ({ x: Math.random() * view.w, y: Math.random() * view.h, a: Math.random() * TAU, v: 20 + Math.random() * 25, r: 18 + i * 5, seed: i * 9, look: [MOBS.zoomlet, MOBS.wigglet, MOBS.dartle, MOBS.emberfin, MOBS.frostling, MOBS.gooper].map(m => ({ ...m.look, angry: 0 }))[i % 6] }));
-  const sv = store.get('save', null), n = el(`<div class="panel" style="background:#06233b70"><div class="center scroll"><h1>Puddlekin</h1><p class="lede">You are one tiny cell in one drop of water. Eat, evolve, raise a family, and grow into a real animal.</p><div class="row" style="flex-direction:column">${sv ? `<button class="btn" id="go">Continue: ${esc(sv.name)}, ${esc(stageName(sv.stage))}</button><button class="btn alt sm" id="new">Start a new species</button>` : '<button class="btn" id="new">Play</button>'}<button class="btn alt sm" id="two">👥 Two players</button></div></div></div>`);
-  openPanel(n); if (sv) $('#go', n).onclick = () => { wake(); begin(sv); }; $('#new', n).onclick = () => { wake(); create(!!sv); }; $('#two', n).onclick = () => { wake(); twoPlayers(); };
+  const sv = store.get('save', null), n = el(`<div class="panel" style="background:#06233b70"><div class="center scroll"><h1>Puddlekin</h1><p class="lede">You are one tiny cell in one drop of water. Eat, evolve, raise a family, and grow into a real animal.</p><div class="row" style="flex-direction:column">${sv ? `<button class="btn" id="go">Continue: ${esc(sv.name)}, ${esc(stageName(sv.stage))}</button><button class="btn alt sm" id="new">Start a new species</button>` : '<button class="btn" id="new">Play</button>'}<button class="btn alt sm" id="two">👥 Two players</button></div>${DECK && !pad.seen ? '<p class="lede" id="deck" style="font-size:15px;margin-top:16px">🎮 <b>On a Steam Deck?</b> Press any button to start using the controls. If nothing happens, set the controller layout for this browser to “Gamepad” in Steam.</p>' : ''}</div></div>`);
+  openPanel(n, { tick: () => { if (pad.seen) $('#deck', n)?.remove(); } }); if (sv) $('#go', n).onclick = () => { wake(); begin(sv); }; $('#new', n).onclick = () => { wake(); create(!!sv); }; $('#two', n).onclick = () => { wake(); twoPlayers(); };
 }
 function create(had) {
   let diet = 'herb', mode = 1;
@@ -332,14 +333,14 @@ function joinPanel() {
     const c = usable(); $('.need2', n).textContent = c === 0 ? touchy ? 'Connect two controllers, then press a button on each to wake them.' : 'Connect a controller to start. You need two controllers, or one controller and a keyboard.' : js[0].dev === null || js[1].dev === null ? `${c} controller${c > 1 ? 's' : ''} found. Press a button on the other one if it is missing.` : '';
   }
   joinT = { key: e => { if (e.repeat) return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); const s = js.find(s => s.dev === 'kb'); s ? act(s, 'ok') : claim('kb', 'xbox'); } const s = js.find(s => s.dev === 'kb'); const a = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', Escape: 'no' }[e.code]; if (a && s) act(s, a); else if (a === 'no') title(); }, step: () => {
-    const all = pads(), same = P => all.some(q => q !== P && js.some(s => s.dev === q.index) && q.now.slice(0, 10).join() === P.now.slice(0, 10).join() && Object.keys(q.hit).length);   // some computers list one controller twice
+    const all = pads(), same = P => all.some(q => q !== P && js.some(s => s.dev === q.index) && q.now.slice(0, 10).join() === P.now.slice(0, 10).join() && performance.now() - q.hitT < 150);   // some computers list one controller twice
     for (const P of all) { const s = js.find(s => s.dev === P.index); if (!s) { if (P.hit[0] || P.hit[9] || P.hit[1] && P.kind === 'nintendo') { if (!same(P) && claim(P.index, P.kind)) buzz(P.raw, .5, .6, 220); } else if (P.hit[1] && js.every(s => s.dev === null)) { title(); return; } continue; } const d = P.now[14] || P.mx < -.5 ? 'l' : P.now[15] || P.mx > .5 ? 'r' : P.now[12] || P.my < -.6 ? 'u' : P.now[13] || P.my > .6 ? 'd' : ''; if (d && d !== s.dir) act(s, d); s.dir = d; if (done) return; if (performance.now() - s.t > 250) { if (P.hit[0]) act(s, 'ok'); else if (P.hit[1]) act(s, 'no'); } }
     if (shown !== (shown = usable() + '')) paint(); } };
   pads(); openPanel(n, { join: joinT, tick: t => { js.forEach((s, i) => canvasFor($('canvas', cards[i]), (g, W, H) => { const look = { hue: s.hue, segs: 1, parts: { ...DIETS[s.diet].start } }; if (s.dev === null) g.globalAlpha = .3; creature(g, posed(look, W / 2, H / 2, -.4 + Math.sin(t * 2 + i) * .1, H * .27), look, H * .27, s.dev === null ? 0 : t * (s.ready ? 2 : 1)); g.globalAlpha = 1; })); } }); paint(); $('#bk', n).onclick = title;
 }
 const HUD2 = i => `<div class="half" style="--c:${COL[i]}"><div class="h2"><div class="tl"><div class="bar"><i style="background:#ff6f86"></i><b></b></div><div class="bar"><i style="background:#7be07f"></i><b></b></div><div class="bar en"><i style="background:#8fe3ff"></i></div></div><div class="tr"><div class="pill dna"></div></div><div class="goal2"></div><div class="boss2" hidden><span></span><div class="bar"><i></i></div></div><div class="act"><div class="round wep"><span></span></div><div class="round dash"><i></i><span>💨<small>Dash</small></span></div></div><div class="ctx2"><span class="btn c" hidden></span><span class="btn alt sm b" hidden></span></div></div><div class="toast2"><h2></h2><p></p></div></div>`;
 function startDuo(js, sv) {
-  closePanel(true); splitView(true); duo = { cur: 0, mouse: [innerWidth / 4, innerHeight / 2], seats: js.map((s, i) => ({ i, dev: s.dev, kind: s.kind || 'xbox', tab: 'body', slot: 'mouth', menu: {}, hold: false, q: [], tt: 0, memo: {}, aim: { on: false, x: 1, y: 0 }, node: el(HUD2(i)), rui: { col: COL[i] } })) };
+  closePanel(true); splitView(true); duo = { cur: 0, mouse: [innerWidth / 4, innerHeight / 2], seats: js.map((s, i) => ({ i, dev: s.dev, kind: s.kind || 'xbox', tab: 'body', slot: 'mouth', menu: {}, saw: [], hold: false, q: [], tt: 0, memo: {}, aim: { on: false, x: 1, y: 0 }, node: el(HUD2(i)), rui: { col: COL[i] } })) };
   duo.seats.forEach(s => { s.rui.aim = s.aim; s.rui.all = duo.seats.map(q => q.rui); ui.append(s.node); }); tab = 'body'; slot = 'mouth';
   w = new Duo(sv); w.ev.length = 0; state = 'play'; hud.hidden = true; toastEl.style.opacity = 0; toastQ = []; for (const i of [1, 0]) { as(i); w.p.hp = w.st.maxHp; duoLook(i); } clearFx(); duoLayout(); enter(); if (sv.stage === 1 && !sv.time) duo.seats.forEach(s => { s.q.push({ h: '', p: s.dev === 'kb' ? 'WASD to swim, mouse to aim, click to shoot, Space to dash' : 'Left stick swims, right stick aims', t: 5 }, { h: '', p: `Eat ${{ herb: 'the green plants', carn: 'the red meat', omni: 'plants and meat' }[w.seats[s.i].own.diet]}. You both grow from it.`, t: 5 }); }); save();
 }
@@ -378,8 +379,9 @@ function duoFrame(dt) {
     as(s.i); let mx = 0, my = 0; const k = (a, b) => (keys[a] || keys[b] ? 1 : 0);
     if (s.dev === 'kb') { if (!s.panel) { mx = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); my = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); const X = (w.p.x - view.x) * view.z + view.w / 2 + view.ox, Y = (w.p.y - view.y) * view.z + view.h / 2 + view.oy, dx = duo.mouse[0] - X, dy = duo.mouse[1] - Y, d = hyp(dx, dy) || 1; s.aim.x = dx / d; s.aim.y = dy / d; s.aim.on = s.hold; } }
     else {
-      const P = all.find(p => p.index === s.dev); if (!P) { const free = all.find(p => p.hit[0] && !duo.seats.some(q => q.dev === p.index)); if (free) { s.dev = free.index; s.kind = free.kind; s.lost = 0; s.memo = {}; } else if (!s.lost) { s.lost = 1; s.hold = false; pauseMenu(); $('.lede', panel.node).textContent = `Player ${s.i + 1}'s controller is gone. Connect it again, keep swimming, then press ${key('a')} on it.`; return; } }
-      else { s.raw = P.raw; s.lost = 0; if (Object.keys(P.hit).length) wake();
+      const P = all.find(p => p.index === s.dev); if (!P) { const spare = all.filter(p => !duo.seats.some(q => q.dev === p.index)), free = spare.find(p => p.hit[0]) || spare.find(p => p.id === s.id && !s.saw.includes(p.index));   // a pad that Steam gives back under a new number
+        s.away = (s.away || 0) + dt; if (free) { s.away = 0; s.dev = free.index; s.kind = free.kind; s.lost = 0; s.memo = {}; } else if (s.away > GRACE && !s.lost) { s.lost = 1; s.hold = false; pauseMenu(); $('.lede', panel.node).textContent = `Player ${s.i + 1}'s controller is gone. Connect it again, keep swimming, then press ${key('a')} on it.`; return; } }
+      else { s.raw = P.raw; s.id = P.id; s.saw = all.map(p => p.index); s.lost = s.away = 0; if (Object.keys(P.hit).length) wake();
         if (s.panel) menu2(s.panel, dt, P, s.menu, { move: () => sfx('click', .6) });
         else if (performance.now() - (s.t0 || 0) > 200) { mx = P.mx; my = P.my; s.aim.on = P.aiming; if (P.aiming) { s.aim.x = P.ax; s.aim.y = P.ay; } const H = P.hit; if (H[7]) s.hold = true; if (s.hold && !P.fire) { s.hold = false; if (!opt.auto) { s.fire = true; s.auto = !P.aiming; } } if (H[0] || H[6] || H[4]) s.dash = true; if (!(w.p.down > 0)) { if (H[3] || H[5] || H[15]) duoSwap(1); if (H[14]) duoSwap(-1); if (H[2]) { context(); if (panel) return; } else if (H[12]) build(); } if (H[9]) { pauseMenu(); return; } } }
     }
