@@ -12,7 +12,9 @@ A 3D castle simulator for the browser. Start with a keep on open land, build a k
 - **Land:** woodcutters, farmhouses with wheat and vegetables you draw yourself, orchards, chicken coops, quarries on grey rocks, amethyst mines on purple crystals, gold mines on golden rocks, and storehouses. **Cut forest** marks trees for cutting; start on a marked tree to unmark. Signs show how much is left in each mine.
 - **Town:** houses bring people. Markets, taverns, gardens, mason yards and ballistas help in other ways.
 - **Army:** each soldier is one of your villagers, trained. Archers and crossbows can stand on walls and towers. Move also works on your wizard.
-- **Rival castles:** attacks march from them. To attack one, choose Build, Move, set Pick, tap your soldiers, then tap the castle. Bring catapults and fighters. A castle you take becomes yours.
+- **Rival castles:** each lord starts with a bare keep, eight people and the same goods as you, and pays the same prices as his castle grows. Attacks march from them. To attack one, choose Build, Move, set Pick, tap your soldiers, then tap the castle. Bring catapults and fighters. A castle you take becomes yours.
+- **Water:** rivers and lakes are slow to cross, except at the pale fords or over a Drawbridge. A Fishing hut on the bank brings food.
+- **Map:** tap it to go somewhere. Make it large with its corner button, M, or D-pad down.
 - **Villages:** tap one to send a gift, or keep soldiers there to take it. Each sends goods every day. Rival lords want them too.
 - **Map:** tap it to go somewhere.
 - **Removing** things gives back their wood and stone.
