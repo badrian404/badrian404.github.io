@@ -27,13 +27,13 @@ export function play(diet, seed, stages = 10, skill = .75, log = true) {
       for (const s of w.shots) if (s.foe) { const d = hyp(s.x - p.x, s.y - p.y); if (d < 100 && rr() < skill) { tx += -s.vy * .006; ty += s.vx * .006; } }
       let g = null; const low = p.hp < w.st.maxHp * .38; const near = w.nests.reduce((a, b) => hyp(a.x - p.x, a.y - p.y) < hyp(b.x - p.x, b.y - p.y) ? a : b);
       if (low && !process.env.RECKLESS) w.flee = true; if (p.hp > w.st.maxHp * .9) w.flee = false;
-      const A = w.adv.filter(a => !a.done && !a.puzzle).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y))[0];
+      const A = w.adv.filter(a => !a.done && !a.puzzle).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y)).sort((a, b) => (b.list?.some(q => q.st === 1) ? 1 : 0) - (a.list?.some(q => q.st === 1) ? 1 : 0))[0];
       w.goBoss = false;
       if (w.flee) g = near;
       else if (w.raid && hyp(w.raid.nest.x - p.x, w.raid.nest.y - p.y) < 1500) g = w.raid.nest;
       else if (w.portal) { w.wait = (w.wait || 0) + 1; g = w.portal; }
       else if (sv.dna > 45 * sv.stage * sv.stage * .6 + 20 && nestT > 45) g = near;
-      else if (A && (sv.growth > .35)) { g = A; if (A.type === 'babies') g = A.list.find(b => b.st === 0) || A; if (A.type === 'rings') g = A.list[A.st]; if (A.list[0]?.hp) { const m = A.list[0], d = hyp(m.x - p.x, m.y - p.y); g = d > 230 ? m : { x: p.x * 2 - m.x, y: p.y * 2 - m.y }; } }
+      else if (A && (sv.growth > .35)) { g = A; if (A.type === 'babies') { g = A.list.filter(b => b.st === 0).sort((a, b) => hyp(a.x - p.x, a.y - p.y) - hyp(b.x - p.x, b.y - p.y))[0] || A; if (g.how === 'bubble' && hyp(g.x - p.x, g.y - p.y) < 110) inp.dash = 1; } if (A.type === 'rings') g = A.list[A.st]; if (A.list[0]?.hp) { const m = A.list[0], d = hyp(m.x - p.x, m.y - p.y); g = d > 230 ? m : { x: p.x * 2 - m.x, y: p.y * 2 - m.y }; } }
       else if (sv.growth >= 1 && w.boss) { w.goBoss = true; const b = w.boss, d = hyp(b.x - p.x, b.y - p.y); const o = d > 330 ? 1 : d < 250 ? -1 : 0; g = { x: p.x + (b.x - p.x) * o - (b.y - p.y) * .7, y: p.y + (b.y - p.y) * o + (b.x - p.x) * .7 }; if (b.st === 'act' && b.pat === 'charge' && d < 260 && rr() < skill) inp.dash = 1; }
       else { let bd = 900; for (const f of w.food) if (f.k === 'dna' || eats.includes(f.k)) { const d = hyp(f.x - p.x, f.y - p.y) * (f.k === 'dna' ? .6 : 1); if (d < bd) { bd = d; g = f; } } if (diet === 'carn' && bd > 200) { const m = w.nearest(p.x, p.y, 600); if (m && !m.boss) { const d = hyp(m.x - p.x, m.y - p.y); g = m.dmg && d < 170 ? { x: 2 * p.x - m.x, y: 2 * p.y - m.y } : m; } } }
       if (g) { const d = hyp(g.x - p.x, g.y - p.y) || 1; const k = threat ? .8 : 1.4; tx += (g.x - p.x) / d * k; ty += (g.y - p.y) / d * k; } else { tx -= p.x / 900 + rr() - .5; ty -= p.y / 900 + rr() - .5; }

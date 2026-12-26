@@ -1,6 +1,7 @@
 // Two players in the same water. The rules stay the ones in sim.js: this class just hands the
 // "you" of the game (w.p, w.st and your part of the save) from one player to the other.
 import { World, newSave, hyp, clamp } from './sim.js';
+import { stepCoral } from './coral.js';
 const OWN = ['body', 'diet', 'segs', 'hue', 'pattern', 'dna', 'weapon', 'traits'], NOW = ['p', 'st', 'atNest', 'want', 'yuckT', 'yuckTold', 'yuckN', 'trT'];
 export const WAIT = 12;   // seconds in the bubble before one of the young takes your place
 
@@ -39,7 +40,7 @@ export class Duo extends World {
     this.split('kin', k => this.up(k.seat || 0) ? k.seat || 0 : 1 - (k.seat || 0), () => this.stepKin(dt)); this.sv.kin = this.kin.map(k => ({ role: k.role }));
     this.split('shots', s => s.foe ? this.near(s.x, s.y) : s.by || 0, () => this.stepShots(dt));
     this.use(0); this.stepNests(dt); this.hazardsBoth(dt);
-    this.split('adv', A => this.solver(A), () => this.stepAdv(dt));
+    this.split('adv', A => this.solver(A), () => this.stepAdv(dt)); this.use(this.tick % 2); stepCoral(this, dt);
     this.use(this.up(this.tick >> 4 & 1) ? this.tick >> 4 & 1 : 1 - (this.tick >> 4 & 1));
     this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = .42; if (this.mobs.filter(m => !m.boss && !m.adv && !m.raid && !m.stalker).length < this.S.n0) this.spawnMob(); }
     this.foodT -= dt; if (this.foodT <= 0) { this.foodT = .22; this.foodEven(); }
@@ -47,7 +48,7 @@ export class Duo extends World {
     if (!this.up(0) && !this.up(1)) this.bothDown(); this.stash();
   }
   solver(A) { // the player who is doing the adventure
-    if (A.type === 'babies') { if (A.list.some(b => b.st === 1) && this.up(A.seat || 0)) return A.seat || 0; const w = A.list.filter(b => b.st === 0); return A.seat = this.closer(w.length ? w : [A]); }
+    if (A.type === 'babies') return this.closer(A.list.filter(b => b.st < 2).concat(A));   // babies look at both of you themselves
     if (A.type === 'rings') return this.closer([A.list[A.st] || A]); if (A.puzzle && !A.done) return this.closer([...(A.items || []).filter(q => !q.gone), ...(A.balls || []).filter(b => !b.home), A]); return this.near(A.x, A.y);
   }
   closer(L) { const d = i => this.up(i) ? Math.min(...L.map(q => hyp(q.x - this.who(i).x, q.y - this.who(i).y))) : 1e9; return d(0) <= d(1) ? 0 : 1; }
@@ -61,7 +62,7 @@ export class Duo extends World {
     for (const h of drops) { const dx = p.x - h.x, dy = p.y - h.y, d = hyp(dx, dy) || 1; if (d < 230) { p.vx += dx / d * 520 * (1 - d / 260); p.vy += dy / d * 520 * (1 - d / 260); } }
   }
   // ---- eaten: you float in a bubble until your friend pops it
-  die() { const p = this.p; this.sv.deaths++; this.say('die', { x: p.x, y: p.y }); Object.assign(p, { down: WAIT, hp: 0, inv: 9, vx: 0, vy: 0, hold: 0, fx: {} }); this.want = null; this.say('bubbled', { x: p.x, y: p.y }); }
+  die() { const p = this.p; this.sv.deaths++; this.say('die', { x: p.x, y: p.y }); Object.assign(p, { down: WAIT, sip: null, hp: 0, inv: 9, vx: 0, vy: 0, hold: 0, fx: {} }); this.want = null; this.say('bubbled', { x: p.x, y: p.y }); }
   floatOn(dt) {
     const p = this.p, o = this.who(1 - this.cur), dx = o.x - p.x, dy = o.y - p.y, d = hyp(dx, dy) || 1; p.inv = 9; p.atNest = false; this.atNest = null; p.x += dx / d * 26 * dt; p.y += dy / d * 26 * dt; p.a += dt * .7; p.flash = 0;
     if (this.up(1 - this.cur) && d < o.r + 46) { this.wakeUp(p.x, p.y, .5); this.say('freed', { x: p.x, y: p.y }); return; }

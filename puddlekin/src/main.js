@@ -90,7 +90,7 @@ function goalText() {
   if (w.raid) return '🚨 Raiders! Defend your nest';
   if (w.portal) return '🌀 Swim into the current to move on';
   if (sv.growth >= 1) return `👑 Beat ${w.boss ? w.boss.n : ''}`; const s = w.mobs.find(m => m.stalker); if (s) return `⚠️ A giant ${s.n} is hunting you`;
-  const a = w.adv.find(a => a.seen && !a.done && !a.puzzle); if (a) { if (a.type === 'babies') return `🐣 Babies home: ${a.list.filter(b => b.st === 2).length}/3`; if (a.type === 'rings' && a.st) return `⭕ Ring ${a.st}/8 · ${Math.max(0, a.t).toFixed(1)}s`; if (['trapped', 'guard'].includes(a.type) && hyp(a.x - w.p.x, a.y - w.p.y) < 600) return `${ADV[a.type].icon} Left to beat: ${a.left ?? a.list.length}`; }
+  const a = w.adv.find(a => a.seen && !a.done && !a.puzzle); if (a) { if (a.type === 'babies') return `🐣 Babies home: ${a.list.filter(b => b.st === 2).length}/${a.list.length}`; if (a.type === 'rings' && a.st) return `⭕ Ring ${a.st}/8 · ${Math.max(0, a.t).toFixed(1)}s`; if (['trapped', 'guard'].includes(a.type) && hyp(a.x - w.p.x, a.y - w.p.y) < 600) return `${ADV[a.type].icon} Left to beat: ${a.left ?? a.list.length}`; }
   const f = DIETS[sv.diet].food; return `${f.length > 1 ? '🍱 Eat everything' : f[0] === 'plant' ? '🌿 Eat plants' : '🍖 Eat meat'} to grow`;
 }
 let swept = 0;
@@ -140,9 +140,11 @@ function events() {
     if (e.t === 'stalker') toast(`A giant ${e.n}!`, 'It has noticed how tasty you look. Fight it or hide in the kelp.', 3.6);
     if (e.t === 'yuck' && !(w.yuckTold > w.t)) { w.yuckN = (w.yuckN || 0) + 1; w.yuckTold = w.t + 25 * w.yuckN; const carn = w.sv.diet === 'carn'; toastT = Math.min(toastT, .1); (duo ? x => duoToast(x.h, x.p, x.t) : x => toastQ.unshift(x))({ h: carn ? "Carnivores can't eat plants" : "Herbivores can't eat meat", p: `No DNA and no growth from that. Look for the ${carn ? 'red meat 🍖' : 'green plants 🌿'}, or grow a different mouth.`, t: 3.8 }); }
     if (e.t === 'machine') { const T = w.sv.tips ||= {}; if (!T[e.kind]) { T[e.kind] = 1; const M = MACHINES[e.kind], W = WEAPONS[M.weak], part = Object.values(PARTS).find(p => p.w === M.weak); toast(M.n, `${M.d} Break it with ${W.icon} ${W.n}: ${/s$/.test(W.n) ? 'they' : 'it'} ${M.why}.${w.st.weapons.some(x => x.id === M.weak) ? '' : ` Grow a ${part.n} at your nest.`}`, 6); if (!T.lamp) { T.lamp = 1; toast('', 'Any weapon can stop a machine for a while. Aim for its red lamp.', 3.6); } } }
+    if (e.t === 'coralgift') { const T = w.sv.tips ||= {}; if (!T.coral) { T.coral = 1; toast('Rainbow coral', 'It catches tiny crumbs from the water. When it glows it is full, and it shares.', 4); } }
+    if (e.t === 'strawclonk') { const T = w.sv.tips ||= {}; if (!T.straw) { T.straw = 1; toast('', 'Robots have no juice. Use your weapons on them.', 3); } }
     if (e.t === 'machbreak') toast(`${MACHINES[e.kind].n} destroyed!`, 'The water is calmer here now. Grab the DNA!', 2.8);
-    if (e.t === 'adv') toast(ADV[e.a.type].n, ADV[e.a.type].d, 3.8);
-    if (e.t === 'newbeast') toast(`New animal: ${MOBS[e.id].n}`, `${MOBS[e.id].hint} Find its weakness!`, 4.4);
+    if (e.t === 'adv') toast(e.a.n || ADV[e.a.type].n, e.a.d || ADV[e.a.type].d, 4.2);
+    if (e.t === 'newbeast') toast(`${MOBS[e.id].metal ? 'New robot' : 'New animal'}: ${MOBS[e.id].n}`, `${MOBS[e.id].hint} Find its weakness!`, 4.4);
     if (e.t === 'weakfound') toast('', `${e.n}: weak to ${weakIcon(e.weak)} ${weakName(e.weak)}. It is in your book now.`, 3.2);
     if (e.t === 'puzdone') toast('Puzzle solved!', `+${num(e.v)} DNA`, 3);
     if (e.t === 'grown' && w.boss?.look.hint) toast('', w.boss.look.hint, 4);
@@ -218,7 +220,7 @@ function openNest() {
   const hint = $('.hint', n), c = $('.pv canvas', n), list = $('.list', n), growB = $('.grow', n); let marks = [], seenD = Math.floor(w.sv.dna), seenT = 0;   // a friend can earn DNA for you while you shop
   const paint = t => canvasFor(c, (g, W, H) => {
     if (tab === 'nest') { const N = w.atNest || w.nests[0], k = Math.min(W, H) / (N.r * 2 + 40); g.save(); g.translate(W / 2, H / 2); g.scale(k, k); nestArt(g, { lv: N.lv, r: N.r, up: true, q: 1, eggs: 3 }, t, { ...w.look(), hue: w.sv.hue, look: lookOf(w.sv) }); g.restore(); return; }
-    const look = lookOf(w.sv), port = H > W * .9, len = 1 + (look.segs - 1) * .86, r = Math.min((port ? H : W) * .84 / (len * 1.02 + 2.4), Math.min(W, H) * .2), a = port ? -Math.PI / 2 : 0, off = r * (len - 1) * .5;
+    const look = lookOf(w.sv), port = H > W * .9, len = 1 + (look.segs - 1) * .86, sip = look.parts.mouth?.id === 'straw' ? .9 : 0, r = Math.min((port ? H : W) * .84 / (len * 1.02 + 2.4 + sip * .9), Math.min(W, H) * .2), a = port ? -Math.PI / 2 : 0, off = r * (len - 1) * .5 - r * sip * 1.6;
     const e = posed(look, W / 2 + Math.cos(a) * off * .5, H / 2 + Math.sin(a) * off * .5, a, r); creature(g, e, look, r, t); marks = [];
     if (tab !== 'body') return;
     for (const s of slotsFor(look.segs)) for (const k of slotType(s) === 'side' ? [1, -1] : [1]) { const q = slotPos(e.sp, s, k), out = { mouth: .75, tail: .9, side: .62, head: 0, back: 0 }[slotType(s)], x = q.x + Math.cos(q.a) * r * out, y = q.y + Math.sin(q.a) * r * out, on = s === slot, has = w.sv.body[s]; g.beginPath(); g.arc(x, y, on ? 15 + Math.sin(t * 6) * 1.5 : 11, 0, TAU); g.fillStyle = on ? 'rgba(255,215,94,.4)' : has ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.28)'; g.fill(); g.lineWidth = on ? 4 : 2.5; g.strokeStyle = on ? '#ffd75e' : '#ffffffb0'; g.stroke(); if (!has) { g.fillStyle = '#fff'; g.font = '700 17px Fredoka'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+', x, y + 1); } marks.push({ s, x, y }); const b = holder.querySelector(`[data-s="${s}:${k}"]`); if (b) { b.style.left = x + 'px'; b.style.top = y + 'px'; } }

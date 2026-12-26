@@ -14,6 +14,7 @@ export const PARTS = {
   slurper: { n: 'Slurper', slot: 'mouth', diet: 'omni', t: 1, c: 8, d: 'Sucks in food from further away.', s: { bite: 5, pull: 45 } },
   grinder: { n: 'Grinder', slot: 'mouth', diet: 'herb', t: 3, c: 70, d: 'Every meal heals you. Plants give much more DNA.', s: { bite: 8, plantX: .6, mealHeal: 3 } },
   fangs: { n: 'Fang Ring', slot: 'mouth', diet: 'carn', t: 3, c: 75, d: 'Big bites that heal you.', s: { bite: 26, leech: .25 } },
+  straw: { n: 'Sipping Straw', slot: 'mouth', diet: 'carn', t: 4, c: 130, d: 'Pokes through any skin, however tough, and holds the animal while you drink its juice. Then it goes pop! Robots are too hard.', s: { bite: 34, straw: 1, pull: 15 } },
   vacuum: { n: 'Whirlmouth', slot: 'mouth', diet: 'omni', t: 5, c: 170, d: 'A tiny whirlpool that pulls in food from everywhere.', s: { bite: 18, pull: 150, mealHeal: 2 } },
   petal: { n: 'Petal Beak', slot: 'mouth', diet: 'herb', t: 6, c: 240, d: 'A flower that munches. Plants give loads of DNA and every meal heals a lot.', s: { bite: 20, plantX: 1, mealHeal: 6 } },
   megajaw: { n: 'Megajaw', slot: 'mouth', diet: 'carn', t: 8, c: 420, rare: 1, d: 'The jaw of the ice king. Crunch!', s: { bite: 70, leech: .15 } },
@@ -132,6 +133,16 @@ Object.assign(MOBS, {
   swordfin: { n: 'Swordfin', r: 23, hp: 120, dmg: 28, spd: 165, ai: 'charge', meat: 4, dna: 13, guard: .4, weak: 'back', hint: 'Stay away from the pointy end. Its tail has no sword.', look: L(196, 4, { head: 'horn', back0: 'sail', side1: 'fins', tail: 'fluke' }, { angry: 1 }) },
 });
 
+// Little machines with ideas of their own. move: how it swims. shot: its weapon (see robots.js). They come in many colours.
+const RB = (art, hue) => ({ art, hue, segs: 1, parts: {}, angry: 1 }), robo = o => ({ ai: 'robot', metal: 1, meat: 0, guard: .5, ...o });
+Object.assign(MOBS, {
+  robofin: robo({ n: 'Robofin', r: 20, hp: 46, dmg: 11, spd: 135, move: 'zig', shot: 'cog', dna: 7, weak: 'goo', hint: 'Tick, tick, tick… all those little cogs. Something sticky would jam them.', look: RB('robo', 195) }),
+  bubblesub: robo({ n: 'Bubblesub', r: 24, hp: 64, dmg: 14, spd: 105, move: 'patrol', shot: 'torpedo', dna: 8, weak: 'zap', hint: 'A tiny submarine full of wires. Its torpedoes follow you, but they turn slowly.', look: RB('sub', 28) }),
+  boingfish: robo({ n: 'Boingfish', r: 20, hp: 58, dmg: 12, spd: 120, move: 'step', shot: 'spring', dna: 8, weak: 'bubble', hint: 'Boing, boing! It needs something to push off from. In a bubble there is nothing.', look: RB('boing', 335) }),
+  whirlfin: robo({ n: 'Whirlfin', r: 21, hp: 62, dmg: 11, spd: 130, move: 'orbit', shot: 'whirl', dna: 9, weak: 'back', hint: 'It throws whirlpools with the fan in front. The motor is at the back.', look: RB('fan', 265) }),
+  magnesub: robo({ n: 'Magnesub', r: 26, hp: 90, dmg: 15, spd: 95, move: 'bob', shot: 'magnet', dna: 10, weak: 'charge', hint: 'Its magnets pull you in. One really big knock would shake it to bits.', look: RB('msub', 2) }),
+});
+
 const B = (n, title, hue, segs, parts, pat, prize, o = {}) => ({ n, title, hue, segs, parts, pat, prize, ...o });
 export const STAGES = [
   { n: 'The Droplet', sub: 'One drop of water. Your whole world.', pal: ['#0f5a78', '#0a2f52', '#39c6d6'], R: 1350, flow: [1, 45], grow: 150, P: 1,
@@ -144,46 +155,47 @@ export const STAGES = [
     mobs: { wigglet: 5, zoomlet: 4, nipper: 2, swarmie: 2, spitling: 4, puffle: 3, lurker: 2, shellback: 1 }, n0: 28, puz: ['simon'], rocks: 16, kelp: 10, adv: ['trapped', 'rings', 'rival'], rare: ['spores', 'moss'],
     boss: B('Baron Pinch', 'of the Pond', 12, 2, { side0: 'claws', side1: 'legs', back0: 'shell', head: 'feelers' }, ['charge', 'ring', 'spawn'], 'shell', { r: 72, hp: 3800, add: 'nipper' }) },
   { n: 'The Lily Pond', sub: 'So many colours. So many teeth.', pal: ['#2470b8', '#2a2468', '#ff9ac2'], R: 1900, flow: [2, 112], mach: ['wheel', 'screw', 'wheel', 'screw'], grow: 440, P: 4.1, sting: 9,
-    mobs: { wigglet: 4, zoomlet: 5, swarmie: 2, dartle: 3, spitling: 3, gooper: 3, lurker: 2, shellback: 2 }, n0: 30, puz: ['pearls', 'quiz'], rocks: 18, kelp: 12, adv: ['guard', 'golden', 'rival'], rare: ['whiskers', 'club'],
+    mobs: { wigglet: 4, zoomlet: 5, swarmie: 2, dartle: 3, spitling: 3, gooper: 3, lurker: 2, shellback: 2, robofin: 2 }, n0: 31, puz: ['pearls', 'quiz'], rocks: 18, kelp: 12, adv: ['guard', 'golden', 'rival'], rare: ['whiskers', 'club'],
     boss: B('Old Toothy', 'Terror of the Pond', 215, 6, { mouth: 'fangs', side1: 'fins', side3: 'fins', back0: 'sail', tail: 'fluke' }, ['charge', 'charge', 'charge', 'spray'], 'legs', { r: 74, hp: 6500 }) },
   { n: 'Midnight Lake', sub: 'It is dark. Something down there is glowing.', pal: ['#0d2350', '#050a20', '#5cf2ff'], R: 2500, flow: [4, 130], mach: ['screw', 'lever', 'lever', 'wheel'], grow: 950, P: 6.3, dark: 1,
-    mobs: { wigglet: 4, zoomlet: 4, swarmie: 3, sparkler: 4, lurker: 2, gooper: 2, shellback: 1, jellop: 3 }, n0: 31, rocks: 30, kelp: 18, puz: ['simon', 'chest', 'quiz'], adv: ['guard', 'babies', 'rings'], rare: ['lure', 'bubbler'],
+    mobs: { wigglet: 4, zoomlet: 4, swarmie: 3, sparkler: 4, lurker: 2, gooper: 2, shellback: 1, jellop: 3, bubblesub: 2, robofin: 1 }, n0: 33, rocks: 30, kelp: 18, puz: ['simon', 'chest', 'quiz'], adv: ['guard', 'babies', 'rings'], rare: ['lure', 'bubbler'],
     boss: B('Lady Lantern', 'Queen of the Dark', 250, 3, { mouth: 'fangs', head: 'lure', side0: 'fins', tail: 'fluke' }, ['suck', 'ring', 'charge', 'spawn'], 'battery', { weak: 'zap', hint: 'Her lantern flickers when sparks are near.', r: 84, hp: 12000, add: 'sparkler' }) },
   { n: 'Hot Spring Lake', sub: 'The ground is blowing bubbles. Hot ones.', pal: ['#6a2a35', '#210d24', '#ff9a4d'], R: 2550, flow: [3, 146], mach: ['press', 'press', 'screw', 'wheel', 'lever'], grow: 1000, P: 9.5, vents: 16,
-    mobs: { wigglet: 4, zoomlet: 4, emberfin: 4, dartle: 3, shellback: 2, puffle: 3, crabbit: 3 }, n0: 32, rocks: 36, kelp: 12, puz: ['pop', 'quiz', 'chest'], adv: ['trapped', 'rival', 'golden'], rare: ['sharder', 'podback'],
+    mobs: { wigglet: 4, zoomlet: 4, emberfin: 4, dartle: 3, shellback: 2, puffle: 3, crabbit: 3, boingfish: 2, robofin: 2 }, n0: 34, rocks: 36, kelp: 12, puz: ['pop', 'quiz', 'chest'], adv: ['trapped', 'rival', 'golden'], rare: ['sharder', 'podback'],
     boss: B('Emberback', 'the Walking Volcano', 10, 4, { back0: 'shell', side0: 'plates', side1: 'legs', side2: 'legs', tail: 'club' }, ['mines', 'spray', 'ring', 'charge'], 'comet', { weak: 'goo', hint: 'Something wet and sticky would cool it down.', r: 92, hp: 24000, shot: 'ember' }) },
   { n: 'Purple Lake', sub: 'Pretty clouds. Do not breathe them in.', pal: ['#5a3a86', '#1c1040', '#d58bff'], R: 2600, flow: [3, 162], mach: ['gears', 'gears', 'screw', 'screw', 'lever'], grow: 1050, P: 14, clouds: 14,
-    mobs: { wigglet: 4, zoomlet: 4, mirkle: 4, gooper: 3, swarmie: 3, lurker: 2, spitling: 2, jellop: 2, mudstar: 3 }, n0: 34, rocks: 28, kelp: 30, puz: ['pearls', 'lights', 'order'], adv: ['guard', 'babies', 'rival'], rare: ['wings', 'crest'],
+    mobs: { wigglet: 4, zoomlet: 4, mirkle: 4, gooper: 3, swarmie: 3, lurker: 2, spitling: 2, jellop: 2, mudstar: 3, whirlfin: 2, bubblesub: 1 }, n0: 36, rocks: 28, kelp: 30, puz: ['pearls', 'lights', 'order'], adv: ['guard', 'babies', 'rival'], rare: ['wings', 'crest'],
     boss: B('Madame Murk', 'Mother of Clouds', 285, 2, { back0: 'moss', side0: 'whiskers', side1: 'whiskers', head: 'crest' }, ['ring', 'spawn', 'mines', 'ring'], 'thirdeye', { weak: 'charge', hint: 'Her clouds only part for a really big shot.', r: 94, hp: 38000, add: 'mirkle', shot: 'goo' }) },
   { n: 'Frozen Lake', sub: 'Everything is slippery. Wheee!', pal: ['#5fa6cf', '#1b3f74', '#e6fbff'], R: 2650, flow: [3, 170], mach: ['press', 'press', 'wheel', 'gears', 'wheel', 'screw'], grow: 1100, P: 20, ice: 1,
-    mobs: { wigglet: 4, zoomlet: 5, frostling: 4, dartle: 3, eelio: 2, swarmie: 2, shellback: 1, snapjaw: 3, crabbit: 2 }, n0: 35, rocks: 40, kelp: 10, puz: ['simon', 'quiz', 'chest'], adv: ['rings', 'trapped', 'golden'], rare: ['urchin', 'sail'],
+    mobs: { wigglet: 4, zoomlet: 5, frostling: 4, dartle: 3, eelio: 2, swarmie: 2, shellback: 1, snapjaw: 3, crabbit: 2, magnesub: 2, boingfish: 2 }, n0: 37, rocks: 40, kelp: 10, puz: ['simon', 'quiz', 'chest'], adv: ['rings', 'trapped', 'golden'], rare: ['urchin', 'sail'],
     boss: B('King Frostwhisker', 'Under the Ice', 200, 4, { head: 'horn', mouth: 'megajaw', side0: 'fins', side2: 'fins', tail: 'fluke' }, ['charge', 'spray', 'charge', 'ring'], 'megajaw', { weak: 'back', hint: 'That horn! Better stay behind it.', r: 98, hp: 60000, shot: 'shard' }) },
   { n: 'Shipwreck Lake', sub: 'Lost treasure, and the ones who guard it.', pal: ['#2f6150', '#0c1f2c', '#ffd75e'], R: 2750, flow: [3, 188], mach: ['gears', 'press', 'gears', 'lever', 'press', 'screw', 'wheel'], grow: 1250, P: 28, zaps: 11,
-    mobs: { wigglet: 4, zoomlet: 4, eelio: 4, sparkler: 4, spitling: 2, shellback: 2, lurker: 2, snailord: 3, snapjaw: 2 }, n0: 36, rocks: 42, kelp: 18, puz: ['pearls', 'order', 'quiz'], adv: ['guard', 'guard', 'rival'], rare: ['vacuum', 'gills'],
+    mobs: { wigglet: 4, zoomlet: 4, eelio: 4, sparkler: 4, spitling: 2, shellback: 2, lurker: 2, snailord: 3, snapjaw: 2, bubblesub: 3, magnesub: 1, robofin: 2 }, n0: 38, rocks: 42, kelp: 18, puz: ['pearls', 'order', 'quiz'], adv: ['guard', 'guard', 'rival'], rare: ['vacuum', 'gills'],
     boss: B('Captain Zapp', 'and his Lost Ship', 48, 9, { mouth: 'fangs', head: 'crest', back0: 'battery', side1: 'whiskers', side3: 'whiskers', tail: 'whip' }, ['beam', 'charge', 'ring', 'beam'], 'prism', { weak: 'bubble', hint: 'Electric eels hate being wrapped up.', r: 82, hp: 90000 }) },
   { n: 'The Old Deep', sub: 'The oldest lake of all. She is waiting.', pal: ['#301a4e', '#06040f', '#ff7ad9'], R: 2900, flow: [5, 212], mach: ['press', 'gears', 'lever', 'screw', 'wheel', 'press', 'gears', 'lever'], grow: 1300, P: 38, dark: .6, vents: 8, clouds: 6,
-    mobs: { zoomlet: 6, wigglet: 4, eelio: 4, emberfin: 3, mirkle: 3, frostling: 3, sparkler: 2, lurker: 2, mudstar: 2, snailord: 2, jellop: 2 }, n0: 39, rocks: 38, kelp: 18, puz: ['lights', 'quiz', 'chest'], adv: ['guard', 'rival', 'trapped'], rare: ['thirdeye', 'comet'],
+    mobs: { zoomlet: 6, wigglet: 4, eelio: 4, emberfin: 3, mirkle: 3, frostling: 3, sparkler: 2, lurker: 2, mudstar: 2, snailord: 2, jellop: 2, whirlfin: 2, magnesub: 1, boingfish: 1 }, n0: 41, rocks: 38, kelp: 18, puz: ['lights', 'quiz', 'chest'], adv: ['guard', 'rival', 'trapped'], rare: ['thirdeye', 'comet'],
     boss: B('Grandmother Deep', 'of the Lakes', 320, 7, { mouth: 'megajaw', head: 'thirdeye', side0: 'wings', side2: 'whiskers', side4: 'claws', back0: 'star', tail: 'comet' }, ['suck', 'beam', 'ring', 'charge', 'spawn', 'mines'], 'star', { weak: 'shard', hint: 'Old skin. Something sharp may get through.', r: 118, hp: 130000, add: 'eelio' }) },
   // ---------- the oceans
   { n: 'Coral Kingdom', sub: 'A whole city of coral. Everybody lives here.', pal: ['#1a86b8', '#123a78', '#ffb08a'], rock: 340, R: 3300, flow: [5, 222], mach: ['wheel', 'screw', 'lever', 'press', 'gears', 'screw', 'wheel', 'lever'], grow: 1350, P: 44, tide: 1, sting: 26,
-    mobs: { wigglet: 5, zoomlet: 6, jellop: 3, crabbit: 3, seahorsey: 3, mantaro: 2, spitling: 2, swarmie: 2 }, n0: 40, rocks: 60, kelp: 26, adv: ['babies', 'guard', 'golden'], puz: ['pearls', 'quiz', 'chest', 'order'], rare: ['bubbler', 'legs', 'moss'],
+    mobs: { wigglet: 5, zoomlet: 6, jellop: 3, crabbit: 3, seahorsey: 3, mantaro: 2, spitling: 2, swarmie: 2, robofin: 2, whirlfin: 2 }, n0: 42, rocks: 60, kelp: 26, adv: ['babies', 'guard', 'golden'], puz: ['pearls', 'quiz', 'chest', 'order'], rare: ['bubbler', 'legs', 'moss'],
     boss: { ...B('Queen Wobble', 'of the Coral Kingdom', 318, 1, {}, ['ring', 'spawn', 'charge', 'ring'], 'veil', { r: 116, hp: 150000, add: 'jellop', guard: .6, weak: 'zap', hint: 'The biggest jelly of all is still a jelly.' }), art: 'jelly' } },
   { n: 'The Kelp Forest', sub: 'Green towers as tall as the sky. Who is hiding?', pal: ['#1f7a5c', '#0a2f3a', '#b6f08a'], rock: 110, R: 3400, flow: [5, 232], mach: ['wheel', 'lever', 'lever', 'screw', 'press', 'gears', 'wheel', 'screw'], grow: 1400, P: 52,
-    mobs: { wigglet: 5, zoomlet: 5, lurker: 5, seahorsey: 4, octopo: 3, snapjaw: 3, mirkle: 2 }, n0: 41, rocks: 34, kelp: 95, adv: ['trapped', 'babies', 'rival'], puz: ['lights', 'order', 'quiz'], rare: ['whiskers', 'spores', 'crest'],
+    mobs: { wigglet: 5, zoomlet: 5, lurker: 5, seahorsey: 4, octopo: 3, snapjaw: 3, mirkle: 2, boingfish: 2, bubblesub: 2 }, n0: 43, rocks: 34, kelp: 95, adv: ['trapped', 'babies', 'rival'], puz: ['lights', 'order', 'quiz'], rare: ['whiskers', 'spores', 'crest'],
     boss: { ...B('The Kelp King', 'of the Green Towers', 95, 1, {}, ['spray', 'charge', 'mines', 'spawn'], 'seacrown', { r: 112, hp: 185000, add: 'seahorsey', shot: 'shard', guard: .6, weak: 'ink', hint: 'He sees everything in his forest. Make it dark.' }), art: 'horse' } },
   { n: 'The Open Blue', sub: 'No walls. No floor. Just blue, and very big fish.', pal: ['#1c6fd0', '#0b2a6e', '#c4ecff'], rock: 215, R: 3700, flow: [6, 266], mach: ['screw', 'screw', 'wheel', 'gears', 'press', 'screw', 'lever'], grow: 1450, P: 61, rain: 1,
-    mobs: { wigglet: 4, zoomlet: 8, sharkle: 3, mantaro: 4, swordfin: 3, swarmie: 4, eelio: 2 }, n0: 42, rocks: 18, kelp: 10, adv: ['rings', 'golden', 'guard'], puz: ['pearls', 'simon', 'chest', 'quiz'], rare: ['wings', 'feelers', 'sac'],
+    mobs: { wigglet: 4, zoomlet: 8, sharkle: 3, mantaro: 4, swordfin: 3, swarmie: 4, eelio: 2, bubblesub: 3, magnesub: 2 }, n0: 44, rocks: 18, kelp: 10, adv: ['rings', 'golden', 'guard'], puz: ['pearls', 'simon', 'chest', 'quiz'], rare: ['wings', 'feelers', 'sac'],
     boss: B('Chompington', 'Shark of the Open Blue', 210, 6, { mouth: 'megajaw', side1: 'flippers', side3: 'fins', back0: 'sharkfin', tail: 'fluke' }, ['charge', 'charge', 'suck', 'charge', 'spray'], 'sharkfin', { r: 112, hp: 230000, guard: .6, weak: 'spore', hint: 'He cannot stand little things that follow him around.' }) },
   { n: 'Volcano Ridge', sub: 'The sea floor is cooking. Watch your tummy.', pal: ['#8a3428', '#1f0b1e', '#ffb04d'], rock: 12, R: 3500, flow: [5, 256], mach: ['press', 'press', 'gears', 'screw', 'lever', 'press', 'gears', 'screw', 'wheel'], grow: 1500, P: 71, vents: 30,
-    mobs: { wigglet: 4, zoomlet: 5, emberfin: 4, spinester: 4, nautilor: 3, crabbit: 3, shellback: 2 }, n0: 42, rocks: 56, kelp: 14, adv: ['trapped', 'rival', 'guard'], puz: ['lights', 'quiz', 'order'], rare: ['gills', 'podback', 'sharder'],
+    mobs: { wigglet: 4, zoomlet: 5, emberfin: 4, spinester: 4, nautilor: 3, crabbit: 3, shellback: 2, boingfish: 2, robofin: 2 }, n0: 44, rocks: 56, kelp: 14, adv: ['trapped', 'rival', 'guard'], puz: ['lights', 'quiz', 'order'], rare: ['gills', 'podback', 'sharder'],
     boss: { ...B('Magmantle', 'the Lava Crab', 8, 1, {}, ['mines', 'ring', 'charge', 'spray', 'mines'], 'volcano', { r: 122, hp: 290000, shot: 'ember', guard: .55, weak: 'back', hint: 'Its shell is glowing hot in front and soft behind.' }), art: 'crab' } },
   { n: 'The Drowned City', sub: 'Old streets, old machines, new owners.', pal: ['#3b6b78', '#101c33', '#ffe08a'], rock: 45, R: 3600, flow: [6, 268], mach: ['gears', 'press', 'wheel', 'lever', 'screw', 'gears', 'press', 'lever', 'gears', 'screw', 'wheel', 'press'], grow: 1500, P: 83, zaps: 20, dark: .5,
-    mobs: { wigglet: 4, zoomlet: 5, octopo: 4, nautilor: 3, sparkler: 3, eelio: 3, spinester: 3, snapjaw: 2 }, n0: 43, rocks: 50, kelp: 26, adv: ['guard', 'rival', 'rings'], puz: ['quiz', 'simon', 'chest', 'order'], rare: ['battery', 'urchin', 'thirdeye'],
+    mobs: { wigglet: 4, zoomlet: 5, octopo: 4, nautilor: 3, sparkler: 3, eelio: 3, spinester: 3, snapjaw: 2, robofin: 2, bubblesub: 2, boingfish: 2, whirlfin: 2, magnesub: 2 }, n0: 46, rocks: 50, kelp: 26, adv: ['guard', 'rival', 'rings'], puz: ['quiz', 'simon', 'chest', 'order'], rare: ['battery', 'urchin', 'thirdeye'],
     boss: { ...B('Inkabella', 'Mayor of the Drowned City', 275, 1, {}, ['ring', 'beam', 'spray', 'spawn', 'charge'], 'octoarms', { r: 124, hp: 300000, add: 'jellop', shot: 'goo', guard: .55, weak: 'shard', hint: 'So many arms, all in a row…' }), art: 'octo' } },
   { n: 'The Heart of the Ocean', sub: 'Everything began here. The ocean is listening.', pal: ['#14305e', '#04040f', '#7affd4'], rock: 260, R: 4000, flow: [7, 300], mach: ['press', 'gears', 'lever', 'screw', 'wheel', 'press', 'gears', 'lever', 'screw', 'wheel', 'gears'], grow: 1350, P: 92, dark: .7, vents: 10, clouds: 8, sting: 10, tide: 1,
-    mobs: { zoomlet: 6, wigglet: 4, sharkle: 3, octopo: 3, mantaro: 2, spinester: 2, nautilor: 3, swordfin: 3, seahorsey: 2, jellop: 2 }, n0: 45, rocks: 50, kelp: 30, adv: ['guard', 'trapped', 'babies'], puz: ['pearls', 'lights', 'quiz', 'chest', 'order'], rare: ['star', 'prism', 'comet'],
+    mobs: { zoomlet: 6, wigglet: 4, sharkle: 3, octopo: 3, mantaro: 2, spinester: 2, nautilor: 3, swordfin: 3, seahorsey: 2, jellop: 2, whirlfin: 1, magnesub: 1, bubblesub: 1, boingfish: 1 }, n0: 46, rocks: 50, kelp: 30, adv: ['guard', 'trapped', 'babies'], puz: ['pearls', 'lights', 'quiz', 'chest', 'order'], rare: ['star', 'prism', 'comet'],
     boss: B('Leviathea', 'the Ocean Herself', 168, 9, { mouth: 'whalemaw', head: 'seacrown', side0: 'flippers', side2: 'whiskers', side4: 'octoarms', side6: 'wings', back0: 'reefback', back1: 'oceanheart', tail: 'veil' }, ['suck', 'beam', 'ring', 'charge', 'spray', 'spawn', 'mines', 'beam'], 'oceanheart', { r: 138, hp: 330000, add: 'seahorsey', guard: .55, weak: 'sonic', hint: 'She has been singing for a million years. Sing back.' }) },
 ];
+for (const [i, n] of [4, 5, 6, 7, 9, 8, 10, 8, 10, 9, 24, 14, 10, 10, 13, 16].entries()) STAGES[i].coral = n;   // rainbow coral in each water
 export const LAND = 4;          // beating this water takes you out of the puddle
 export const WORLDS = [
   { n: 'The Puddle', from: 1, to: 4, zoom: 1 },
@@ -208,7 +220,7 @@ export const fits = (slot, segs, p) => { const f = fitOf(slot, segs); return !!p
 export const maxLv = s => Math.min(5, 1 + Math.ceil(s / 2));
 
 export const ADV = {
-  babies: { n: 'Lost Babies', d: 'Three babies are lost. Lead them back to their mum.', icon: '🐣' },
+  babies: { n: 'Lost Babies', d: 'Bring the babies back to their mum.', icon: '🐣' },
   golden: { n: 'The Golden Snail', d: 'It is fast and it is shiny. Catch it!', icon: '🐌' },
   rings: { n: 'Bubble Race', d: 'Swim through all the rings before the time runs out.', icon: '⭕' },
   trapped: { n: 'Gentle Giant', d: 'A kind old turtle is stuck. Pop the thorn pods.', icon: '🐢' },

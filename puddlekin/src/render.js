@@ -5,6 +5,7 @@ import { nestArt } from './nestart.js';
 import { NOTES, PUZ_R, chestNow } from './puzzles.js';
 import { MACHINES, MACHINE_HP, breaks } from './water.js';
 import { creature, glow, hsl } from './draw.js';
+import { coralDraw, babiesDraw, sipDraw, gunDraw } from './extras.js';
 const cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
 export const view = { w: 0, h: 0, d: 1, z: 1, x: 0, y: 0, shake: 0, intro: 0 };
 let flow = [], bg, bgKey, parts = [], floats = [], fx = [], rockC = new Map(), dark = document.createElement('canvas'), slowT = 0, frame = 0;
@@ -85,6 +86,12 @@ export function onEvent(e, w) {
     case 'machhit': spark(e.x, e.y, 14, '#f3cf7c', 220, 5, .6); float(e.x, e.y - 16, 'Crack!', '#8df097', 20); view.shake = Math.max(view.shake, 3); break;
     case 'machbreak': effect('pop', { x: e.x, y: e.y, r: 230, col: '#f3cf7c', fill: 1 }); spark(e.x, e.y, 40, '#c98f3d', 380, 9, 1.1); spark(e.x, e.y, 22, '#8a5a33', 300, 11, 1.2); view.shake = 12; break;
     case 'press': effect('pop', { x: e.x, y: e.y, r: 110, col: '#e8d2a8' }); if (on(e.x, e.y, 0)) view.shake = Math.max(view.shake, 4); break;
+    case 'poke': effect('pop', { x: e.x, y: e.y, r: 34, col: '#ffffff', T: .25 }); break;
+    case 'sip': spark(e.x, e.y, 2, '#ff9ab0', 60, 3, .35); break;
+    case 'sippop': effect('pop', { x: e.x, y: e.y, r: e.r * 2.6, col: hsl(e.hue, 95, 78), fill: 1 }); spark(e.x, e.y, 20, hsl(e.hue, 95, 70), 230, 6, .8); float(e.x, e.y - e.r, 'Pop!', '#ffd3dc', 22); break;
+    case 'strawclonk': float(e.x, e.y - 12, 'Clonk! Too hard', '#cfd8e6', 16); spark(e.x, e.y, 6, '#cfd8e6', 140, 3, .3); break;
+    case 'coralgift': for (let i = 0; i < 6; i++) spark(e.x, e.y, 6, hsl(i * 60, 95, 72), 220, 5, .9); effect('pop', { x: e.x, y: e.y, r: e.r * 2, col: '#fff2a8' }); break;
+    case 'boing': effect('pop', { x: e.x, y: e.y, r: 26, col: '#ffe27a', T: .25 }); break;
     case 'tink': spark(e.x, e.y, 3, e.col, 80, 3, .3); break;
     case 'alert': float(e.x, e.y, '!', '#ff6b6b', 26); break;
     case 'hatch': case 'nest': case 'nestup': effect('pop', { x: e.x, y: e.y, r: 130, col: '#ffe9a8' }); spark(e.x, e.y, 24, '#ffe27a', 200, 5, .9); break;
@@ -161,7 +168,7 @@ function puzzleDraw(A, t) {
 function advDraw(A, t, w) {
   if (A.puzzle) return puzzleDraw(A, t);
   if (!on(A.x, A.y, 420) && A.type !== 'babies') return;
-  if (A.type === 'babies') { const look = A.look ||= { hue: 340, segs: 3, parts: { head: 'feelers', tail: 'fluke', side0: 'fins' } }; creature(g, A.e ||= { x: A.x, y: A.y, a: 0, seed: 3 }, look, 40, t); g.save(); if (!A.done) { line(2.5, 'rgba(255,179,217,.5)'); g.setLineDash([8, 10]); g.beginPath(); g.arc(A.x, A.y, 120, 0, TAU); g.stroke(); } g.restore(); for (const b of A.list) { if (b.st === 0) glow(g, b.x, b.y, 44 + Math.sin(t * 4) * 6, '#ffb3d9', .7); creature(g, b, { hue: 340, segs: 1, parts: {} }, b.r + 2, t + b.seed); } }
+  if (A.type === 'babies') babiesDraw(g, A, t, BUB());
   if (A.type === 'rings' && !A.done) A.list.forEach((r, i) => { if (i < A.st) return; const nx = i === A.st; g.save(); g.translate(r.x, r.y); line(nx ? 8 : 4, nx ? '#ffe27a' : 'rgba(170,230,255,.55)'); g.beginPath(); g.arc(0, 0, 40 + (nx ? Math.sin(t * 5) * 4 : 0), 0, TAU); g.stroke(); g.fillStyle = nx ? '#ffe27a' : '#cfeefa'; g.font = '700 22px Fredoka'; g.textAlign = 'center'; g.fillText(i + 1, 0, 8); g.restore(); });
   if (A.type === 'trapped') { creature(g, A.e ||= { x: A.x, y: A.y, a: .3, seed: 5 }, A.look ||= { hue: 150, segs: 2, parts: { back0: 'shell', side0: 'fins', side1: 'fins' } }, 52, A.done ? t : t * .25); }
   if (A.type === 'guard') { g.save(); g.translate(A.x, A.y); const o = A.done ? Math.min(1, A.t * 1.5) : .08 + Math.sin(t * 2) * .04; glow(g, 0, 0, 90, '#ffe27a', .3 + o * .6); for (const s of [1, -1]) { g.save(); g.rotate(s < 0 ? -o * .9 : 0); g.scale(1, s); g.beginPath(); g.moveTo(-46, 0); for (let i = 0; i <= 6; i++) { const a = Math.PI - i / 6 * Math.PI; g.quadraticCurveTo(Math.cos(a + .26) * 58, Math.sin(a + .26) * 44, Math.cos(a) * 48, Math.sin(a) * 36); } g.closePath(); g.fillStyle = s < 0 ? '#ff9ac2' : '#d86a9b'; g.fill(); line(3.5, '#7c2f57'); g.stroke(); for (let i = 1; i < 6; i++) { const a = i / 6 * Math.PI; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 42, Math.sin(a) * 31); line(2.5, 'rgba(255,220,235,.6)'); g.stroke(); } g.restore(); } if (A.done) dot(0, -4, 11, '#fff8ff'); g.restore(); }
@@ -210,7 +217,7 @@ function foodDraw(f, t, mine) { // whole at first, then crumbs that drift apart 
   for (const [x, y, q] of CR[c]) { const z = s * q * (c ? 1.12 - k * .15 : 1); g.drawImage(img, f.x + (x * ca - y * sa) * sp - z, f.y + (x * sa + y * ca) * sp - z + y0, z * 2, z * 2); } g.globalAlpha = 1;
 }
 function shotDraw(s, t) {
-  if (s.delay > 0) return; const r = s.r, a = Math.atan2(s.vy, s.vx);
+  if (s.delay > 0) return; if (s.gun) return gunDraw(g, s, t); const r = s.r, a = Math.atan2(s.vy, s.vx);
   if (s.w === 'epoison') { glow(g, s.x, s.y, r * 1.8, '#c06bff', Math.min(1, s.life) * .8); return; } if (s.w === 'trail') { glow(g, s.x, s.y, r * 1.8, '#ff9a3c', s.life); return; }
   if (s.w === 'emine') { glow(g, s.x, s.y, r * 1.9, s.col, .5 + Math.sin(t * 8) * .2); g.save(); g.translate(s.x, s.y); g.rotate(t); for (let i = 0; i < 6; i++) { g.rotate(TAU / 6); g.beginPath(); g.moveTo(-5, 9); g.lineTo(0, r); g.lineTo(5, 9); g.fillStyle = '#fff0d0'; g.fill(); } dot(0, 0, r * .55, s.col); g.restore(); return; }
   glow(g, s.x, s.y, r * 3, s.col, .55);
@@ -243,6 +250,7 @@ export function draw(w, dt, ui) {
   line(26, S.pal[2] + '55'); g.beginPath(); g.arc(0, 0, S.R + 8, 0, TAU); g.stroke(); line(7, S.pal[2] + 'cc'); g.beginPath(); g.arc(0, 0, S.R, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 0, S.R, 0, TAU); g.rect(view.x + view.vw + 99, view.y - view.vh - 99, -view.vw * 2 - 198, view.vh * 2 + 198); g.fillStyle = 'rgba(2,10,24,.55)'; g.fill('evenodd');
   for (const k of w.kelp) kelpDraw(k, t, false);
   for (const o of w.rocks) if (on(o.x, o.y, o.r * 1.4)) { const s = o.r * 1.35; g.drawImage(rock(o, S), o.x - s, o.y - s, s * 2, s * 2); }
+  for (const c of w.coral) if (on(c.x, c.y, c.r * 2.2)) coralDraw(g, c, t);
   currents(w, dt); for (const m of w.mach) if (on(m.x, m.y, m.reach + 60)) { machineDraw(m, t); cracks(m); }
   hazards(w, t, false); for (const n of w.nests) nestDraw(n, t, w); for (const A of w.adv) advDraw(A, t, w);
   if (w.portal) { const P = w.portal; glow(g, P.x, P.y, 210, '#9ff5ff', .8); for (let i = 0; i < 5; i++) { line(8 - i, hsl(180 + i * 22, 90, 80, .8)); g.beginPath(); for (let j = 0; j < 26; j++) { const a = j * .16 + t * (2.4 - i * .3) + i * 1.25, r = 20 + j * 3; g.lineTo(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r); } g.stroke(); } }
@@ -257,6 +265,7 @@ export function draw(w, dt, ui) {
   if (ui.aim && ui.aim.on) aimLine(w, ui.aim, t);
   if (p.down > 0) draw2(w, me2, ui, t); else if (!w.extinct) { g.save(); if (p.hidden) g.globalAlpha = .6; else if (p.inv > .1 && p.dashT <= 0 && Math.sin(t * 40) > 0) g.globalAlpha = .55; if (st.light) glow(g, p.x, p.y, 70 + st.light * .3, '#fff3b0', .35); creature(g, p, look, p.r, t, { look: aim }); g.restore(); if (p.hold > .08) { const q = p.hold; line(5, q >= 1 ? '#ffe04a' : '#fff'); g.beginPath(); g.arc(p.x, p.y, p.r * 1.75 + (q >= 1 ? Math.sin(t * 20) * 2 : 0), -Math.PI / 2, -Math.PI / 2 + TAU * q); g.stroke(); } }
   for (const q of w.seats ? [w.who(0), w.who(1)] : [p]) if (q.safe && !(q.down > 0)) { const r = q.r * 1.75 + Math.sin(t * 3) * 2; g.globalAlpha = .55; g.drawImage(BUB(), q.x - r, q.y - r, r * 2, r * 2); g.globalAlpha = 1; }   // the safe bubble
+  for (const q of w.seats ? [w.who(0), w.who(1)] : [p]) if (q.sip && !q.sip.m.dead) sipDraw(g, q, t);
   for (const A of w.adv) if (A.type === 'quiz' && A.q && !A.done) quizTop(A);
   if (me2 >= 0) for (const i of [0, 1]) if (w.up(i)) tagDraw(w.who(i), i + 1, ui.all[i].col, t);
   for (const s of w.shots) if (s.w !== 'epoison' && s.w !== 'trail' && on(s.x, s.y, 40)) shotDraw(s, t);
@@ -280,7 +289,7 @@ function aimLine(w, A, t) {
 function darkness(w, t) {
   const S = w.S, s = .25, W = Math.ceil(view.w * s), H = Math.ceil(view.h * s); if (dark.width !== W || dark.height !== H) { dark.width = W; dark.height = H; } const q = dark.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); q.fillStyle = `rgba(3,5,20,${.9 * S.dark})`; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, a = 1) => { const X = ((x - view.x) * view.z + view.w / 2) * s, Y = ((y - view.y) * view.z + view.h / 2) * s, R = r * view.z * s; if (X < -R || Y < -R || X > W + R || Y > H + R) return; const G = q.createRadialGradient(X, Y, 0, X, Y, R); G.addColorStop(0, `rgba(0,0,0,${a})`); G.addColorStop(.5, `rgba(0,0,0,${a * .75})`); G.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = G; q.fillRect(X - R, Y - R, R * 2, R * 2); };
-  hole(w.p.x, w.p.y, 290 + w.st.light); if (w.seats) { const o = w.other(); hole(o.p.x, o.p.y, 290 + o.st.light); } for (const n of w.nests) hole(n.x, n.y, n.r * 1.5); for (const f of w.food) if (f.k === 'dna') hole(f.x, f.y, 46, .8); for (const s of w.shots) hole(s.x, s.y, 75, .8); for (const m of w.mobs) if (m.boss) hole(m.x, m.y, m.r * 3); else if (m.look && (m.look.parts.head === 'lure' || m.look.art === 'jelly')) hole(m.x, m.y, 120, .9); else if (m.dmg) hole(m.x, m.y, 46, .45); for (const h of w.hz) if (h.on) hole(h.x, h.y, 170); for (const m of w.mach) { hole(m.x, m.y, m.reach * 1.25, .7); hole(m.bulb.x, m.bulb.y, 80); } for (const A of w.adv) hole(A.x, A.y, A.puzzle ? 330 : 170, .9); if (w.portal) hole(w.portal.x, w.portal.y, 330);
+  hole(w.p.x, w.p.y, 290 + w.st.light); if (w.seats) { const o = w.other(); hole(o.p.x, o.p.y, 290 + o.st.light); } for (const n of w.nests) hole(n.x, n.y, n.r * 1.5); for (const f of w.food) if (f.k === 'dna') hole(f.x, f.y, 46, .8); for (const s of w.shots) hole(s.x, s.y, 75, .8); for (const m of w.mobs) if (m.boss) hole(m.x, m.y, m.r * 3); else if (m.look && (m.look.parts.head === 'lure' || m.look.art === 'jelly' || m.metal)) hole(m.x, m.y, 120, .9); else if (m.dmg) hole(m.x, m.y, 46, .45); for (const h of w.hz) if (h.on) hole(h.x, h.y, 170); for (const m of w.mach) { hole(m.x, m.y, m.reach * 1.25, .7); hole(m.bulb.x, m.bulb.y, 80); } for (const c of w.coral) hole(c.x, c.y, c.r * 1.9, .75); for (const A of w.adv) if (A.type === 'babies' && !A.done) for (const b of A.list) hole(b.x, b.y, 80, .8); for (const A of w.adv) hole(A.x, A.y, A.puzzle ? 330 : 170, .9); if (w.portal) hole(w.portal.x, w.portal.y, 330);
   g.save(); home(); g.imageSmoothingEnabled = true; g.drawImage(dark, 0, 0, view.w, view.h); g.restore();
 }
 function markers(w, t, ui) {

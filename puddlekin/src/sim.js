@@ -1,6 +1,9 @@
 // The rules of the game. No drawing in here, so bots can play it for testing.
 import { mkPuzzle, stepPuzzle, popShot, PUZ_R } from './puzzles.js';
 import { breaks, Flow, mkMachine, stepMachine, machineFlow, closest } from './water.js';
+import { mkBabies, stepBabies, popBaby } from './babies.js';
+import { mkCoral, stepCoral } from './coral.js';
+import { robotAI, robotShot, GUNS, HUES } from './robots.js';
 import { DIETS, PARTS, WEAPONS, TRAITS, MOBS, stageInfo, slotsFor, slotType, fits, segCap, BODY_COST, maxLv, STAGES, ADV, NEST, maxNest } from './data.js';
 
 export const TAU = Math.PI * 2;
@@ -19,7 +22,7 @@ export const traitCost = (id, lv) => Math.round(25 * 1.62 ** lv);
 export const radii = (n, r) => n === 1 ? [r] : Array.from({ length: n }, (_, i) => r * (1 - .5 * (i / (n - 1)) ** 1.5) * (i === 1 && n > 2 ? 1.06 : 1));
 
 export function stats(sv, stage) {
-  const d = DIETS[sv.diet], s = { hp: 0, hpX: 0, spd: 0, dmg: 0, bite: 3, biteX: 0, spike: 0, arm: 0, regen: 0, see: 0, pull: 26, cool: 0, dash: 0, light: 0, ward: 0, grip: 0, pods: 0, lure: 0, energy: 0, ram: 0, slam: 0, trail: 0, crit: 0, leech: 0, mealHeal: 0, plantX: 0, dnaX: 0, brood: 0, kin: 0 };
+  const d = DIETS[sv.diet], s = { hp: 0, hpX: 0, spd: 0, dmg: 0, bite: 3, biteX: 0, spike: 0, arm: 0, regen: 0, see: 0, pull: 26, cool: 0, dash: 0, light: 0, ward: 0, grip: 0, pods: 0, lure: 0, energy: 0, ram: 0, slam: 0, trail: 0, crit: 0, leech: 0, straw: 0, mealHeal: 0, plantX: 0, dnaX: 0, brood: 0, kin: 0 };
   const add = (o, m) => { for (const k in o) if (k in s) s[k] += o[k] * m; };
   add(d.mod, 1);
   const weapons = [{ id: 'spit', lv: 1 }];
@@ -57,12 +60,12 @@ export class World {
     const sv = this.sv, S = this.S = stageInfo(sv.stage);
     const Pd = S.P > 38 ? 38 + (S.P - 38) * .5 : S.P;   // the oceans hit harder, but not that much harder
     this.M = (1 + .72 * (Pd - 1) ** .9) * (1.25 + .11 * Math.min(14, sv.stage - 1)) * [.5, 1, 1.6][sv.mode ?? 1]; this.V = 1 + .045 * (sv.stage - 1); this.KM = 1 + .45 * (sv.stage - 1) ** 1.2; this.G = 1 + .26 * (sv.stage - 1); this.stalk = [.35, .7].filter(v => v > sv.growth);
-    Object.assign(this, { food: [], mobs: [], shots: [], nests: [], kin: [], hz: [], rocks: [], kelp: [], adv: [], mach: [], boss: null, portal: null, raid: null, raidT: 150, spawnT: 0, foodT: 0, safeT: 0, tideA: rnd(0, TAU), rainT: 6 });
+    Object.assign(this, { food: [], mobs: [], shots: [], nests: [], kin: [], hz: [], rocks: [], kelp: [], adv: [], mach: [], coral: [], boss: null, portal: null, raid: null, raidT: 150, spawnT: 0, foodT: 0, safeT: 0, tideA: rnd(0, TAU), rainT: 6 });
     this.nests.push(this.mkNest(0, 0, sv.nestLv));
     const free = (d, r, gap = 60) => { for (let i = 0; i < 60; i++) { const a = rnd(0, TAU), q = rnd(d, S.R - 160), x = Math.cos(a) * q, y = Math.sin(a) * q; if (![...this.rocks, ...this.adv, ...this.hz, ...this.mach].some(o => hyp(o.x - x, o.y - y) < (o.reach || o.r || 90) + r + gap)) return { x, y }; } const a = rnd(0, TAU); return { x: Math.cos(a) * S.R * .7, y: Math.sin(a) * S.R * .7 }; };
-    const bigA = rnd(0, TAU);
+    const bigA = rnd(0, TAU); this.flow = new Flow(S, rnd);
     S.adv.forEach((type, i) => { const a = bigA + (i + .5) * TAU / (S.adv.length + 1) + Math.PI / (S.adv.length + 1), q = S.R * rnd(.5, .68); this.adv.push(this.mkAdv(type, Math.cos(a) * q, Math.sin(a) * q, S.rare[i % S.rare.length])); });
-    this.flow = new Flow(S, rnd); this.mach = [];
+    this.mach = [];
     const keep = this.adv.flatMap(A => [A, ...A.list]); for (const kind of S.mach || []) { // machines like to sit in the middle of a current
       let best = null, bs = -1; for (let i = 0; i < 70; i++) { const m = mkMachine(kind, 0, 0, rnd), a = rnd(0, TAU), q = rnd(430, S.R - 230), x = Math.cos(a) * q, y = Math.sin(a) * q; if (this.mach.some(o => hyp(o.x - x, o.y - y) < o.reach + m.reach + 150) || keep.some(o => hyp(o.x - x, o.y - y) < m.reach + 110) || hyp(x - Math.cos(bigA) * S.R * .66, y - Math.sin(bigA) * S.R * .66) < 400) continue; const f = this.flow.at(x, y, FL), v = hyp(f.x, f.y) + rnd(0, 40); if (v > bs) { bs = v; best = [x, y]; } }
       if (best) this.mach.push(mkMachine(kind, best[0], best[1], rnd));
@@ -77,12 +80,13 @@ export class World {
     for (let i = 0; i < (S.vents || 0); i++) this.hz.push({ type: 'vent', ...free(380, 60), r: 62, t: rnd(0, 6), k: i });
     for (let i = 0; i < (S.clouds || 0); i++) this.hz.push({ type: 'cloud', ...free(420, 100, -40), r: rnd(110, 170), a: rnd(0, TAU), k: i });
     for (let i = 0; i < (S.zaps || 0); i++) this.hz.push({ type: 'zap', ...free(400, 70), r: 75, t: rnd(0, 5), k: i });
+    for (let i = 0; i < (S.coral || 6); i++) { let q = null; for (let k = 0; k < 40; k++) { const o = free(260, 55, 10); if (this.adv.some(A => hyp(A.x - o.x, A.y - o.y) < (A.puzzle ? 300 : 190))) continue; q = o; break; } if (q) this.coral.push(mkCoral(q.x, q.y, rnd, i % 3 === 2)); }
     const b = S.boss, q = S.R * .66;
     const endless = sv.stage > STAGES.length, hpx = endless ? S.P / 8 : 1;
     this.boss = { boss: 1, id: 'boss', n: b.n, title: b.title, x: Math.cos(bigA) * q, y: Math.sin(bigA) * q, hx: Math.cos(bigA) * q, hy: Math.sin(bigA) * q, vx: 0, vy: 0, a: 0, r: b.r, hp: b.hp * hpx, maxHp: b.hp * hpx, weak: b.weak, guard: b.guard, key: 'b' + Math.min(sv.stage, STAGES.length), dmg: 17 * this.M, spd: 118 + sv.stage * 3, look: b, st: 'idle', t: 3, pi: 0, fx: {}, seed: R() * 1e3, hitCd: 0 };
     this.mobs.push(this.boss);
     this.recalc();
-    this.p = { player: 1, x: 0, y: 70, vx: 0, vy: 0, a: -Math.PI / 2, hp: this.st.maxHp, en: this.st.maxEn, cd: 0, dashCd: 0, dashT: 0, inv: 2, hold: 0, biteCd: 0, fx: {}, seed: 1, calm: 9, podT: 0, r: 18 };
+    this.p = { player: 1, x: 0, y: 70, vx: 0, vy: 0, a: -Math.PI / 2, sip: null, hp: this.st.maxHp, en: this.st.maxEn, cd: 0, dashCd: 0, dashT: 0, inv: 2, hold: 0, biteCd: 0, fx: {}, seed: 1, calm: 9, podT: 0, r: 18 };
     this.sizeUp();
     sv.kin.forEach(k => this.addKin(k.role));
     for (let i = 0; i < 54; i++) this.spawnFood(true); this.food.forEach(f => f.t = rnd(0, 16));
@@ -92,7 +96,7 @@ export class World {
   mkAdv(type, x, y, prize) {
     const A = { type, x, y, prize, r: 70, st: 0, seen: false, t: 0, list: [] };
     const around = (n, d, f) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(-.3, .3); f(x + Math.cos(a) * d, y + Math.sin(a) * d, i); } };
-    if (type === 'babies') for (let i = 0; i < 3; i++) { const a = rnd(0, TAU), q = rnd(330, 620); let bx = x + Math.cos(a) * q, by = y + Math.sin(a) * q; const h = hyp(bx, by), m = this.S.R - 120; if (h > m) { bx *= m / h; by *= m / h; } A.list.push({ x: bx, y: by, vx: 0, vy: 0, a: 0, r: 9, st: 0, seed: i * 7, fx: {} }); }
+    if (type === 'babies') mkBabies(this, A, rnd, (bx, by) => { const h = hyp(bx, by), m = this.S.R - 120; return h > m ? [bx * m / h, by * m / h] : [bx, by]; });
     if (type === 'rings') { const base = rnd(0, TAU); for (let i = 0; i < 8; i++) { let rx = x + Math.cos(base + i * .8) * 330, ry = y + Math.sin(base + i * .8) * 330 * (i % 2 ? .75 : 1); const h = hyp(rx, ry), m = this.S.R - 90; if (h > m) { rx *= m / h; ry *= m / h; } A.list.push({ x: rx, y: ry }); } }
     const hp = m => m * this.S.P;
     const mk = (o) => { const e = { id: o.id, n: o.n, x: 0, y: 0, vx: 0, vy: 0, a: rnd(0, TAU), seed: R() * 1e3, fx: {}, hitCd: 0, t: rnd(0, 2), st: 'idle', adv: A, dmg: 10 * this.M, ...o, maxHp: o.hp }; this.mobs.push(e); A.list.push(e); return e; };
@@ -106,7 +110,7 @@ export class World {
   sizeUp() { this.p.r = 17 + 12 * Math.min(1, this.sv.growth); }
   mobFrom(id, x, y, o = {}) {
     const m = MOBS[id], P = this.S.P, el = o.elite;
-    const e = { id, n: m.n, x, y, vx: 0, vy: 0, a: rnd(0, TAU), r: m.r * (el ? 1.4 : rnd(.92, 1.1)), hp: m.hp * P * (el ? 3 : 1), dmg: m.dmg * 1.2 * this.M * (el ? 1.35 : 1), spd: m.spd * (m.dmg ? 1.22 : 1) * (1 + .06 * Math.min(11, this.sv.stage - 1)), ai: m.ai, shot: m.shot, fan: m.fan, weak: m.weak, guard: m.guard, key: id, arm: m.arm || 0, look: m.look, meat: m.meat * (el ? 2 : 1), dna: m.dna * (el ? 4 : 1), seed: R() * 1e3, t: rnd(0, 2), st: 'idle', fx: {}, hitCd: 0, ...o };
+    const e = { id, n: m.n, x, y, vx: 0, vy: 0, a: rnd(0, TAU), r: m.r * (el ? 1.4 : rnd(.92, 1.1)), hp: m.hp * P * (el ? 3 : 1), dmg: m.dmg * 1.2 * this.M * (el ? 1.35 : 1), spd: m.spd * (m.dmg ? 1.22 : 1) * (1 + .06 * Math.min(11, this.sv.stage - 1)), ai: m.ai, shot: m.shot, fan: m.fan, weak: m.weak, guard: m.guard, key: id, arm: m.arm || 0, look: m.look, meat: m.meat * (el ? 2 : 1), dna: m.dna * (el ? 4 : 1), seed: R() * 1e3, t: rnd(0, 2), st: 'idle', fx: {}, hitCd: 0, ...(m.metal ? { metal: 1, move: m.move, gun: rnd(.6, 2), look: { ...m.look, hue: pick(HUES) } } : {}), ...o };
     e.maxHp = e.hp; this.mobs.push(e); return e;
   }
   ring(min, max) { const p = this.p || { x: 0, y: 0 }; for (let i = 0; i < 20; i++) { const a = rnd(0, TAU), d = rnd(min, max), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (hyp(x, y) < this.S.R - 60 && !this.nests.some(n => hyp(n.x - x, n.y - y) < n.r + 40) && !this.rocks.some(o => hyp(o.x - x, o.y - y) < o.r + 25)) return [x, y]; } return null; }
@@ -143,7 +147,7 @@ export class World {
   // ---------- one step ----------
   step(dt, inp) {
     this.t += dt; this.sv.time += dt;
-    this.stepWater(dt); this.player(dt, inp); this.stepFood(dt); this.stepMobs(dt); this.stepKin(dt); this.stepShots(dt); this.stepNests(dt); this.stepHazards(dt); this.stepAdv(dt);
+    this.stepWater(dt); this.player(dt, inp); this.stepFood(dt); this.stepMobs(dt); this.stepKin(dt); this.stepShots(dt); this.stepNests(dt); this.stepHazards(dt); this.stepAdv(dt); stepCoral(this, dt);
     this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = .55; if (this.mobs.filter(m => !m.boss && !m.adv && !m.raid && !m.stalker).length < this.S.n0) this.spawnMob(); }
     this.foodT -= dt; if (this.foodT <= 0) { this.foodT = .3; this.foodEven(); }
     const p = this.p;
@@ -179,7 +183,7 @@ export class World {
     for (const m of this.mach) { if (hyp(m.x - s.x, m.y - s.y) > m.reach + s.r + 30) continue; if (!s.foe && !s.kin && hyp(m.bulb.x - s.x, m.bulb.y - s.y) < m.bulb.r + s.r) { this.stopMachine(m); if (s.pw) this.machineHit(m, s.w, s.pw, s.x, s.y, true); return true; } for (const q of m.parts) { const c = closest(q, s.x, s.y); if (hyp(c.x - s.x, c.y - s.y) < q.r + s.r * .5) { if (s.pw) this.machineHit(m, s.w, s.pw, s.x, s.y); return true; } } } return false;
   }
   env(e, dt, k, grip) { // drag, tide, walls, rocks
-    const f = e.spd === 0 ? null : this.flowAt(e.x, e.y); if (f) { const with_ = e.player && f.x * e.vx + f.y * e.vy > .5 * hyp(f.x, f.y) * hyp(e.vx, e.vy) && hyp(e.vx, e.vy) > 60, q = (e.boss ? .2 : with_ ? 1 : grip !== undefined ? pushOf(grip) : .75) * dt; e.x += f.x * q; e.y += f.y * q; if (e.player) e.flow = hyp(f.x, f.y); }
+    const f = e.spd === 0 ? null : this.flowAt(e.x, e.y); if (f) { const with_ = e.player && f.x * e.vx + f.y * e.vy > .5 * hyp(f.x, f.y) * hyp(e.vx, e.vy) && hyp(e.vx, e.vy) > 60, q = (e.boss ? .2 : with_ ? 1 : grip !== undefined ? pushOf(grip) : e.metal ? 1 : .75) * dt; e.x += f.x * q; e.y += f.y * q; if (e.player) e.flow = hyp(f.x, f.y); }
     e.x += e.vx * dt; e.y += e.vy * dt;
     const h = hyp(e.x, e.y), m = this.S.R - e.r; if (h > m) { e.x *= m / h; e.y *= m / h; const nx = e.x / m, ny = e.y / m, v = e.vx * nx + e.vy * ny; if (v > 0) { e.vx -= v * nx * 1.3; e.vy -= v * ny * 1.3; } }
     if (!e.boss && e.spd !== 0) this.bump(e, dt);
@@ -192,7 +196,7 @@ export class World {
     for (const k in fx) if ((fx[k] -= dt) <= 0) delete fx[k];
     p.inv = Math.max(0, p.inv - dt); p.cd -= dt; p.dashCd -= dt; p.dashT -= dt; p.biteCd -= dt; p.calm += dt;
     let mx = inp.mx || 0, my = inp.my || 0; const l = hyp(mx, my); if (l > 1) { mx /= l; my /= l; }
-    let spd = st.speed * (fx.slow ? .55 : 1) * (inp.hold ? .82 : 1);
+    let spd = st.speed * (fx.slow ? .55 : 1) * (p.sip ? .78 : 1) * (inp.hold ? .82 : 1);
     if (inp.dash && p.dashCd <= 0) { p.dashCd = st.dashCd; p.dashT = .26; p.inv = Math.max(p.inv, .3); const a = l > .15 ? Math.atan2(my, mx) : p.a; p.dx = Math.cos(a); p.dy = Math.sin(a); this.say('dash', { x: p.x, y: p.y }); p.hits = new Set(); if (st.slam) { this.blast(p.x, p.y, 105 + p.r, st.slam * st.D, { push: 260, w: 'slam', own: 1 }); this.say('slam', { x: p.x, y: p.y, r: 105 + p.r }); } }
     if (p.dashT > 0) { const v = st.speed * (2.9 + st.dash * .4); p.vx = p.dx * v; p.vy = p.dy * v; if (st.trail && (p.trT = (p.trT || 0) - dt) <= 0) { p.trT = .05; this.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 1.1, r: 15, dmg: st.trail * st.D * .5, col: '#ffb35c', w: 'trail', pierce: 1, hits: new Set() }); } }
     else this.steer(p, mx, my, spd, dt, st.grip >= 1 ? 7 : 6);
@@ -215,9 +219,22 @@ export class World {
     for (const m of this.mobs) {
       const dx = m.x - p.x, dy = m.y - p.y, d = hyp(dx, dy) || 1, touch = this.touch(m, p.x, p.y, p.r);
       if (p.dashT > 0 && st.ram && touch && !p.hits.has(m)) { p.hits.add(m); this.hurt(m, st.ram * st.D, dx / d, dy / d, 220, { w: 'ram', own: 1 }); }
-      if (p.biteCd <= 0 && m.ai !== 'rival' && this.touch(m, p.x + fxn * p.r * .9, p.y + fyn * p.r * .9, p.r * .75)) { p.biteCd = .38; const b = st.bite * (1 + st.biteX) * st.D; this.hurt(m, b, dx / d, dy / d, 60, { w: 'bite', own: 1 }); p.hp = Math.min(st.maxHp, p.hp + b * st.leech); this.say('bite', { x: p.x + fxn * p.r, y: p.y + fyn * p.r }); }
+      if (!st.straw && p.biteCd <= 0 && m.ai !== 'rival' && this.touch(m, p.x + fxn * p.r * .9, p.y + fyn * p.r * .9, p.r * .75)) { p.biteCd = .38; const b = st.bite * (1 + st.biteX) * st.D; this.hurt(m, b, dx / d, dy / d, 60, { w: 'bite', own: 1 }); p.hp = Math.min(st.maxHp, p.hp + b * st.leech); this.say('bite', { x: p.x + fxn * p.r, y: p.y + fyn * p.r }); }
       if (touch && st.spike && !(m.spk > this.t)) { m.spk = this.t + .45; this.hurt(m, st.spike * st.D, dx / d, dy / d, 120, { w: 'spike', own: 1 }); }
     }
+    if (st.straw) this.sip(p, dt, fxn, fyn); else p.sip = null;
+  }
+  // the straw: poke, hold on, drink, pop
+  sip(p, dt, c, s) {
+    const st = this.st, L = p.r * 2.2, tx = p.x + c * L, ty = p.y + s * L, q = p.sip;
+    if (!q) { if (p.biteCd > 0 || p.safe) return; const m = this.mobs.find(m => !m.dead && m.ai !== 'rival' && m.ai !== 'pod' && (this.touch(m, tx, ty, p.r * .45) || this.touch(m, p.x + c * p.r * 1.5, p.y + s * p.r * 1.5, p.r * .4))); if (!m) return;
+      if (m.metal) { p.biteCd = .55; this.hurt(m, st.bite * .5 * st.D, c, s, 130, { w: 'bite', own: 1 }); this.say('strawclonk', { x: tx, y: ty }); return; }
+      p.sip = { m, t: m.boss ? .95 : 4, k: .25 }; this.say('poke', { x: tx, y: ty }); return; }
+    const m = q.m; q.t -= dt; const lost = !this.touch(m, tx, ty, m.boss ? 60 : 85);
+    if (m.dead || q.t <= 0 || lost || p.safe) { if (m.dead && !m.boss) { this.say('sippop', { x: m.x, y: m.y, r: m.r, hue: m.look ? m.look.hue : 330 }); for (let i = 0; i < 1 + (m.meat || 0); i++) this.addFood('meat', m.x, m.y, 1, rnd(40, 130)); } p.sip = null; p.biteCd = m.boss ? .6 : .22; return; }
+    const big = m.elite || m.stalker || m.adv; if (!m.boss) { m.held = this.t + .1; const f = Math.min(1, 14 * dt); m.x += (p.x + c * (L + m.r * .95) - m.x) * f; m.y += (p.y + s * (L + m.r * .95) - m.y) * f; m.vx = m.vy = 0; }
+    if ((q.k -= dt) <= 0) { q.k = .15; const v = (st.bite * (1 + st.biteX) * st.D * 3.4 + (m.boss ? 0 : m.maxHp * (m.stalker ? .12 : big ? .2 : .5))) * .15; this.hurt(m, m.boss ? v : Math.min(v, m.maxHp * .26), 0, 0, 0, { sip: 1 });   // no weapon named, so a tough skin does not help
+      p.hp = Math.min(st.maxHp, p.hp + st.maxHp * (m.boss ? .006 : .011)); if (!m.boss) { this.give(.2, tx, ty); this.grow(.3); } this.say('sip', { x: tx, y: ty }); }
   }
   touch(m, x, y, r) { if (hyp(m.x - x, m.y - y) < m.r + r) return true; if (m.sp) for (let i = 1; i < m.sp.length; i++) if (hyp(m.sp[i].x - x, m.sp[i].y - y) < m.sp[i].r + r) return true; return false; }
   nearest(x, y, d, foes, skip) { let b = null, bd = d; for (const m of this.mobs) { if (m === skip || m.dead || foes && !m.dmg && !m.adv || m.st === 'hide' && foes) continue; const q = hyp(m.x - x, m.y - y) - m.r; if (q < bd) { bd = q; b = m; } } return b; }
@@ -244,6 +261,7 @@ export class World {
     this.shots.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * W.spd, vy: Math.sin(a) * W.spd, life: W.life, r: W.r * (1 + .8 * c), dmg, col: W.col, w: id, aoe: W.aoe && W.aoe * (1 + .3 * c), slow: W.slow, stun: W.stun, burst: W.burst, home: W.home, pierce: W.pierce || (id === 'spit' && c >= .99), hits: new Set(), ...o });
   }
   enemyShot(e, kind, a, o = {}) {
+    const Q = GUNS[kind]; if (Q) { const v = Q.v * (1 + (this.V - 1) * .5); this.shots.push({ foe: 1, gun: kind, w: 'e' + kind, from: e, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: Q.life, r: Q.r, dmg: e.dmg * .8, col: Q.col, pierce: Q.pierce, spin: R() < .5 ? 1 : -1, hits: new Set(), ...o }); return; }
     const K = { spit: [230, 8, '#ff9ab0'], goo: [200, 11, '#c5ff6e'], ember: [270, 9, '#ff9a3c'], shard: [300, 8, '#d8f4ff'] }[kind] || [230, 8, '#ff9ab0'];
     this.shots.push({ foe: 1, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * K[0] * 1.12 * this.V, vy: Math.sin(a) * K[0] * 1.12 * this.V, life: 2.6, r: K[1], dmg: e.dmg * .8, col: K[2], w: 'e' + kind, slow: kind === 'goo' ? 1.5 : 0, burn: kind === 'ember', hits: new Set(), ...o });
   }
@@ -321,6 +339,7 @@ export class World {
       const safe = this.inNest(p); let vis = !safe && !p.safe && !(p.hidden && d > 110) && !this.reviving;
       if (!m.boss) for (const k of hunters) { const q = hyp(k.x - m.x, k.y - m.y); if (q < d * .7 && !this.inNest(k)) { T = k; d = q; vis = true; } }
       const dx = T.x - m.x, dy = T.y - m.y, ux = dx / (d || 1), uy = dy / (d || 1);
+      if (m.held > this.t) { m.st = 'idle'; continue; }
       if (m.fx.stun) { this.steer(m, 0, 0, 0, dt, 6); this.env(m, dt); continue; }
       const sp = m.spd * (m.fx.slow ? .45 : 1) * (m.elite ? 1.08 : 1);
       if (m.boss) this.bossAI(m, dt, d, ux, uy, vis, sp); else this.mobAI(m, dt, T, d, ux, uy, vis, sp);
@@ -342,6 +361,7 @@ export class World {
     const wander = (k = .5) => { if (m.t <= 0) { m.t = rnd(1.5, 4); m.wa = rnd(0, TAU); if (hyp(m.x, m.y) > this.S.R * .85) m.wa = Math.atan2(-m.y, -m.x); if (m.adv && m.tx !== undefined) m.wa = Math.atan2(m.ty - m.y, m.tx - m.x); } this.steer(m, Math.cos(m.wa || 0), Math.sin(m.wa || 0), sp * k, dt, 2.5); };
     if (m.raid) { const n = m.raid; if (n.down <= 0) { const nx = n.x - m.x, ny = n.y - m.y, q = hyp(nx, ny) || 1; if (!(vis && d < 170)) { this.steer(m, nx / q, ny / q, sp * 1.05, dt); return; } } else if (!vis) { wander(); return; } }
     const sense = (m.stalker ? 1500 : m.raid ? 300 : m.adv ? 330 : 430) * (m.seen > 0 ? 1.8 : 1), near = vis && d < sense, ai = m.ai;
+    if (ai === 'robot') { robotAI(this, m, dt, T, d, ux, uy, sp, near, rnd); return; }
     if (ai === 'prey') { if (d < 170 && T === this.p && !(this.st.lure && m.id === 'wigglet')) this.steer(m, -ux, -uy, sp, dt, 4); else if (this.st.lure && d < 420 && d > 60) this.steer(m, ux, uy, sp * .7, dt); else wander(); }
     else if (ai === 'golden') { if (d < 420) { const s = Math.sin(this.t * 2 + m.seed) * .8, c = hyp(m.x, m.y) > this.S.R * .8 ? .9 : 0; let ax = -ux - uy * s - m.x / this.S.R * c * 1.6, ay = -uy + ux * s - m.y / this.S.R * c * 1.6; const l = hyp(ax, ay) || 1; this.steer(m, ax / l, ay / l, sp, dt, 5); } else wander(.4); }
     else if (ai === 'pod') { m.vx = m.vy = 0; if (vis && d < 330 && m.t <= 0) { m.t = rnd(2.4, 3.6); this.enemyShot(m, 'spit', Math.atan2(uy, ux)); } }
@@ -413,14 +433,16 @@ export class World {
       if (s.delay > 0) { s.delay -= dt; continue; }
       s.life -= dt; if (s.life <= 0 && !s.boom) { if (s.aoe && !s.foe) s.boom = 1; else continue; }
       if (s.home) { const m = this.nearest(s.x, s.y, 330, 1) || this.nearest(s.x, s.y, 240); if (m) { const a = Math.atan2(s.vy, s.vx), b = a + clamp(angDiff(a, Math.atan2(m.y - s.y, m.x - s.x)), -7 * dt, 7 * dt), v = hyp(s.vx, s.vy); s.vx = Math.cos(b) * v; s.vy = Math.sin(b) * v; } }
-      s.x += s.vx * dt; s.y += s.vy * dt;
+      const ghost = s.gun && robotShot(this, s, dt); if (s.life <= 0) continue; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.pw && popBaby(this, s)) { s.life = 0; if (s.aoe) s.aoe = 0; continue; }
+      if (s.pw && s.life > 0) { const q = this.shots.find(q => q.gun === 'torpedo' && q.life > 0 && hyp(q.x - s.x, q.y - s.y) < q.r + s.r + 6); if (q) { q.life = 0; this.say('boom', { x: q.x, y: q.y, r: 46, col: q.col }); if (!s.pierce) { s.life = 0; continue; } } }   // torpedoes can be shot down
       if (this.adv.some(A => A.puzzle && (s.foe ? !A.done && hyp(A.x - s.x, A.y - s.y) < PUZ_R : s.pz === A && hyp(A.x - s.x, A.y - s.y) > PUZ_R + 30))) { s.life = 0; continue; }
       if (s.pw && s.life > 0) for (const A of this.adv) if (A.puzzle && popShot(this, A, s.x, s.y, s.r)) { s.life = 0; if (s.aoe) s.aoe = 0; break; }
-      if ((s.vx || s.vy) && this.mach.length && this.hitsMachine(s)) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); }
-      if (s.vx || s.vy) for (const o of this.rocks) if (hyp(o.x - s.x, o.y - s.y) < o.r) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); break; }
+      if ((s.vx || s.vy) && !(ghost && s.gun !== 'spring') && this.mach.length && this.hitsMachine(s)) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); }
+      if ((s.vx || s.vy) && !ghost) for (const o of this.rocks) if (hyp(o.x - s.x, o.y - s.y) < o.r) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); break; }
       if (s.foe) {
         if (this.nests.some(n => n.down <= 0 && hyp(n.x - s.x, n.y - s.y) < n.r)) { s.life = 0; continue; }
-        if (s.life > 0 && hyp(p.x - s.x, p.y - s.y) < s.r + p.r * .8) { if (s.w === 'epoison') this.damage(s.dmg * 1.6 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (this.damage(s.dmg, s.x, s.y, { slow: s.slow, ward: s.burn })) s.life = 0; }
+        if (s.life > 0 && hyp(p.x - s.x, p.y - s.y) < s.r + p.r * .8) { if (s.gun === 'whirl') this.damage(s.dmg * 1.1 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (s.w === 'epoison') this.damage(s.dmg * 1.6 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (this.damage(s.dmg, s.x, s.y, { slow: s.slow, ward: s.burn }) && !s.pierce) s.life = 0; }
       } else if (s.life > 0 || s.boom) {
         if (!s.boom) for (const m of this.mobs) if (!s.hits.has(m) && !m.dead && this.touch(m, s.x, s.y, s.r)) { s.hits.add(m); const v = hyp(s.vx, s.vy) || 1; if (s.aoe) { s.boom = 1; } else this.hurt(m, s.dmg, s.vx / v, s.vy / v, s.w === 'bubble' ? 160 : 45, { slow: s.slow, stun: s.stun, w: s.w, own: !!s.pw, c: s.c }); if (!s.pierce) { s.life = 0; } break; }
         if (s.boom) { this.blast(s.x, s.y, s.aoe, s.dmg, { slow: s.slow, w: s.w, own: !!s.pw, c: s.c }); this.say('boom', { x: s.x, y: s.y, r: s.aoe, col: s.col }); if (s.burst) for (let i = 0; i < s.burst; i++) add.push([s, i / s.burst * TAU]); s.life = 0; }
@@ -463,7 +485,7 @@ export class World {
       if (A.puzzle) { if (!A.seen && hyp(A.x - p.x, A.y - p.y) < 480) { A.seen = true; this.say('adv', { a: A }); } stepPuzzle(this, A, dt, R); continue; }
       const d = hyp(A.x - p.x, A.y - p.y);
       if (!A.seen && (d < 480 || A.type === 'golden' && A.list.some(m => hyp(m.x - p.x, m.y - p.y) < 450))) { A.seen = true; this.say('adv', { a: A }); }
-      if (A.type === 'babies') { let f = p; for (const b of A.list) { if (b.st === 2) continue; if (b.st === 0 && hyp(b.x - p.x, b.y - p.y) < 46 + p.r) { b.st = 1; this.say('baby', { x: b.x, y: b.y }); if (!A.seen) { A.seen = true; this.say('adv', { a: A }); } } if (b.st === 1) { const dx = f.x - b.x, dy = f.y - b.y, q = hyp(dx, dy) || 1; if (q > f.r + 16) { this.steer(b, dx / q, dy / q, this.st.speed * 1.2 * Math.min(1, q / 60), dt, 6); } else this.steer(b, 0, 0, 0, dt); b.x += b.vx * dt; b.y += b.vy * dt; this.turn(b, dt); f = b; if (hyp(b.x - A.x, b.y - A.y) < 120) { b.st = 2; b.x = A.x + (A.list.indexOf(b) - 1) * 28; b.y = A.y + 46; this.say('babyhome', { x: b.x, y: b.y }); } } } if (A.list.every(b => b.st === 2)) this.finish(A); }
+      if (A.type === 'babies') stepBabies(this, A, dt);
       else if (A.type === 'rings') { if (A.st > 0) { A.t -= dt; if (A.t <= 0) { A.st = 0; this.say('ringfail'); } } const g = A.list[A.st]; if (g && hyp(g.x - p.x, g.y - p.y) < 52 + p.r * .5) { A.st++; A.t = 3.4; this.say('ring', { x: g.x, y: g.y, i: A.st }); if (A.st >= A.list.length) this.finish(A); } }
       else { A.list = A.list.filter(m => !m.dead); A.left = A.list.length; if (!A.list.length) { if (A.type === 'golden') { A.x = p.x; A.y = p.y - 40; } this.finish(A); } else if (A.type === 'golden') { A.x = A.list[0].x; A.y = A.list[0].y; } }
     }
