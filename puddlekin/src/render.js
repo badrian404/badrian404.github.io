@@ -5,7 +5,7 @@ import { nestArt } from './nestart.js';
 import { NOTES, PUZ_R, chestNow } from './puzzles.js';
 import { MACHINES, MACHINE_HP, breaks } from './water.js';
 import { creature, glow, hsl } from './draw.js';
-import { coralDraw, babiesDraw, sipDraw, gunDraw } from './extras.js';
+import { coralDraw, babiesDraw, sipDraw, gunDraw, beamDraw } from './extras.js';
 const cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
 export const view = { w: 0, h: 0, d: 1, z: 1, x: 0, y: 0, shake: 0, intro: 0 };
 let flow = [], bg, bgKey, parts = [], floats = [], fx = [], rockC = new Map(), dark = document.createElement('canvas'), slowT = 0, frame = 0;
@@ -65,7 +65,7 @@ export function onEvent(e, w) {
     case 'dash': spark(e.x, e.y, 9, '#e6fbff', 130, 5, .5); break;
     case 'fire': spark(e.x + Math.cos(e.a) * 20, e.y + Math.sin(e.a) * 20, 3, WEAPONS[e.w].col, 70, 3, .3); if (e.c > .9) view.shake = Math.max(view.shake, 3); break;
     case 'zap': effect('zap', { pts: e.pts, T: .22 }); break;
-    case 'beam': effect('beam', { ...e, k: 'beam', T: .28 }); view.shake = Math.max(view.shake, 4); break;
+    case 'beam': effect('beam', { ...e, k: 'beam', t: 0, T: .9 }); for (const [x, y] of e.hits.slice(0, 6)) for (let i = 0; i < 6; i++) spark(x, y, 2, hsl(i * 55, 100, 72), 260, 5, .6); for (let i = 0; i < 26; i++) { const d = e.L * (.25 + i / 26 * .7); spark(e.x + Math.cos(e.a) * d, e.y + Math.sin(e.a) * d, 1, hsl(i * 47 % 360, 100, 76), 70, 4, 1); } view.shake = Math.max(view.shake, 5); break;
     case 'boom': effect('pop', { x: e.x, y: e.y, r: e.r, col: e.col, fill: 1 }); spark(e.x, e.y, 12, e.col, 210, 5, .5); break;
     case 'slam': effect('pop', { x: e.x, y: e.y, r: e.r, col: '#fff3d0' }); view.shake = Math.max(view.shake, 5); break;
     case 'shock': effect('pop', { x: e.x, y: e.y, r: e.r, col: '#fff27a', fill: 1 }); break;
@@ -270,7 +270,7 @@ export function draw(w, dt, ui) {
   if (me2 >= 0) for (const i of [0, 1]) if (w.up(i)) tagDraw(w.who(i), i + 1, ui.all[i].col, t);
   for (const s of w.shots) if (s.w !== 'epoison' && s.w !== 'trail' && on(s.x, s.y, 40)) shotDraw(s, t);
   hazards(w, t, true); for (const k of w.kelp) kelpDraw(k, t, true);
-  for (const f of fx) { f.t += dt1; const T = f.T || .4, q = f.t / T; if (q >= 1) continue; if (f.k === 'pop') { if (f.fill) { g.globalAlpha = .3 * (1 - q); dot(f.x, f.y, f.r * (.4 + q * .6), f.col); g.globalAlpha = 1; } g.globalAlpha = 1 - q; line(7 * (1 - q) + 1, f.col); g.beginPath(); g.arc(f.x, f.y, f.r * (.25 + .75 * Math.sqrt(q)), 0, TAU); g.stroke(); g.globalAlpha = 1; } if (f.k === 'zap') { for (const [w2, c] of [[9, 'rgba(255,242,122,.45)'], [3.5, '#fff']]) { line(w2, c); g.beginPath(); f.pts.forEach(([x, y], i) => { if (!i) { g.moveTo(x, y); return; } const [u, v] = f.pts[i - 1]; for (let j = 1; j < 5; j++) g.lineTo(u + (x - u) * j / 5 + (Math.random() - .5) * 26, v + (y - v) * j / 5 + (Math.random() - .5) * 26); g.lineTo(x, y); }); g.stroke(); } } if (f.k === 'beam') { g.save(); g.translate(f.x, f.y); g.rotate(f.a); for (let i = 0; i < 6; i++) { const W = f.wd * 2 / 6; g.fillStyle = hsl(i * 52, 100, 68, 1 - q); g.fillRect(20, (-f.wd + i * W) * (1 - q * .6), f.L, W * (1 - q * .5) + 1); } g.fillStyle = `rgba(255,255,255,${.8 * (1 - q)})`; g.fillRect(20, -f.wd * .25, f.L, f.wd * .5); g.restore(); } }
+  for (const f of fx) { f.t += dt1; const T = f.T || .4, q = f.t / T; if (q >= 1) continue; if (f.k === 'pop') { if (f.fill) { g.globalAlpha = .3 * (1 - q); dot(f.x, f.y, f.r * (.4 + q * .6), f.col); g.globalAlpha = 1; } g.globalAlpha = 1 - q; line(7 * (1 - q) + 1, f.col); g.beginPath(); g.arc(f.x, f.y, f.r * (.25 + .75 * Math.sqrt(q)), 0, TAU); g.stroke(); g.globalAlpha = 1; } if (f.k === 'zap') { for (const [w2, c] of [[9, 'rgba(255,242,122,.45)'], [3.5, '#fff']]) { line(w2, c); g.beginPath(); f.pts.forEach(([x, y], i) => { if (!i) { g.moveTo(x, y); return; } const [u, v] = f.pts[i - 1]; for (let j = 1; j < 5; j++) g.lineTo(u + (x - u) * j / 5 + (Math.random() - .5) * 26, v + (y - v) * j / 5 + (Math.random() - .5) * 26); g.lineTo(x, y); }); g.stroke(); } } if (f.k === 'beam') beamDraw(g, f, q); }
   fx = fx.filter(f => f.t < (f.T || .4));
   for (const q of parts) { q.t -= dt1; q.x += q.vx * dt1; q.y += q.vy * dt1; q.vx *= 1 - 3 * dt1; q.vy *= 1 - 3 * dt1; if (q.t > 0) { g.globalAlpha = Math.min(1, q.t / q.T * 1.6); dot(q.x, q.y, q.r * (.4 + .6 * q.t / q.T), q.col); } } g.globalAlpha = 1; parts = parts.filter(q => q.t > 0);
   if (S.dark) darkness(w, t);

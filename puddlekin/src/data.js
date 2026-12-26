@@ -43,7 +43,7 @@ export const PARTS = {
   sharder: { n: 'Shard Fan', slot: 'side', t: 6, c: 220, fit: 'front', w: 'shard', d: 'Weapon. Five crystals in a wide fan.', s: {} },
   wings: { n: 'Manta Wings', slot: 'side', t: 7, c: 300, fit: 'back', d: 'Glide at great speed.', s: { spd: .24, dash: .2 } },
   urchin: { n: 'Urchin Bomber', slot: 'side', t: 8, c: 400, fit: 'mid', w: 'urchin', d: 'Weapon. A bomb that bursts into spikes.', s: {} },
-  prism: { n: 'Prism Ray', slot: 'side', t: 9, c: 520, rare: 1, fit: 'front', w: 'beam', d: 'Weapon. A rainbow beam that goes through everything.', s: {} },
+  prism: { n: 'Prism Ray', slot: 'side', t: 9, c: 520, rare: 1, fit: 'front', w: 'beam', d: 'Weapon. A thin, strong beam of white light. It goes very far, through everything, and melts into a rainbow.', s: {} },
   inker: { n: 'Ink Sac', slot: 'side', t: 11, c: 900, fit: 'back', w: 'ink', d: 'Weapon. Big clouds of ink that hurt and slow down a whole group.', s: {} },
   flippers: { n: 'Turtle Flippers', slot: 'side', t: 11, c: 850, fit: 'back', d: 'Strong and steady. The best there is against currents.', s: { spd: .2, arm: .1, grip: 1.6, hp: 60 } },
   song: { n: 'Whale Song', slot: 'side', t: 13, c: 1400, fit: 'mid', w: 'sonic', d: 'Weapon. A deep note that pushes everything away from you.', s: {} },
@@ -82,7 +82,7 @@ export const WEAPONS = {
   urchin: { n: 'Urchin', icon: '🦔', dmg: 48, spd: 430, life: .85, cd: .85, en: 28, r: 13, aoe: 110, burst: 9, col: '#ff8a5c' },
   ink: { n: 'Ink', icon: '🐙', dmg: 34, spd: 430, life: 1.1, cd: .62, en: 22, r: 12, aoe: 135, slow: 3, col: '#8f7bff' },
   sonic: { n: 'Song', icon: '🎵', dmg: 46, cd: .7, en: 26, range: 250, wave: 1, col: '#9ff5ff' },
-  beam: { n: 'Prism', icon: '🌈', dmg: 52, cd: .6, en: 26, range: 620, line: 1, col: '#ffffff' },
+  beam: { n: 'Prism', icon: '🌈', dmg: 80, cd: .6, en: 26, range: 1100, line: 1, col: '#ffffff' },
 };
 
 // Instincts: long-term upgrades

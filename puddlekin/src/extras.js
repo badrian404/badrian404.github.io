@@ -43,3 +43,15 @@ export function gunDraw(g, s, t) {
   else { const k = 1 - Math.sin((s.hop || 0) / .2 * Math.PI) * .45; g.rotate(Math.atan2(s.vy, s.vx)); g.scale(k, 1); line(g, 5, '#6b4a12'); g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(-r * 1.4 + i * r * .17, Math.sin(i * 1.2) * r * .8); g.stroke(); line(g, 2.6, '#ffe27a'); g.stroke(); dot(g, r * 1.5, 0, r * .55, '#6b4a12'); dot(g, r * 1.5, 0, r * .4, '#ff7f9d'); }
   g.restore();
 }
+
+// the prism: a thin white laser that melts into a rainbow, from the far end back towards you
+const BOW = [355, 25, 50, 125, 185, 225, 285];
+export function beamDraw(g, f, q) {
+  const x0 = (f.r || 20) * 1.1, L = f.L, melt = q < .12 ? 0 : Math.pow((q - .12) / .88, .7), s = x0 + (L - x0) * (.36 * (1 - melt)), fade = q < .65 ? 1 : 1 - (q - .65) / .35, open = .022 + .05 * melt, w = f.wd;
+  g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+  BOW.forEach((h, i) => { const k = i - 3, y = k * (L - s) * open, t = (L - s) * open * .62 + 1, G = g.createLinearGradient(s, 0, L, 0); G.addColorStop(0, hsl(h, 100, 80, 0)); G.addColorStop(.15, hsl(h, 100, 66, 1 * fade)); G.addColorStop(.6, hsl(h, 100, 60, .85 * fade)); G.addColorStop(1, hsl(h, 100, 60, 0)); g.fillStyle = G; g.beginPath(); g.moveTo(s, k * w * .12 - w * .15); g.lineTo(L, y - t); g.lineTo(L, y + t); g.lineTo(s, k * w * .12 + w * .15); g.fill(); });
+  const e = Math.min(L, s + (L - x0) * .22), a = Math.max(0, 1 - melt * 1.15);   // the white light itself
+  if (a > 0) for (const [m, o] of [[2.6, .16], [1.5, .35], [.75, 1]]) { const G = g.createLinearGradient(x0, 0, e, 0); G.addColorStop(0, `rgba(255,255,255,${o * a})`); G.addColorStop(.6, `rgba(255,255,255,${o * a})`); G.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = G; g.fillRect(x0, -w * m / 2, e - x0, w * m); }
+  if (q < .3) { const k = 1 - q / .3; glow(g, x0, 0, w * 5 * k + 8, '#ffffff', .9 * k); }
+  g.restore();
+}
