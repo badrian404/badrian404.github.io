@@ -86,6 +86,13 @@ export function onEvent(e, w) {
     case 'machhit': spark(e.x, e.y, 14, '#f3cf7c', 220, 5, .6); float(e.x, e.y - 16, 'Crack!', '#8df097', 20); view.shake = Math.max(view.shake, 3); break;
     case 'machbreak': effect('pop', { x: e.x, y: e.y, r: 230, col: '#f3cf7c', fill: 1 }); spark(e.x, e.y, 40, '#c98f3d', 380, 9, 1.1); spark(e.x, e.y, 22, '#8a5a33', 300, 11, 1.2); view.shake = 12; break;
     case 'press': effect('pop', { x: e.x, y: e.y, r: 110, col: '#e8d2a8' }); if (on(e.x, e.y, 0)) view.shake = Math.max(view.shake, 4); break;
+    case 'skinhit': spark(e.x, e.y, 6, '#dff8ff', 150, 4, .35); break;
+    case 'skinpop': effect('pop', { x: e.x, y: e.y, r: e.r * 3, col: '#dff8ff', fill: 1 }); spark(e.x, e.y, 18, '#dff8ff', 260, 5, .6); break;
+    case 'skinup': effect('pop', { x: e.x, y: e.y, r: e.r * 2, col: '#bff3ff', T: .35 }); break;
+    case 'mirror': spark(e.x, e.y, 8, '#ffffff', 190, 4, .35); effect('pop', { x: e.x, y: e.y, r: 26, col: '#e8ecff', T: .2 }); break;
+    case 'sear': spark(e.x, e.y, 2, '#ffc46b', 90, 4, .4); break;
+    case 'aurora': effect('aurora', { x: e.x, y: e.y, r: e.r, T: .8 }); break;
+    case 'phoenix': effect('aurora', { x: e.x, y: e.y, r: e.r, gold: 1, T: .9 }); spark(e.x, e.y, 34, '#ffb35c', 330, 7, 1); view.shake = Math.max(view.shake, 8); float(e.x, e.y - 34, 'Saved!', '#ffe27a', 26); break;
     case 'poke': effect('pop', { x: e.x, y: e.y, r: 34, col: '#ffffff', T: .25 }); break;
     case 'sip': spark(e.x, e.y, 2, '#ff9ab0', 60, 3, .35); break;
     case 'sippop': effect('pop', { x: e.x, y: e.y, r: e.r * 2.6, col: hsl(e.hue, 95, 78), fill: 1 }); spark(e.x, e.y, 20, hsl(e.hue, 95, 70), 230, 6, .8); float(e.x, e.y - e.r, 'Pop!', '#ffd3dc', 22); break;
@@ -258,7 +265,7 @@ export function draw(w, dt, ui) {
   for (const s of w.shots) if (s.w === 'epoison' || s.w === 'trail') shotDraw(s, t);
   for (const m of w.mobs) if (!m.boss) mobDraw(m, t, w); if (w.boss) bossDraw(w.boss, t, w);
   const look = lookNow = ui.look, aim = ui.aim && ui.aim.on ? Math.atan2(ui.aim.y, ui.aim.x) : p.aimT > 0 ? p.aimA : undefined; p.aimT = (p.aimT || 0) - dt; p.flash = Math.max(0, (p.flash || 0) - dt);
-  const me2 = w.seats ? w.cur : -1, kidOf = k => ui.all ? ui.all[k.seat || 0].kid : kidLook, kidLook = { ...look, segs: Math.max(1, Math.ceil(look.segs * .6)), parts: ui.kidParts };
+  const me2 = w.seats ? w.cur : -1, kidOf = k => ui.all ? ui.all[k.seat || 0].kid : kidLook, kidLook = { ...look, skins: null, segs: Math.max(1, Math.ceil(look.segs * .6)), parts: ui.kidParts };
   for (const k of w.kin) if (on(k.x, k.y, 40)) { creature(g, k, kidOf(k), k.r, t); g.font = '11px Fredoka'; if (k.hp < k.maxHp) { g.fillStyle = '#04182b'; g.fillRect(k.x - 11, k.y - 21, 22, 5); g.fillStyle = '#8bf08b'; g.fillRect(k.x - 10, k.y - 20, 20 * k.hp / k.maxHp, 3); } if (k.bag) glow(g, k.x, k.y - 14, 12, '#ffe27a', .9); }
   if (me2 >= 0) draw2(w, 1 - me2, ui, t);
   // you
@@ -270,7 +277,7 @@ export function draw(w, dt, ui) {
   if (me2 >= 0) for (const i of [0, 1]) if (w.up(i)) tagDraw(w.who(i), i + 1, ui.all[i].col, t);
   for (const s of w.shots) if (s.w !== 'epoison' && s.w !== 'trail' && on(s.x, s.y, 40)) shotDraw(s, t);
   hazards(w, t, true); for (const k of w.kelp) kelpDraw(k, t, true);
-  for (const f of fx) { f.t += dt1; const T = f.T || .4, q = f.t / T; if (q >= 1) continue; if (f.k === 'pop') { if (f.fill) { g.globalAlpha = .3 * (1 - q); dot(f.x, f.y, f.r * (.4 + q * .6), f.col); g.globalAlpha = 1; } g.globalAlpha = 1 - q; line(7 * (1 - q) + 1, f.col); g.beginPath(); g.arc(f.x, f.y, f.r * (.25 + .75 * Math.sqrt(q)), 0, TAU); g.stroke(); g.globalAlpha = 1; } if (f.k === 'zap') { for (const [w2, c] of [[9, 'rgba(255,242,122,.45)'], [3.5, '#fff']]) { line(w2, c); g.beginPath(); f.pts.forEach(([x, y], i) => { if (!i) { g.moveTo(x, y); return; } const [u, v] = f.pts[i - 1]; for (let j = 1; j < 5; j++) g.lineTo(u + (x - u) * j / 5 + (Math.random() - .5) * 26, v + (y - v) * j / 5 + (Math.random() - .5) * 26); g.lineTo(x, y); }); g.stroke(); } } if (f.k === 'beam') beamDraw(g, f, q); }
+  for (const f of fx) { f.t += dt1; const T = f.T || .4, q = f.t / T; if (q >= 1) continue; if (f.k === 'pop') { if (f.fill) { g.globalAlpha = .3 * (1 - q); dot(f.x, f.y, f.r * (.4 + q * .6), f.col); g.globalAlpha = 1; } g.globalAlpha = 1 - q; line(7 * (1 - q) + 1, f.col); g.beginPath(); g.arc(f.x, f.y, f.r * (.25 + .75 * Math.sqrt(q)), 0, TAU); g.stroke(); g.globalAlpha = 1; } if (f.k === 'zap') { for (const [w2, c] of [[9, 'rgba(255,242,122,.45)'], [3.5, '#fff']]) { line(w2, c); g.beginPath(); f.pts.forEach(([x, y], i) => { if (!i) { g.moveTo(x, y); return; } const [u, v] = f.pts[i - 1]; for (let j = 1; j < 5; j++) g.lineTo(u + (x - u) * j / 5 + (Math.random() - .5) * 26, v + (y - v) * j / 5 + (Math.random() - .5) * 26); g.lineTo(x, y); }); g.stroke(); } } if (f.k === 'aurora') { const n = 6, R = f.r * Math.sqrt(q); for (let i = 0; i < n; i++) { line(9 * (1 - q) + 2, hsl(f.gold ? 14 + i * 8 : (130 + i * 38) % 360, 100, 72, .8 * (1 - q))); g.beginPath(); g.arc(f.x, f.y, Math.max(2, R - i * 9), 0, TAU); g.stroke(); } } if (f.k === 'beam') beamDraw(g, f, q); }
   fx = fx.filter(f => f.t < (f.T || .4));
   for (const q of parts) { q.t -= dt1; q.x += q.vx * dt1; q.y += q.vy * dt1; q.vx *= 1 - 3 * dt1; q.vy *= 1 - 3 * dt1; if (q.t > 0) { g.globalAlpha = Math.min(1, q.t / q.T * 1.6); dot(q.x, q.y, q.r * (.4 + .6 * q.t / q.T), q.col); } } g.globalAlpha = 1; parts = parts.filter(q => q.t > 0);
   if (S.dark) darkness(w, t);

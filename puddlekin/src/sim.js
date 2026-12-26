@@ -2,6 +2,7 @@
 import { mkPuzzle, stepPuzzle, popShot, PUZ_R } from './puzzles.js';
 import { breaks, Flow, mkMachine, stepMachine, machineFlow, closest } from './water.js';
 import { mkBabies, stepBabies, popBaby } from './babies.js';
+import { SKINS, ARM, worn, stepSkins, guardSkins, mirrored } from './skins.js';
 import { mkCoral, stepCoral } from './coral.js';
 import { robotAI, robotShot, GUNS, HUES } from './robots.js';
 import { DIETS, PARTS, WEAPONS, TRAITS, MOBS, stageInfo, slotsFor, slotType, fits, segCap, BODY_COST, maxLv, STAGES, ADV, NEST, maxNest } from './data.js';
@@ -21,6 +22,8 @@ export const levelCost = (id, lv, diet) => Math.round(partCost(id, diet) * .8 * 
 export const traitCost = (id, lv) => Math.round(25 * 1.62 ** lv);
 export const radii = (n, r) => n === 1 ? [r] : Array.from({ length: n }, (_, i) => r * (1 - .5 * (i / (n - 1)) ** 1.5) * (i === 1 && n > 2 ? 1.06 : 1));
 
+// several of the same weapon: the best one counts in full, every other one adds a little less than the one before
+export const STACK = [1, .7, .6, .5, .4, .35, .3];
 export function stats(sv, stage) {
   const d = DIETS[sv.diet], s = { hp: 0, hpX: 0, spd: 0, dmg: 0, bite: 3, biteX: 0, spike: 0, arm: 0, regen: 0, see: 0, pull: 26, cool: 0, dash: 0, light: 0, ward: 0, grip: 0, pods: 0, lure: 0, energy: 0, ram: 0, slam: 0, trail: 0, crit: 0, leech: 0, straw: 0, mealHeal: 0, plantX: 0, dnaX: 0, brood: 0, kin: 0 };
   const add = (o, m) => { for (const k in o) if (k in s) s[k] += o[k] * m; };
@@ -29,11 +32,13 @@ export function stats(sv, stage) {
   for (const [slot, p] of Object.entries(sv.body)) {
     const P = PARTS[p.id], m = (1 + .5 * (p.lv - 1)) * (fits(slot, sv.segs, P) ? 1.25 : 1);
     add(P.s, m);
-    if (P.w) { const wm = (1 + .3 * (p.lv - 1)) * (fits(slot, sv.segs, P) ? 1.2 : 1), w = weapons.find(w => w.id === P.w); if (!w) weapons.push({ id: P.w, m: wm }); else w.m += wm * .2; }
+    if (P.w) { const wm = (1 + .3 * (p.lv - 1)) * (fits(slot, sv.segs, P) ? 1.2 : 1), w = weapons.find(w => w.id === P.w); if (!w) weapons.push({ id: P.w, all: [wm] }); else w.all.push(wm); }
   }
+  for (const w of weapons) if (w.all) { w.n = w.all.length; w.m = w.all.sort((a, b) => b - a).reduce((s, v, i) => s + v * (STACK[i] ?? STACK.at(-1)), 0); w.en = Math.min(1.7, 1 + .12 * (w.n - 1)); delete w.all; }
+  const skin = {}; for (const id of worn(sv)) { const lv = skin[id] = sv.skin.own[id]; add(SKINS[id].s, 1 + .5 * (lv - 1)); s.arm += ARM; }
   for (const t in sv.traits) add(TRAITS[t].s, sv.traits[t]);
   const D = 1 + .33 * (stage - 1);
-  return { ...s, D, weapons, maxHp: Math.round((78 + s.hp + 8 * (sv.segs - 1) + 45 * Math.max(0, Math.min(6, stage - 10))) * (1 + s.hpX) * (1 + .3 * (stage - 1))),
+  return { ...s, D, weapons, skin, maxHp: Math.round((78 + s.hp + 8 * (sv.segs - 1) + 45 * Math.max(0, Math.min(6, stage - 10))) * (1 + s.hpX) * (1 + .3 * (stage - 1))),
     speed: 205 * (1 + Math.min(.85, s.spd * .8)), shot: D * (1 + s.dmg), arm: Math.min(.62, s.arm), ward: Math.min(.85, s.ward), crit: Math.min(.6, s.crit),
     maxEn: 100 + s.energy, dashCd: 2.6 / (1 + s.dash), cd: 1 / (1 + s.cool), kinX: 1 + s.kin, broodMax: Math.min(8, 3 + s.brood) };
 }
@@ -59,7 +64,7 @@ export class World {
   load() {
     const sv = this.sv, S = this.S = stageInfo(sv.stage);
     const Pd = S.P > 38 ? 38 + (S.P - 38) * .5 : S.P;   // the oceans hit harder, but not that much harder
-    this.M = (1 + .72 * (Pd - 1) ** .9) * (1.25 + .11 * Math.min(14, sv.stage - 1)) * [.5, 1, 1.6][sv.mode ?? 1]; this.V = 1 + .045 * (sv.stage - 1); this.KM = 1 + .45 * (sv.stage - 1) ** 1.2; this.G = 1 + .26 * (sv.stage - 1); this.stalk = [.35, .7].filter(v => v > sv.growth);
+    this.M = (1 + .72 * (Pd - 1) ** .9) * (1.25 + .11 * Math.min(14, sv.stage - 1)) * [.5, 1, 1.6][sv.mode ?? 1] * (this.TUF = 1 + .03 * Math.max(0, Math.min(18, sv.stage) - 7)); this.V = 1 + .045 * (sv.stage - 1); this.KM = 1 + .45 * (sv.stage - 1) ** 1.2; this.G = 1 + .26 * (sv.stage - 1); this.stalk = [.35, .7].filter(v => v > sv.growth);
     Object.assign(this, { food: [], mobs: [], shots: [], nests: [], kin: [], hz: [], rocks: [], kelp: [], adv: [], mach: [], coral: [], boss: null, portal: null, raid: null, raidT: 150, spawnT: 0, foodT: 0, safeT: 0, tideA: rnd(0, TAU), rainT: 6 });
     this.nests.push(this.mkNest(0, 0, sv.nestLv));
     const free = (d, r, gap = 60) => { for (let i = 0; i < 60; i++) { const a = rnd(0, TAU), q = rnd(d, S.R - 160), x = Math.cos(a) * q, y = Math.sin(a) * q; if (![...this.rocks, ...this.adv, ...this.hz, ...this.mach].some(o => hyp(o.x - x, o.y - y) < (o.reach || o.r || 90) + r + gap)) return { x, y }; } const a = rnd(0, TAU); return { x: Math.cos(a) * S.R * .7, y: Math.sin(a) * S.R * .7 }; };
@@ -83,7 +88,7 @@ export class World {
     for (let i = 0; i < (S.coral || 6); i++) { let q = null; for (let k = 0; k < 40; k++) { const o = free(260, 55, 10); if (this.adv.some(A => hyp(A.x - o.x, A.y - o.y) < (A.puzzle ? 300 : 190))) continue; q = o; break; } if (q) this.coral.push(mkCoral(q.x, q.y, rnd, i % 3 === 2)); }
     const b = S.boss, q = S.R * .66;
     const endless = sv.stage > STAGES.length, hpx = endless ? S.P / 8 : 1;
-    this.boss = { boss: 1, id: 'boss', n: b.n, title: b.title, x: Math.cos(bigA) * q, y: Math.sin(bigA) * q, hx: Math.cos(bigA) * q, hy: Math.sin(bigA) * q, vx: 0, vy: 0, a: 0, r: b.r, hp: b.hp * hpx, maxHp: b.hp * hpx, weak: b.weak, guard: b.guard, key: 'b' + Math.min(sv.stage, STAGES.length), dmg: 17 * this.M, spd: 118 + sv.stage * 3, look: b, st: 'idle', t: 3, pi: 0, fx: {}, seed: R() * 1e3, hitCd: 0 };
+    this.boss = { boss: 1, id: 'boss', n: b.n, title: b.title, x: Math.cos(bigA) * q, y: Math.sin(bigA) * q, hx: Math.cos(bigA) * q, hy: Math.sin(bigA) * q, vx: 0, vy: 0, a: 0, r: b.r, hp: b.hp * hpx * this.TUF, maxHp: b.hp * hpx * this.TUF, weak: b.weak, guard: b.guard, key: 'b' + Math.min(sv.stage, STAGES.length), dmg: 17 * this.M, spd: 118 + sv.stage * 3, look: b, st: 'idle', t: 3, pi: 0, fx: {}, seed: R() * 1e3, hitCd: 0 };
     this.mobs.push(this.boss);
     this.recalc();
     this.p = { player: 1, x: 0, y: 70, vx: 0, vy: 0, a: -Math.PI / 2, sip: null, hp: this.st.maxHp, en: this.st.maxEn, cd: 0, dashCd: 0, dashT: 0, inv: 2, hold: 0, biteCd: 0, fx: {}, seed: 1, calm: 9, podT: 0, r: 18 };
@@ -110,7 +115,8 @@ export class World {
   sizeUp() { this.p.r = 17 + 12 * Math.min(1, this.sv.growth); }
   mobFrom(id, x, y, o = {}) {
     const m = MOBS[id], P = this.S.P, el = o.elite;
-    const e = { id, n: m.n, x, y, vx: 0, vy: 0, a: rnd(0, TAU), r: m.r * (el ? 1.4 : rnd(.92, 1.1)), hp: m.hp * P * (el ? 3 : 1), dmg: m.dmg * 1.2 * this.M * (el ? 1.35 : 1), spd: m.spd * (m.dmg ? 1.22 : 1) * (1 + .06 * Math.min(11, this.sv.stage - 1)), ai: m.ai, shot: m.shot, fan: m.fan, weak: m.weak, guard: m.guard, key: id, arm: m.arm || 0, look: m.look, meat: m.meat * (el ? 2 : 1), dna: m.dna * (el ? 4 : 1), seed: R() * 1e3, t: rnd(0, 2), st: 'idle', fx: {}, hitCd: 0, ...(m.metal ? { metal: 1, move: m.move, gun: rnd(.6, 2), look: { ...m.look, hue: pick(HUES) } } : {}), ...o };
+    const e = { id, n: m.n, x, y, vx: 0, vy: 0, a: rnd(0, TAU), r: m.r * (el ? 1.4 : rnd(.92, 1.1)), hp: m.hp * P * this.TUF * (el ? 3 : 1),   // later waters are tougher, to match membranes and stacked weapons
+      dmg: m.dmg * 1.2 * this.M * (el ? 1.35 : 1), spd: m.spd * (m.dmg ? 1.22 : 1) * (1 + .06 * Math.min(11, this.sv.stage - 1)), ai: m.ai, shot: m.shot, fan: m.fan, weak: m.weak, guard: m.guard, key: id, arm: m.arm || 0, look: m.look, meat: m.meat * (el ? 2 : 1), dna: m.dna * (el ? 4 : 1), seed: R() * 1e3, t: rnd(0, 2), st: 'idle', fx: {}, hitCd: 0, ...(m.metal ? { metal: 1, move: m.move, gun: rnd(.6, 2), look: { ...m.look, hue: pick(HUES) } } : {}), ...o };
     e.maxHp = e.hp; this.mobs.push(e); return e;
   }
   ring(min, max) { const p = this.p || { x: 0, y: 0 }; for (let i = 0; i < 20; i++) { const a = rnd(0, TAU), d = rnd(min, max), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (hyp(x, y) < this.S.R - 60 && !this.nests.some(n => hyp(n.x - x, n.y - y) < n.r + 40) && !this.rocks.some(o => hyp(o.x - x, o.y - y) < o.r + 25)) return [x, y]; } return null; }
@@ -200,7 +206,7 @@ export class World {
     if (inp.dash && p.dashCd <= 0) { p.dashCd = st.dashCd; p.dashT = .26; p.inv = Math.max(p.inv, .3); const a = l > .15 ? Math.atan2(my, mx) : p.a; p.dx = Math.cos(a); p.dy = Math.sin(a); this.say('dash', { x: p.x, y: p.y }); p.hits = new Set(); if (st.slam) { this.blast(p.x, p.y, 105 + p.r, st.slam * st.D, { push: 260, w: 'slam', own: 1 }); this.say('slam', { x: p.x, y: p.y, r: 105 + p.r }); } }
     if (p.dashT > 0) { const v = st.speed * (2.9 + st.dash * .4); p.vx = p.dx * v; p.vy = p.dy * v; if (st.trail && (p.trT = (p.trT || 0) - dt) <= 0) { p.trT = .05; this.shots.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 1.1, r: 15, dmg: st.trail * st.D * .5, col: '#ffb35c', w: 'trail', pierce: 1, hits: new Set() }); } }
     else this.steer(p, mx, my, spd, dt, st.grip >= 1 ? 7 : 6);
-    this.turn(p, dt, 9); this.env(p, dt, 1, st.grip); p.safe = this.solving(p); const shot0 = this.shots.length;
+    this.turn(p, dt, 9); this.env(p, dt, 1, st.grip); p.safe = this.solving(p); stepSkins(this, p, dt); const shot0 = this.shots.length;
     if (this.boss) for (const o of this.boss.sp || [this.boss]) for (const e of p.safe ? this.kin : [p, ...this.kin]) { const dx = e.x - o.x, dy = e.y - o.y, q = o.r * .92 + e.r * .8, d = hyp(dx, dy) || 1; if (d < q) { const f = Math.min(q - d, 520 * dt); e.x += dx / d * f; e.y += dy / d * f; } }
     p.hidden = !this.inNest(p) && this.kelp.some(k => hyp(k.x - p.x, k.y - p.y) < k.r * .8) && p.calm > 1.2;
     p.en = Math.min(st.maxEn, p.en + dt * (24 + st.energy * .15));
@@ -211,7 +217,7 @@ export class World {
     const w = st.weapons[this.sv.weapon] || st.weapons[0], W = WEAPONS[w.id];
     p.hold = inp.hold ? Math.min(1, p.hold + dt / .85) : p.hold;
     if (inp.fire) { this.want = { ax: inp.ax, ay: inp.ay, auto: inp.auto, c: p.hold < .22 ? 0 : p.hold, t: .35 }; p.hold = 0; } else if (!inp.hold) p.hold = 0;
-    if (this.want) { this.want.t -= dt; if (p.cd <= 0) { if (p.en >= W.en) { this.fire(p, w, W, this.want); this.want = null; } else if (this.want.t <= 0) { this.want = null; this.say('empty'); } } else if (this.want.t <= 0) this.want = null; }
+    if (this.want) { this.want.t -= dt; if (p.cd <= 0) { if (p.en >= W.en * (w.en || 1)) { this.fire(p, w, W, this.want); this.want = null; } else if (this.want.t <= 0) { this.want = null; this.say('empty'); } } else if (this.want.t <= 0) this.want = null; }
     if (st.pods && (p.podT -= dt) <= 0 && !p.safe) { const m = this.nearest(p.x, p.y, 430, 1); if (m) { p.podT = 1.5; for (let i = 0; i < 1 + st.pods; i++) this.shoot(p, 'spore', p.a + Math.PI + (i - .5) * .9, 8 * st.shot, { friendly: 1 }); } else p.podT = .3; }
     if (p.safe) for (let i = shot0; i < this.shots.length; i++) this.shots[i].pz = p.safe;   // these stay inside the circle: it is a place to think, not a fort
     // biting, spikes, ramming
@@ -236,6 +242,7 @@ export class World {
     if ((q.k -= dt) <= 0) { q.k = .15; const v = (st.bite * (1 + st.biteX) * st.D * 3.4 + (m.boss ? 0 : m.maxHp * (m.stalker ? .12 : big ? .2 : .5))) * .15; this.hurt(m, m.boss ? v : Math.min(v, m.maxHp * .26), 0, 0, 0, { sip: 1 });   // no weapon named, so a tough skin does not help
       p.hp = Math.min(st.maxHp, p.hp + st.maxHp * (m.boss ? .006 : .011)); if (!m.boss) { this.give(.2, tx, ty); this.grow(.3); } this.say('sip', { x: tx, y: ty }); }
   }
+  rand() { return R(); }
   touch(m, x, y, r) { if (hyp(m.x - x, m.y - y) < m.r + r) return true; if (m.sp) for (let i = 1; i < m.sp.length; i++) if (hyp(m.sp[i].x - x, m.sp[i].y - y) < m.sp[i].r + r) return true; return false; }
   nearest(x, y, d, foes, skip) { let b = null, bd = d; for (const m of this.mobs) { if (m === skip || m.dead || foes && !m.dmg && !m.adv || m.st === 'hide' && foes) continue; const q = hyp(m.x - x, m.y - y) - m.r; if (q < bd) { bd = q; b = m; } } return b; }
   aimAssist(p, a, spd, range) { // gentle help: bends the shot towards something close to the line
@@ -247,7 +254,7 @@ export class World {
     if (q.auto) { const m = this.nearest(p.x, p.y, range, 1) || this.nearest(p.x, p.y, range); a = m ? Math.atan2(m.y - p.y, m.x - p.x) : p.a; }
     a = this.aimAssist(p, a, W.spd, range);
     if (W.chain || W.line) for (const m of this.mach) { const dx = m.bulb.x - p.x, dy = m.bulb.y - p.y, d = hyp(dx, dy); const lamp = d < range && Math.abs(angDiff(a, Math.atan2(dy, dx))) * d < 45; if (lamp) this.stopMachine(m); const qx = m.x - p.x, qy = m.y - p.y, e = hyp(qx, qy); if (lamp || e < range + m.reach * .5 && Math.abs(angDiff(a, Math.atan2(qy, qx))) * e < m.reach * .55) this.machineHit(m, w.id, (1 + 1.7 * q.c) * (w.m || 1), m.x, m.y, lamp); }
-    const c = q.c, dm = W.dmg * (w.m || 1) * st.shot * (1 + 1.7 * c); p.en -= W.en * (1 + .5 * c); p.cd = W.cd * st.cd; p.aimA = a; p.aimT = .5;
+    const c = q.c, dm = W.dmg * (w.m || 1) * st.shot * (1 + 1.7 * c); p.en -= W.en * (w.en || 1) * (1 + .5 * c); p.cd = W.cd * st.cd; p.aimA = a; p.aimT = .5;
     this.say('fire', { w: w.id, x: p.x, y: p.y, a, c });
     if (W.chain) { let x = p.x, y = p.y; const hit = new Set(), pts = [[x, y]]; let rg = W.range * (1 + .25 * c); for (let i = 0; i < W.chain + Math.round(c * 2); i++) { let b = null, bd = 1e9; for (const m of this.mobs) { if (hit.has(m)) continue; const d = hyp(m.x - x, m.y - y); if (d - m.r > rg) continue; const s = i ? d : d * (1 + 2 * Math.abs(angDiff(a, Math.atan2(m.y - y, m.x - x)))); if (s < bd) { bd = s; b = m; } } if (!b) break; hit.add(b); x = b.x; y = b.y; pts.push([x, y]); this.hurt(b, dm * .85 ** i, 0, 0, 0, { stun: .15, w: 'zap', own: 1, c }); rg = 210; } if (pts.length === 1) pts.push([x + Math.cos(a) * rg * .7, y + Math.sin(a) * rg * .7]); this.say('zap', { pts }); return; }
     if (W.line) { // a thin line of light. It opens a little on the way, just like the rainbow it turns into
@@ -299,7 +306,8 @@ export class World {
   busy() { return !!this.solving(); }
   damage(v, x, y, o = {}) { // hurt the player
     const p = this.p; if (p.inv > 0 || p.safe || this.inNest(p) && !o.raid) return false;
-    if (o.ward) v *= 1 - this.st.ward; v *= 1 - this.st.arm; p.hp -= v; p.calm = 0; p.inv = o.dot ? 0 : .45; if (!o.dot) { const d = hyp(p.x - x, p.y - y) || 1; p.vx += (p.x - x) / d * 210; p.vy += (p.y - y) / d * 210; }
+    if (o.ward) v *= 1 - this.st.ward; v *= 1 - this.st.arm; const v0 = v; v = guardSkins(this, p, v, o); p.calm = 0; if (v < 0) return true; p.hp -= v; p.inv = o.dot ? 0 : .45; if (!o.dot) { const d = hyp(p.x - x, p.y - y) || 1; p.vx += (p.x - x) / d * 210; p.vy += (p.y - y) / d * 210; }
+    if (v <= 0 && v0 > 0) return true;   // the shield took all of it
     if (o.slow) p.fx.slow = o.slow; p.flash = .15; this.say(o.dot ? 'burn' : 'ouch', { v, x: p.x, y: p.y }); return true;
   }
   die() {
@@ -447,9 +455,9 @@ export class World {
       if ((s.vx || s.vy) && !ghost) for (const o of this.rocks) if (hyp(o.x - s.x, o.y - s.y) < o.r) { if (s.aoe && !s.foe) s.boom = 1; else s.life = 0; this.say('tink', { x: s.x, y: s.y, col: s.col }); break; }
       if (s.foe) {
         if (this.nests.some(n => n.down <= 0 && hyp(n.x - s.x, n.y - s.y) < n.r)) { s.life = 0; continue; }
-        if (s.life > 0 && hyp(p.x - s.x, p.y - s.y) < s.r + p.r * .8) { if (s.gun === 'whirl') this.damage(s.dmg * 1.1 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (s.w === 'epoison') this.damage(s.dmg * 1.6 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (this.damage(s.dmg, s.x, s.y, { slow: s.slow, ward: s.burn }) && !s.pierce) s.life = 0; }
+        if (s.life > 0 && hyp(p.x - s.x, p.y - s.y) < s.r + p.r * .8 && !(!p.safe && !this.inNest(p) && mirrored(this, p, s))) { if (s.gun === 'whirl') this.damage(s.dmg * 1.1 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (s.w === 'epoison') this.damage(s.dmg * 1.6 * dt, s.x, s.y, { dot: 1, ward: 1 }); else if (this.damage(s.dmg, s.x, s.y, { slow: s.slow, ward: s.burn }) && !s.pierce) s.life = 0; }
       } else if (s.life > 0 || s.boom) {
-        if (!s.boom) for (const m of this.mobs) if (!s.hits.has(m) && !m.dead && this.touch(m, s.x, s.y, s.r)) { s.hits.add(m); const v = hyp(s.vx, s.vy) || 1; if (s.aoe) { s.boom = 1; } else this.hurt(m, s.dmg, s.vx / v, s.vy / v, s.w === 'bubble' ? 160 : 45, { slow: s.slow, stun: s.stun, w: s.w, own: !!s.pw, c: s.c }); if (!s.pierce) { s.life = 0; } break; }
+        if (!s.boom) for (const m of this.mobs) if (!s.hits.has(m) && !m.dead && this.touch(m, s.x, s.y, s.r)) { s.hits.add(m); const v = hyp(s.vx, s.vy) || 1; if (s.aoe) { s.boom = 1; } else this.hurt(m, s.dmg, s.vx / v, s.vy / v, s.w === 'bubble' ? 160 : 45, { slow: s.slow, stun: s.stun, w: s.w, own: !!s.pw || !!s.own, c: s.c }); if (!s.pierce) { s.life = 0; } break; }
         if (s.boom) { this.blast(s.x, s.y, s.aoe, s.dmg, { slow: s.slow, w: s.w, own: !!s.pw, c: s.c }); this.say('boom', { x: s.x, y: s.y, r: s.aoe, col: s.col }); if (s.burst) for (let i = 0; i < s.burst; i++) add.push([s, i / s.burst * TAU]); s.life = 0; }
       }
     }

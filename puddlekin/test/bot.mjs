@@ -2,6 +2,7 @@
 // node test/bot.mjs [diet] [seed] [stages]
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { World, newSave, seedRandom, hyp, partCost, levelCost, traitCost, spine } from '../src/sim.js';
+import { SKINS, buySkin, wearSkin, worn, layers } from '../src/skins.js';
 import { PARTS, DIETS, slotsFor, slotType, BODY_COST, segCap, maxLv, TRAITS, WEAPONS } from '../src/data.js';
 export function play(diet, seed, stages = 10, skill = .75, log = true) {
   seedRandom(seed); let q = seed * 7 + 1; const rr = () => (q = (q * 16807) % 2147483647) / 2147483647;
@@ -11,8 +12,11 @@ export function play(diet, seed, stages = 10, skill = .75, log = true) {
     let go = true; while (go) { go = false;
       if (w.kin.length < Math.min(w.st.broodMax, 2 + sv.stage) && sv.dna > w.hatchCost() * 1.1) { go = w.hatch(['hunter', 'gatherer', 'hunter', 'guard'][w.kin.length % 4]); if (go) continue; }
       if (sv.segs < segCap(sv.stage) && w.longer()) { go = true; continue; }
-      for (const s of slotsFor(sv.segs)) { const cur = sv.body[s], best = Object.keys(PARTS).filter(id => PARTS[id].slot === slotType(s) && w.isOpen(id) && (!PARTS[id].diet || PARTS[id].diet === diet) && partCost(id, diet) <= sv.dna + (cur?.paid || 0) && (!cur || partCost(id, diet) > cur.paid * 1.2 || partCost(id, diet) > partCost(cur.id, diet) * 1.5)).sort((a, b) => sc(b) - sc(a))[slotType(s) === 'side' ? Math.floor(rr() * 1.6) : 0]; if (best && best !== cur?.id && w.put(s, best)) { go = true; break; } }
+      for (const s of slotsFor(sv.segs)) { const cur = sv.body[s], best = Object.keys(PARTS).filter(id => PARTS[id].slot === slotType(s) && w.isOpen(id) && (!PARTS[id].diet || PARTS[id].diet === diet) && partCost(id, diet) <= sv.dna + (cur?.paid || 0) && (!process.env.STACK || slotType(s) !== 'side' || !cur) && (!cur || partCost(id, diet) > cur.paid * 1.2 || partCost(id, diet) > partCost(cur.id, diet) * 1.5)).sort((a, b) => sc(b) - sc(a))[slotType(s) === 'side' ? Math.floor(rr() * 1.6) : 0]; if (best && best !== cur?.id && w.put(s, best)) { go = true; break; } }
       if (go) continue;
+      if (process.env.STACK) { // one weapon on every side
+        const W = Object.keys(PARTS).filter(id => PARTS[id].w && w.isOpen(id)).sort((a, b) => WEAPONS[PARTS[b].w].dmg / WEAPONS[PARTS[b].w].cd - WEAPONS[PARTS[a].w].dmg / WEAPONS[PARTS[a].w].cd)[0]; if (W) for (const s of slotsFor(sv.segs)) if (slotType(s) === 'side' && sv.body[s]?.id !== W && partCost(W, diet) <= sv.dna + (sv.body[s]?.paid || 0) && w.put(s, W)) { go = true; break; } if (go) continue; }
+      if (!process.env.NOSKIN) { const S = Object.keys(SKINS).reverse(); for (const id of S) if (!sv.skin?.own[id] && buySkin(w, id)) { go = true; break; } if (sv.skin && layers(sv.stage)) { for (const id of worn(sv).filter(id => !S.filter(k => sv.skin.own[k]).slice(0, layers(sv.stage)).includes(id))) wearSkin(w, id); for (const id of S) if (sv.skin.own[id] && !worn(sv).includes(id)) wearSkin(w, id); } if (go) continue; for (const id of worn(sv)) if (buySkin(w, id)) { go = true; break; } if (go) continue; }
       for (const s in sv.body) if (sv.body[s].lv < maxLv(sv.stage) && w.levelUp(s)) { go = true; break; }
       if (!go) for (const t in TRAITS) if (traitCost(t, sv.traits[t] || 0) < sv.dna * .5 && w.trait(t)) { go = true; break; }
     }

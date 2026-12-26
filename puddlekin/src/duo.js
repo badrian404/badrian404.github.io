@@ -2,7 +2,7 @@
 // "you" of the game (w.p, w.st and your part of the save) from one player to the other.
 import { World, newSave, hyp, clamp } from './sim.js';
 import { stepCoral } from './coral.js';
-const OWN = ['body', 'diet', 'segs', 'hue', 'pattern', 'dna', 'weapon', 'traits'], NOW = ['p', 'st', 'atNest', 'want', 'yuckT', 'yuckTold', 'yuckN', 'trT'];
+const OWN = ['body', 'diet', 'segs', 'hue', 'pattern', 'dna', 'weapon', 'traits', 'skin'], NOW = ['p', 'st', 'atNest', 'want', 'yuckT', 'yuckTold', 'yuckN', 'trT'];
 export const WAIT = 12;   // seconds in the bubble before one of the young takes your place
 
 export function newDuo(a, b, mode = 1) { // a, b: { diet, hue }

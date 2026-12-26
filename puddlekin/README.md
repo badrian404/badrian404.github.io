@@ -9,6 +9,8 @@ Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts
 - Baby rescues have 3 to 7 babies: lost, running away, riding the current, stuck in bubbles or fast asleep.
 - Rainbow coral sways with the water and catches tiny crumbs. When it glows it is full: swim up and it shares.
 - Small submarines and robot fish live from the fourth water on. They come in many colours, and the current carries them and what they fire: boomerang cogs, bubble torpedoes, bouncy springs, pocket whirlpools and magnets.
+- Protective membranes (from the sixth water, in the nest) are glowing skins around the whole body, on top of all other parts: Glass, Frost, Mirror, Rainbow Oil, Thunder, Sunfire, Aurora and Phoenix. You wear 1 at first and up to 5 at once from the fourteenth water, and they all work together.
+- Weapons stack: the same weapon on more sides makes one stronger shot (about x1.7 with 2, x2.3 with 3, x2.8 with 4). Each extra one adds a bit less and uses a bit more energy. The nest shows the numbers before you buy.
 - Puzzles in calm spots pay extra DNA. The maths ones are made for about age 11 and get harder from pond to ocean; a wrong answer shows how the sum works. Nothing can hurt you inside a puzzle circle. Nests can be decorated, from leaves to a golden throne.
 - The first complete version is kept as [Puddlekin Classic](https://badrian404.github.io/puddlekin-classic/).
 - Touch: left thumb swims, drag the right thumb to aim, let go to shoot, hold for a big shot. A quick tap shoots right where you tap.
@@ -22,6 +24,6 @@ Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts
 - The game saves itself in the browser.
 
 `index.html`, `game.js` and `icon.svg` are the finished game. The code is in `src/`: `data.js` has all the body parts, creatures, waters and bosses to tune, `sim.js` the rules, `draw.js` the creatures, `render.js` the water, `main.js` the controls and menus.
-`node test/puzzles.mjs` and `node test/water.mjs` check the puzzles, weaknesses and machines, `node test/extras.mjs` the straw, babies, coral and robots. `node test/bot.mjs omni 1` lets a bot play the whole game and prints how long each water takes. `game.js` is made from `src/` with esbuild.
+`node test/puzzles.mjs` and `node test/water.mjs` check the puzzles, weaknesses and machines, `node test/extras.mjs` the straw, babies, coral, robots, membranes and weapon stacking. `node test/bot.mjs omni 1` lets a bot play the whole game and prints how long each water takes. `game.js` is made from `src/` with esbuild.
 
 Font: Fredoka (SIL Open Font License, see `src/FONT-LICENSE.txt`). Sounds: ZzFX (MIT).

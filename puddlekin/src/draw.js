@@ -1,6 +1,7 @@
 // Draws every creature in the game from its design: body, eyes and all the parts.
 import { spine, TAU, angDiff, clamp } from './sim.js';
 import { slotType } from './data.js';
+import { skinBack, skinFront } from './skindraw.js';
 export const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
 const line = (g, w, c) => { g.lineWidth = w; g.strokeStyle = c; g.lineCap = g.lineJoin = 'round'; };
 const dot = (g, x, y, r, c) => { g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.fillStyle = c; g.fill(); };
@@ -103,6 +104,7 @@ export function creature(g, e, look, r, t, o = {}) {
   if (look.art) return beast(g, e, look, r, t, o);
   g.save();
   const n = look.segs, sp = o.sp || spine(e, n, r), T = t + (e.seed || 0), h = look.hue, parts = look.parts, gold = look.gold, pd = id => parts[id] && (parts[id].id || parts[id]), lv = id => parts[id]?.lv || 1;
+  if (look.skins?.length) skinBack(g, sp, r, T, look.skins, e);
   if (parts.tail) drawPart(g, sp, 'tail', pd('tail'), 1, T, h, lv('tail')); else if (n === 1 && !o.plain) drawPart(g, sp, 'tail', 'whip', .7, T, h);
   for (let i = n - 1; i >= 0; i--) if (parts['side' + i]) for (const s of [-1, 1]) drawPart(g, sp, 'side' + i, pd('side' + i), s, T, h, lv('side' + i));
   // body outline
@@ -127,6 +129,7 @@ export function creature(g, e, look, r, t, o = {}) {
   g.restore();
   if (hd === 'thirdeye') drawPart(g, sp, 'head', hd, 1, T, h, lv('head'));
   if (e.flash > 0) { g.save(); g.globalAlpha = r > 50 ? .16 : .55; blob(g, pts, '#fff'); g.restore(); }
+  if (look.skins?.length) skinFront(g, sp, r, T, look.skins, e);
   if (look.flag) { g.save(); g.translate(p.x, p.y - r * 1.5); line(g, 2.5, '#5a3a2a'); g.beginPath(); g.moveTo(0, r * .5); g.lineTo(0, -8); g.stroke(); poly(g, [[0, -8], [15, -3], [0, 3]], '#e84a5f'); g.restore(); }
   g.restore(); return sp;
 }
