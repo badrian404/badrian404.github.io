@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { titleCss, titleHtml } from "./title.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -175,6 +176,7 @@ function render(sites) {
     .card h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
     .card p { margin: 0 0 10px; color: var(--muted); }
     .go { margin-top: auto; color: var(--accent); font-size: 14px; font-weight: 600; }
+${titleCss.slice(1)}
     footer { margin-top: 40px; color: var(--muted); font-size: 13px; text-align: center; }
     footer a { color: var(--accent); }
   </style>
@@ -182,8 +184,8 @@ function render(sites) {
 <body>
   <main class="wrap">
     <header>
-      <h1>${escapeHtml(OWNER)}</h1>
-      <p class="lede">Everything I've published to the web, in one place.</p>
+      ${titleHtml(OWNER)}
+      <p class="lede">Everything I've built, block by block.</p>
     </header>
     <ul>
 ${cards}

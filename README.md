@@ -30,6 +30,8 @@ in that file falls back to its GitHub "About" description.
 
 A different display name for a card goes in [`titles.json`](titles.json), also keyed by repo name.
 
+The falling-block title is drawn by [`scripts/title.mjs`](scripts/title.mjs).
+
 ## Logos, screenshots and hiding a site
 
 - `home/icons/<name>.svg` is the small logo and `home/shots/<name>.webp` (800x500) is the

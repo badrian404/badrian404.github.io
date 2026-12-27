@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "scripts/generate.mjs"
+      - "scripts/title.mjs"
       - "descriptions.json"
       - "hidden.json"
       - "extra.json"
