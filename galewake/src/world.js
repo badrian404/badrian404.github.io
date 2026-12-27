@@ -1,18 +1,20 @@
 // The island chain, the sky islands and the temples. Everything is placed in tiles (16 px).
 import { G, TS, TAU, hash, noise, fbm, rng, clamp } from './util.js';
 import { A } from './art.js';
-export const Q = { DEEP: 0, SHAL: 1, SAND: 2, GRASS: 3, PATH: 4, MUD: 5, SNOW: 6, RED: 7, CHASM: 8, CLIFF: 9, WOOD: 10, FLOOR: 11, WALL: 12, BOG: 13, ICE: 14, ROUGH: 15, VOID: 16, FLOOR2: 17 };
-export const WALK = new Set([Q.SAND, Q.GRASS, Q.PATH, Q.MUD, Q.SNOW, Q.RED, Q.WOOD, Q.FLOOR, Q.FLOOR2, Q.ICE]);
+import { REG2, D2, extra, buildReef } from './world2.js';
+export const Q = { DEEP: 0, SHAL: 1, SAND: 2, GRASS: 3, PATH: 4, MUD: 5, SNOW: 6, RED: 7, CHASM: 8, CLIFF: 9, WOOD: 10, FLOOR: 11, WALL: 12, BOG: 13, ICE: 14, ROUGH: 15, VOID: 16, FLOOR2: 17, ASH: 18, LAVA: 19 };
+export const WALK = new Set([Q.SAND, Q.GRASS, Q.PATH, Q.MUD, Q.SNOW, Q.RED, Q.WOOD, Q.FLOOR, Q.FLOOR2, Q.ICE, Q.ASH]);
 export const WATER = new Set([Q.DEEP, Q.SHAL, Q.ROUGH, Q.BOG]);
-export const LOW = new Set([Q.DEEP, Q.SHAL, Q.ROUGH, Q.BOG, Q.CHASM, Q.VOID]);
+export const LOW = new Set([Q.DEEP, Q.SHAL, Q.ROUGH, Q.BOG, Q.CHASM, Q.VOID, Q.LAVA]);
 export const REGIONS = {
   harbor: { name: 'Stillwater Harbor', wind: 'harbor', c: [58, 108] }, canyon: { name: 'Singing Canyon', wind: 'canyon', c: [150, 104] }, marsh: { name: 'Glowcap Marsh', wind: 'marsh', c: [100, 160] }, frost: { name: 'Tock Hollow', wind: 'frost', c: [112, 30] },
   otter: { name: 'Otter Rocks', wind: 'harbor', c: [22, 132] }, light: { name: 'Lantern Isle', wind: 'harbor', c: [24, 76] }, juno: { name: "Racer's Rest", wind: 'harbor', c: [101, 92] }, turtle: { name: 'Turtle Isle', wind: 'canyon', c: [200, 140] }, treasure: { name: 'Compass Isle', wind: 'marsh', c: [165, 160] }, whale: { name: 'Whalesong Cove', wind: 'marsh', c: [36, 162] }, west: { name: 'Snowhare Isle', wind: 'frost', c: [34, 28] }, east: { name: 'Aurora Isle', wind: 'frost', c: [204, 30] },
   perch: { name: 'Hollow Perch', wind: 'frost', c: [65, 90] }, sky: { name: 'The Sky Islands', wind: 'sky', c: [65, 55] }, spire: { name: 'The Quiet Spire', wind: 'sky', c: [65, 20] }, sea: { name: 'Open Sea', wind: 'harbor' }
 };
+Object.assign(REGIONS, REG2);
 class GameMap {
   constructor(id, w, h, fill) { this.id = id; this.w = w; this.h = h; this.T = new Uint8Array(w * h).fill(fill); this.ob = new Uint8Array(w * h); this.props = []; this.objs = []; this.spawns = []; this.chunks = new Map(); this.reg = null; this.dark = 0; }
-  t(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? (this.indoor ? Q.WALL : this.id === 'sky' ? Q.VOID : Q.DEEP) : this.T[y * this.w + x]; }
+  t(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? (this.indoor ? Q.WALL : this.under ? Q.CLIFF : this.id === 'sky' ? Q.VOID : Q.DEEP) : this.T[y * this.w + x]; }
   o(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? 1 : this.ob[y * this.w + x]; }
   set(x, y, v) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.T[y * this.w + x] = v; }
   block(x, y, v = 1) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.ob[y * this.w + x] = v; }
@@ -35,8 +37,8 @@ function island(m, cx, cy, rx, ry, base, seed, sand = Q.SAND) {
 function scatter(m, x0, y0, x1, y1, n, seed, fn, gap = 3) { const r = rng(seed); for (let i = 0, k = 0; i < n * 14 && k < n; i++) { const x = x0 + r() * (x1 - x0) | 0, y = y0 + r() * (y1 - y0) | 0; if (!m.free(x, y) || m.t(x, y) === Q.PATH || m.t(x, y) === Q.WOOD || near(m, x, y, gap)) continue; if (fn(x, y, r) !== false) k++; } }
 
 export function buildOver() {
-  const m = new GameMap('over', 240, 190, Q.DEEP), S = Q;
-  m.reg = (tx, ty) => { let b = 'sea', bd = 1e9; for (const k in REGIONS) { const r = REGIONS[k]; if (!r.c || ['perch', 'sky', 'spire'].includes(k)) continue; const big = ['harbor', 'canyon', 'marsh', 'frost'].includes(k), d = Math.hypot((tx - r.c[0]) / (big ? 1.7 : 1), ty - r.c[1]), lim = big ? 27 : 13; if (d < lim && d / lim < bd) { bd = d / lim; b = k; } } return b; };
+  const m = new GameMap('over', 300, 238, Q.DEEP), S = Q;
+  m.reg = (tx, ty) => { let b = 'sea', bd = 1e9; for (const k in REGIONS) { const r = REGIONS[k]; if (!r.c || r.map || ['perch', 'sky', 'spire'].includes(k)) continue; const big = r.big || ['harbor', 'canyon', 'marsh', 'frost'].includes(k), d = Math.hypot((tx - r.c[0]) / (big ? 1.7 : 1), ty - r.c[1]), lim = big ? 27 : 13; if (d < lim && d / lim < bd) { bd = d / lim; b = k; } } return b; };
   island(m, 58, 108, 31, 22, S.GRASS, 3); island(m, 150, 104, 36, 27, S.RED, 8); island(m, 100, 160, 38, 20, S.MUD, 14); island(m, 112, 30, 46, 20, S.SNOW, 21, S.SNOW);
   for (const [x, y, r, b, s] of [[22, 132, 8, S.GRASS, 31], [24, 76, 8, S.GRASS, 32], [101, 92, 7, S.SAND, 33], [200, 140, 11, S.GRASS, 34], [165, 160, 10, S.GRASS, 35], [36, 162, 7, S.SAND, 36], [34, 28, 11, S.SNOW, 37], [204, 30, 12, S.SNOW, 38]]) { island(m, x, y, r, r * .85, b, s, b === S.SNOW ? S.SNOW : S.SAND); m.disc(x, y, r * .5, r * .42, b); }
   for (let y = 55; y < 61; y++) for (let x = 0; x < 240; x++) m.set(x, y + Math.round(Math.sin(x * .13) * 1.5), S.ROUGH);
@@ -98,6 +100,7 @@ export function buildOver() {
   sp(['mumble'], [[38, 102], [68, 98], [48, 94], [72, 124]]); sp(['mumble'], [[34, 114]], 1); sp(['mumble', 'snip'], [[83, 103], [54, 125]]); sp(['bat', 'thorn', 'mumble'], [[126, 114], [142, 110], [142, 90], [128, 92]], 3); sp(['thorn', 'bat', 'snip'], [[160, 98], [170, 110], [162, 118], [172, 90], [158, 88]], 3);
   sp(['spore', 'puff', 'mumble'], [[88, 160], [112, 160], [74, 156], [128, 160], [90, 148], [114, 147], [84, 170], [116, 172]], 3); sp(['lance', 'cog'], [[96, 38], [128, 40], [80, 34], [134, 30], [122, 24], [146, 30], [100, 22]], 3); sp(['snip', 'mumble'], [[20, 127], [205, 144], [160, 163], [30, 161]]); sp(['lance'], [[30, 30], [208, 33]], 2);
   const wp = (types, pts, n) => pts.forEach(([x, y]) => m.spawns.push({ x: x * 16, y: y * 16, types, n, wet: 1 })); wp(['eel'], [[104, 104], [100, 128], [60, 142], [140, 142], [16, 100], [180, 150], [70, 74]], 2); wp(['mask', 'eel'], [[190, 110], [130, 68], [190, 74], [50, 178], [220, 160], [60, 66], [180, 48], [60, 48], [150, 52]], 2);
+  extra(m, S, { island, scatter, spot });
   return m;
 }
 // put a collectible on the closest free tile, so terrain noise can never bury it
@@ -132,9 +135,10 @@ const D = {
   d5: { name: 'The Quiet Spire', w: 40, music: 'hush', light: '#c0b0ff', boss: 'hush', rows: ['', '', r(32), r(32), r(32), r(32), r(15) + 'O' + r(16), r(32), r(32), r(32), r(32), r(32), r(32), r(32), r(32), '11', '..', r(16), '...p........q...', r(16), 's..............f', r(7) + 'E' + r(8), ''],
     def: { O: ['boss'], p: ['plate', { g: 'g1' }], q: ['plate', { g: 'g1' }], s: ['sign', { text: ['SCRATCHED INTO THE WALL|Is anybody there?', 'SCRATCHED INTO THE WALL|Hello?', 'SCRATCHED INTO THE WALL|...never mind.'] }], f: ['camp', { id: 'd5', name: 'The Quiet Spire' }], E: ['exit', { to: 'sky', ex: 65, ey: 17 }] } }
 };
+Object.assign(D, D2);
 export function buildDungeon(id) {
-  const d = D[id], m = new GameMap(id, d.w, d.rows.length, Q.WALL); m.indoor = 1; m.dark = 1; Object.assign(m, { name: d.name, music: d.music, lightCol: d.light, boss: d.boss }); m.reg = () => id; let si = 0, foe = 0;
-  d.rows.forEach((row, y) => { const x0 = (d.w - row.length) >> 1; [...row].forEach((ch, i) => { const x = x0 + i; if (ch === '#') return; if (ch === ':') { m.set(x, y, Q.CHASM); return; } m.set(x, y, 'LM'.includes(ch) ? Q.CHASM : (x + y & 7) === 0 ? Q.FLOOR2 : Q.FLOOR); if (/\d/.test(ch)) { if (i === 0) m.obj('door', x, y, { g: 'g' + ch }); m.block(x, y); if (i === 0) m.block(x + 1, y); return; } if (ch === '.') return; const def = d.def[ch]; if (!def) throw Error(id + ' ' + ch); const o = m.obj(def[0], x, y, { ...(def[1] || {}) }); if (o.t === 'sign' && d.signs && !o.text.length) o.text = d.signs[si++]; if (o.t === 'foe') o.n = foe++; if (['bell', 'vane', 'source', 'turbine', 'crystal', 'sign', 'chest', 'camp', 'breakrock'].includes(o.t)) m.block(x, y); if (o.t === 'lift') { o.lx = o.x; o.ly = o.y - 0; o.k = 0; o.dir = 1; } }); });
+  const d = D[id], m = new GameMap(id, d.w, d.rows.length, Q.WALL); m.indoor = 1; m.dark = 1; m.under = d.under; Object.assign(m, { name: d.name, music: d.music, lightCol: d.light, boss: d.boss }); m.reg = () => id; let si = 0, foe = 0;
+  d.rows.forEach((row, y) => { const x0 = (d.w - row.length) >> 1; [...row].forEach((ch, i) => { const x = x0 + i; if (ch === '#') return; if (ch === ':' || ch === '~') { m.set(x, y, ch === '~' ? Q.LAVA : Q.CHASM); return; } m.set(x, y, 'LM'.includes(ch) ? Q.CHASM : (x + y & 7) === 0 ? Q.FLOOR2 : Q.FLOOR); if (/\d/.test(ch)) { if (i === 0) m.obj('door', x, y, { g: 'g' + ch }); m.block(x, y); if (i === 0) m.block(x + 1, y); return; } if (ch === '.') return; const def = d.def[ch]; if (!def) throw Error(id + ' ' + ch); const o = m.obj(def[0], x, y, { ...(def[1] || {}) }); if (o.t === 'vent' && !o.bub) m.set(x, y, Q.LAVA); if (o.t === 'sign' && d.signs && !o.text.length) o.text = d.signs[si++]; if (o.t === 'foe') o.n = foe++; if (['bell', 'vane', 'source', 'turbine', 'crystal', 'sign', 'chest', 'camp', 'breakrock'].includes(o.t)) m.block(x, y); if (o.t === 'lift') { o.lx = o.x; o.ly = o.y - 0; o.k = 0; o.dir = 1; } }); });
   // turbines and fights belong to the next door above them
   const doors = m.objs.filter(o => o.t === 'door').sort((a, b) => a.ty - b.ty); const above = o => { let b = null; for (const q of doors) if (q.ty < o.ty && (!b || q.ty > b.ty)) b = q; return b && b.g; };
   for (const o of m.objs) { if (o.t === 'turbine' || o.t === 'foe') o.g = above(o); if (o.t === 'sign' && !o.text) o.text = ['...']; }
@@ -143,4 +147,4 @@ export function buildDungeon(id) {
   return m;
 }
 export const dungeonIds = Object.keys(D);
-export function getMap(id) { return G.maps[id] || (G.maps[id] = id === 'over' ? buildOver() : id === 'sky' ? buildSky() : buildDungeon(id)); }
+export function getMap(id) { return G.maps[id] || (G.maps[id] = id === 'over' ? buildOver() : id === 'sky' ? buildSky() : id === 'reef' ? buildReef(GameMap, Q, { scatter, spot }) : buildDungeon(id)); }
