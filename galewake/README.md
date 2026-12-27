@@ -32,7 +32,7 @@ The menu's *Field notes* page collects the facts.
 
 ## Controls
 
-Works with touch, keyboard and mouse, or Xbox, PlayStation and Steam Deck controllers. The full table is under *How to play*. For two players, choose it when starting, use *Settings > Add a second player*, or press View/Create on a second controller. Two people can also share one keyboard or one large touch screen.
+Works with touch, keyboard and mouse, or Xbox, PlayStation and Steam Deck controllers. The full table is under *How to play*. For two players, choose it when starting, use the *+ Player 2* button, or connect a controller and press any button on it: the game asks who is holding it. *Settings > View* changes how far the camera is zoomed out. Two people can also share one keyboard or one large touch screen.
 
 ## Changing the game
 
