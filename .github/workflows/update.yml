@@ -11,6 +11,7 @@ on:
       - "descriptions.json"
       - "hidden.json"
       - "extra.json"
+      - "titles.json"
       - "home/**"
       - "**.html"
       - "scripts/counter.mjs"
