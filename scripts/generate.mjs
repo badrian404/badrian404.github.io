@@ -56,14 +56,6 @@ try {
   extra = {};
 }
 
-// Display names for sites whose card should not show the repo name.
-let titles = {};
-try {
-  titles = JSON.parse(readFileSync(join(ROOT, "titles.json"), "utf8"));
-} catch {
-  titles = {};
-}
-
 // Optional artwork: home/icons/<name>.svg (logo) and home/shots/<name>.webp (800x500 screenshot).
 // A site without them still gets a card, with its first letter as the logo.
 function art(dir, name, ext) {
@@ -208,7 +200,7 @@ async function main() {
     if (hidden.has(repo.name)) continue;
     const url = repo.homepage?.startsWith("http") ? repo.homepage : await pagesUrl(repo);
     if (!url) continue;
-    sites.push({ name: repo.name, title: titles[repo.name] || repo.name, url, description: describe(repo) });
+    sites.push({ name: repo.name, title: repo.name, url, description: describe(repo) });
   }
   // Sites that live in a folder of this repo (e.g. /lost-in-space/index.html) are served
   // straight from here, so list them too.
@@ -218,14 +210,14 @@ async function main() {
     if (hidden.has(entry.name)) continue;
     sites.push({
       name: entry.name,
-      title: titles[entry.name] || entry.name,
+      title: entry.name,
       url: `https://${SELF}/${entry.name}/`,
       description: overrides[entry.name] || "A published site — no description yet.",
     });
   }
   for (const [name, url] of Object.entries(extra)) {
     if (hidden.has(name)) continue;
-    sites.push({ name, title: titles[name] || name, url, description: overrides[name] || "A published site — no description yet." });
+    sites.push({ name, title: name, url, description: overrides[name] || "A published site — no description yet." });
   }
   sites.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
   writeFileSync(join(ROOT, "index.html"), render(sites));

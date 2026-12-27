@@ -15,7 +15,7 @@ demand) and:
 3. also picks up any folder in this repo that has its own `index.html` (for example
    [`lost-in-space/`](lost-in-space/)), which is served at `https://badrian404.github.io/<folder>/`,
 4. adds the pages listed in [`extra.json`](extra.json), for pages that live inside another
-   project,
+   project (for example `blipscope/drive/`),
 5. rewrites `index.html` with a card per site, and
 6. commits the result if anything changed.
 
@@ -27,8 +27,6 @@ step.
 One-sentence descriptions live in [`descriptions.json`](descriptions.json), keyed by repo
 name. Edit a line there (or add a new repo) and the next run picks it up. A repo not listed
 in that file falls back to its GitHub "About" description.
-
-A different display name for a card goes in [`titles.json`](titles.json), also keyed by repo name.
 
 ## Logos, screenshots and hiding a site
 
