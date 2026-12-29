@@ -1,12 +1,14 @@
 // THE GAME: ties the rules, the drawing, the sound and the buttons together.
 import * as R from "./engine.js";
 import { Scene, COLORS } from "./scene.js";
+import { BOARDS, WORLDS, boardThumb, worldThumb } from "./themes.js";
 import { Audio } from "./audio.js";
 import { TEXT } from "./i18n.js";
 
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
 const store = { get(k) { try { return JSON.parse(localStorage.getItem("marble-pyramid-" + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem("marble-pyramid-" + k, JSON.stringify(v)); } catch {} } };
-const cfg = { lang: (navigator.language || "en").toLowerCase().startsWith("pl") ? "pl" : "en", ai: false, level: 1, colors: ["yellow", "red"], n: 4, target: 100, fast: false, hints: true, music: true, sfx: true, ...store.get("settings") };
+const cfg = { lang: (navigator.language || "en").toLowerCase().startsWith("pl") ? "pl" : "en", ai: false, level: 1, colors: ["yellow", "red"], n: 4, target: 100, board: "folk", world: "folk", fast: false, hints: true, music: true, sfx: true, ...store.get("settings") };
+if (!BOARDS[cfg.board] && cfg.board !== "mix") cfg.board = "folk"; if (!WORLDS[cfg.world] && cfg.world !== "mix") cfg.world = "folk";
 cfg.n = Math.min(R.MAX_SIZE, Math.max(R.MIN_SIZE, +cfg.n || 4));
 if (!COLORS[cfg.colors[0]] || !COLORS[cfg.colors[1]]) cfg.colors = ["yellow", "red"];
 const TARGETS = [0, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, 400, 500, 750, 1000];
@@ -33,6 +35,7 @@ function options() {
   $("#sizeLess").disabled = cfg.n <= R.MIN_SIZE; $("#sizeMore").disabled = cfg.n >= R.MAX_SIZE; $("#targetLess").disabled = !cfg.target; $("#targetMore").disabled = cfg.target >= 1000;
   $$("[data-set]").forEach((e) => { const [k, v] = e.dataset.set.split(":"); e.setAttribute("aria-pressed", String(+cfg[k]) === v); });
   $$("[data-toggle]").forEach((e) => e.setAttribute("aria-checked", !!cfg[e.dataset.toggle]));
+  $$(".tiles").forEach((g) => { const k = g.dataset.kind; g.querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", b.dataset.v === cfg[k]); b.querySelector("span").textContent = b.dataset.v === "mix" ? T.surprise : T[k + "s"][b.dataset.v]; }); });
   $("#levels").hidden = !cfg.ai; $("#levelBtns").querySelectorAll("button").forEach((e, k) => (e.textContent = T.levels[k]));
   [0, 1].forEach((p) => {
     $(`#who${p}`).textContent = `${cfg.ai ? (p ? T.ai : T.you) : T.player(p + 1)}: ${T.colors[cfg.colors[p]]}`;
@@ -67,6 +70,19 @@ function pop(text, pos, big, color = "#fff") {
   const q = view.project(pos), e = document.createElement("div"); e.className = "float" + (big ? " big" : ""); e.textContent = text; e.style.cssText = `left:${Math.min(view.w - 70, Math.max(70, q.x))}px;top:${Math.max(90, q.y)}px;color:${color}`; $("#floats").append(e); setTimeout(() => e.remove(), big ? 1700 : 1300);
 }
 
+/* ---------- boards and backgrounds ---------- */
+let peek = Math.floor(Math.random() * 42); // which surprise the start screen shows
+function look() { // "mix" walks through all of them, one step for each pyramid
+  const k = screen === "start" || !S ? peek : (S.look ?? 0) + S.pyramid, of = (list, step) => Object.keys(list)[(k * step) % Object.keys(list).length];
+  view.setLook(cfg.board === "mix" ? of(BOARDS, 1) : cfg.board, cfg.world === "mix" ? of(WORLDS, 1) : cfg.world);
+}
+function tiles() {
+  $$(".tiles").forEach((g) => { const kind = g.dataset.kind, list = kind === "board" ? BOARDS : WORLDS, pics = (tiles[kind] ??= Object.keys(list).map((id) => (kind === "board" ? boardThumb(id) : worldThumb(id))));
+    [...Object.keys(list), "mix"].forEach((id, i) => { const b = document.createElement("button"), pic = document.createElement("i"), name = document.createElement("span"); b.dataset.v = id; if (id === "mix") { pic.className = "mix"; pic.textContent = "?"; } else pic.style.background = kind === "board" ? `url(${pics[i]}) center/cover` : `url(${pics[i]}) center/86% no-repeat,${list[id].css}`; b.append(pic, name); g.append(b);
+      b.onclick = () => { cfg[kind] = id; if (id === "mix") peek++; saveCfg(); options(); look(); }; });
+  });
+}
+
 /* ---------- layout ---------- */
 function layout() {
   const w = innerWidth, h = innerHeight, wide = w > h; document.body.classList.toggle("wide", wide);
@@ -99,7 +115,7 @@ function choices() {
 function open(state, hist = []) {
   epoch++; rolling = false; S = state; past = hist; busy = false; bonus = false; note = ""; screen = "play"; view.auto = 0; view.snap = !view.n;
   $$(".modal").forEach((m) => (m.hidden = true)); $("#start").hidden = true; $("#play").hidden = false; document.body.dataset.screen = "play";
-  view.setSize(S.n); view.sky(S.pyramid - 1); hud(); layout(); view.home(); refresh(); step();
+  look(); view.setSize(S.n); view.sky(S.pyramid - 1); hud(); layout(); view.home(); refresh(); step();
 }
 /** Moves the game on by itself where nobody has to tap. */
 async function step() {
@@ -146,7 +162,7 @@ const undoIndex = () => { for (let k = past.length - 1; k >= 0; k--) { if (!S.ai
 const canUndo = () => past.length > 0 && undoIndex() >= 0;
 function undo() {
   if (busy) return; const k = undoIndex(); if (k < 0) return; const old = S; S = JSON.parse(past[k]); past.length = k; epoch++; note = ""; bonus = false; audio.undo();
-  if (S.pyramid === old.pyramid) old.board.forEach((v, i) => { if (v && !S.board[i]) { const at = view.at(i); view.spark(at, [COLORS[cfg.colors[R.owner(v)]].hex, "#fff"], 16, 2, 5, 0.22, 0.8); } }); else view.sky(S.pyramid - 1);
+  if (S.pyramid === old.pyramid) old.board.forEach((v, i) => { if (v && !S.board[i]) { const at = view.at(i); view.spark(at, [COLORS[cfg.colors[R.owner(v)]].hex, "#fff"], 16, 2, 5, 0.22, 0.8); } }); else { view.sky(S.pyramid - 1); look(); }
   $("#result").hidden = true; if (screen !== "play") { screen = "play"; view.auto = 0; layout(); view.home(); } refresh(); step();
 }
 
@@ -163,7 +179,7 @@ function results() {
   const row = (l, f, c = "") => `<tr class="${c}"><th>${l}</th><td>${f(0)}</td><td>${f(1)}</td></tr>`;
   $("#resTable").innerHTML = `<tr><th></th>${[0, 1].map((k) => `<th class="chip c${k}">${name(k)}</th>`).join("")}</tr>` + row(T.rowBalls, (k) => parts[k].balls) + row(T.rowSquares, (k) => `${parts[k].squares} × 2`) + row(T.rowBonus, (k) => parts[k].bonus) + (S.pyramid > 1 ? row(T.rowCarried, (k) => S.carried[k]) : "") + row(T.rowTotal, (k) => all[k], "sum");
 }
-const fresh = () => { const s = R.newGame({ n: cfg.n, target: cfg.target, fast: !!cfg.fast }); s.ai = !!cfg.ai; s.level = cfg.level; return s; };
+const fresh = () => { const s = R.newGame({ n: cfg.n, target: cfg.target, fast: !!cfg.fast }); s.ai = !!cfg.ai; s.level = cfg.level; s.look = Math.floor(Math.random() * 42); return s; };
 
 /* ---------- menus ---------- */
 function demo() { // a finished pyramid turns behind the start screen
@@ -171,12 +187,13 @@ function demo() { // a finished pyramid turns behind the start screen
   view.sync(s); view.showFree([], 0); view.hideDice();
 }
 function start() {
-  epoch++; rolling = false; screen = "start"; busy = false; note = ""; document.body.dataset.screen = "start"; $$(".modal").forEach((m) => (m.hidden = true)); $("#play").hidden = true; $("#start").hidden = false; options(); demo(); layout(); view.home(); view.elTo = 0.62; view.fit(); view.auto = view.calm ? 0 : 0.25;
+  epoch++; rolling = false; screen = "start"; busy = false; note = ""; document.body.dataset.screen = "start"; $$(".modal").forEach((m) => (m.hidden = true)); $("#play").hidden = true; $("#start").hidden = false; options(); look(); demo(); layout(); view.home(); view.elTo = 0.62; view.fit(); view.auto = view.calm ? 0 : 0.25;
 }
 function fillRules() { $("#rulesText").innerHTML = T.rulesHtml(S && screen !== "start" ? S.n : cfg.n, R.ballsEach(S && screen !== "start" ? S.n : cfg.n)); }
 const show = (id, on = true) => { $(id).hidden = !on; if (on) { $(id + " .sheet").scrollTop = 0; $(id + " button").focus({ preventScroll: true }); } };
 
 function controls() {
+  tiles();
   addEventListener("pointerdown", () => audio.start(), true); addEventListener("keydown", () => audio.start(), true);
   document.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled && b.id !== "die" && b.id !== "undo") audio.tap(); });
   const on = (q, f) => $(q).addEventListener("click", f), set = () => { saveCfg(); options(); };
@@ -190,7 +207,7 @@ function controls() {
   const target = (d) => { const i = Math.max(0, TARGETS.indexOf(cfg.target)); cfg.target = TARGETS[Math.min(TARGETS.length - 1, Math.max(0, i + d))]; set(); }; on("#targetLess", () => target(-1)); on("#targetMore", () => target(1));
   on("#go", () => open(fresh())); on("#resume", () => { if (S && S.phase !== "over") return open(S, past); const g = store.get("game"); if (g?.S?.board?.length === R.geometry(g?.S?.n || 4).total) open(g.S, g.past || []); });
   $$("[data-rules]").forEach((b) => (b.onclick = () => { fillRules(); show("#rules"); })); on("#rulesClose", () => show("#rules", false));
-  on("#menu", () => show("#pause")); on("#back", () => show("#pause", false)); on("#quit", start); on("#resMenu", start); on("#resUndo", undo);
+  on("#menu", () => show("#pause")); on("#back", () => show("#pause", false)); on("#quit", start); on("#looksOpen", () => { show("#pause", false); show("#looks"); }); on("#looksClose", () => show("#looks", false)); on("#resMenu", start); on("#resUndo", undo);
   on("#next", () => { if (S.phase === "over") open(fresh()); else open(R.nextPyramid(S), past); });
   on("#undo", undo); on("#die", rollDie); on("#draw", drawDice); on("#view", () => view.home(!view.top));
   on("#bonus", () => { bonus = !bonus; choices(); hud(); });
@@ -207,7 +224,7 @@ function controls() {
   cv.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
   const up = (e) => { if (!P.delete(e.pointerId)) return; if (e.type === "pointerup" && !P.size && !multi && moved <= 9) tap(e.clientX, e.clientY); if (P.size === 1) gap = 0; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", (e) => P.delete(e.pointerId));
   addEventListener("keydown", (e) => {
-    const modal = $$(".modal").find((m) => !m.hidden); if (e.key === "Escape") { if (!$("#rules").hidden) show("#rules", false); else if (!$("#pause").hidden) show("#pause", false); else if (screen === "play") show("#pause"); return; }
+    const modal = $$(".modal").find((m) => !m.hidden); if (e.key === "Escape") { if (!$("#rules").hidden) show("#rules", false); else if (!$("#looks").hidden) show("#looks", false); else if (!$("#pause").hidden) show("#pause", false); else if (screen === "play") show("#pause"); return; }
     if (modal || screen !== "play" || !S) return; const k = e.key.toLowerCase(), act = k === "enter" || k === " ";
     if (k === "u" || (k === "z" && (e.ctrlKey || e.metaKey))) undo(); else if (k === "b" && !$("#bonus").disabled) $("#bonus").click(); else if (k === "v") $("#view").click();
     else if (act && (document.activeElement === document.body || document.activeElement?.disabled)) { e.preventDefault(); if (S.phase === "draw") drawDice(); else if (isAI(R.player(S))) return; else if (S.phase === "roll") rollDie(); else if (view.aim >= 0) put(view.aim); }

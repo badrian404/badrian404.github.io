@@ -2,76 +2,18 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "./vendor/RoundedBoxGeometry.js";
 import { geometry, owner, isBonus } from "./engine.js";
+import { FOLK, BOARDS, WORLDS, canvasTex, drawTray, fieldFor, skyMaterial, groundTexture } from "./themes.js";
 
 export const COLORS = {
   yellow: { hex: "#ffd000", ink: "#3a2600" }, red: { hex: "#ea1330", ink: "#fff" }, blue: { hex: "#1f6bff", ink: "#fff" }, green: { hex: "#22c03c", ink: "#04240c" },
   pink: { hex: "#ff5cb0", ink: "#3d0322" }, purple: { hex: "#8a35f2", ink: "#fff" }, orange: { hex: "#ff7a0a", ink: "#331300" }, white: { hex: "#f3f6ff", ink: "#17305c" },
 };
-const FOLK = ["#ff4f9a", "#ffd21f", "#20b25a", "#ff7a1a", "#2f7bff", "#e8203a", "#ffffff"];
-// background colours; a new pyramid brings the next set
+// colours of the folk background; a new pyramid brings the next set
 const SKIES = [["#0aa7a5", "#1346b8", "#ff5fa2"], ["#1b7fe0", "#5a2bc4", "#ffd21f"], ["#12a35c", "#0a5e9c", "#ff8a2b"], ["#e2508f", "#4a2cb5", "#38d6ff"]];
 const LIFT = Math.SQRT1_2, BASE_Y = 0.32;
 const { sin, cos, PI, min, max, abs, random, exp, sqrt } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ease = (t) => 1 - (1 - t) ** 3;
 
-/* ---------- Polish paper-cut (wycinanka) ornaments, drawn on canvases ---------- */
-function petals(x, cx, cy, r, count, col, w = 0.5, turn = 0) {
-  x.fillStyle = col;
-  for (let k = 0; k < count; k++) {
-    x.save(); x.translate(cx, cy); x.rotate(turn + (k * 2 * PI) / count);
-    x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(r * w, -r * 0.35, r * w * 0.9, -r, 0, -r); x.bezierCurveTo(-r * w * 0.9, -r, -r * w, -r * 0.35, 0, 0); x.fill(); x.restore();
-  }
-}
-const dot = (x, cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
-function flower(x, cx, cy, r, k) {
-  const c = (i) => FOLK[(k + i) % FOLK.length];
-  petals(x, cx, cy, r, 8, c(0), 0.46); petals(x, cx, cy, r * 0.74, 8, c(1), 0.4, PI / 8); petals(x, cx, cy, r * 0.5, 8, c(3), 0.42);
-  dot(x, cx, cy, r * 0.22, c(4)); dot(x, cx, cy, r * 0.11, c(1));
-}
-function leaf(x, cx, cy, r, ang, col) { x.save(); x.translate(cx, cy); x.rotate(ang); x.fillStyle = col; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(r * 0.5, -r * 0.5, 0, -r); x.quadraticCurveTo(-r * 0.5, -r * 0.5, 0, 0); x.fill(); x.restore(); }
-function canvasTex(size, draw) {
-  const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d"), size);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-function rosetteTexture() {
-  return canvasTex(1024, (x, S) => {
-    const m = S / 2;
-    petals(x, m, m, m * 0.99, 24, "#0b2f6b", 0.16); dot(x, m, m, m * 0.86, "#0b2f6b");
-    petals(x, m, m, m * 0.93, 24, "#ff4f9a", 0.12); petals(x, m, m, m * 0.84, 24, "#ffd21f", 0.1); dot(x, m, m, m * 0.72, "#123f8c");
-    for (let k = 0; k < 16; k++) {
-      const a = (k * PI) / 8, px = m + cos(a) * m * 0.62, py = m + sin(a) * m * 0.62;
-      if (k % 2) { for (const d of [-0.6, 0, 0.6]) leaf(x, m + cos(a) * m * 0.5, m + sin(a) * m * 0.5, m * 0.2, a + PI / 2 + d, d ? "#20b25a" : "#8fe04a"); } else flower(x, px, py, m * 0.145, k / 2);
-    }
-    petals(x, m, m, m * 0.46, 12, "#e8203a", 0.25); petals(x, m, m, m * 0.36, 12, "#ffffff", 0.22, PI / 12);
-  });
-}
-// board field [field, hollow light, middle, dark, edge], chosen so that both ball colours stand out
-const FIELDS = { navy: ["#0e3f86", "#2a78d8", "#0b3273", "#061d49", "#5fb0ff"], green: ["#0c6a4c", "#2fb583", "#0a4f39", "#052e21", "#6fe8b8"], wine: ["#7a1746", "#cf4a86", "#5d0f34", "#36071d", "#ff9cc8"] };
-const fieldFor = (ids) => (ids.some((c) => c === "blue" || c === "purple") ? (ids.includes("green") ? "wine" : "green") : "navy");
-function trayTexture(n, W, F) {
-  return canvasTex(1536, (x, S) => {
-    const u = S / W, e = ((W - n) / 2) * u; // e = border width in pixels
-    x.fillStyle = "#fff5dd"; x.fillRect(0, 0, S, S);
-    const step = (S - e) / (n + 1);
-    for (let side = 0; side < 4; side++) {
-      x.save(); x.translate(S / 2, S / 2); x.rotate((side * PI) / 2); x.translate(-S / 2, -S / 2);
-      for (let k = 0; k <= n; k++) {
-        const px = e / 2 + (k + 0.5) * step;
-        for (const d of [-1, 1]) leaf(x, px, e * 0.45, e * 0.42, d * 1.35, "#20b25a");
-        x.save(); x.translate(px, e * 0.45); x.rotate(PI); petals(x, 0, 0, e * 0.34, 3, FOLK[(k + side) % 6], 0.42, 0); x.restore(); dot(x, px, e * 0.45, e * 0.1, FOLK[(k + side + 3) % 6]);
-      }
-      x.restore();
-    }
-    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const q = e * 0.47; dot(x, a ? S - q : q, b ? S - q : q, e * 0.46, "#fff5dd"); flower(x, a ? S - q : q, b ? S - q : q, e * 0.43, a + b * 2); }
-    const p = e * 0.93; x.fillStyle = F[0]; x.beginPath(); x.roundRect(p, p, S - 2 * p, S - 2 * p, u * 0.3); x.fill();
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { // hollows
-      const cx = e + (c + 0.5) * u, cy = e + (r + 0.5) * u, R = u * 0.4;
-      const g = x.createRadialGradient(cx, cy + R * 0.25, R * 0.1, cx, cy, R);
-      g.addColorStop(0, F[1]); g.addColorStop(0.6, F[2]); g.addColorStop(1, F[3]);
-      dot(x, cx, cy, R, g); x.lineWidth = u * 0.035; x.strokeStyle = F[4]; x.beginPath(); x.arc(cx, cy, R, 0.25, PI - 0.25); x.stroke();
-    }
-  });
-}
 const glowTex = () => canvasTex(128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "#fff"); g.addColorStop(0.25, "rgba(255,255,255,.75)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
 const starTex = () => canvasTex(64, (x) => { x.fillStyle = "#fff"; x.translate(32, 32); x.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 11 : 30, a = (k * PI) / 5 - PI / 2; x.lineTo(cos(a) * r, sin(a) * r); } x.fill(); });
 function bonusTexture(hex) {
@@ -136,11 +78,11 @@ export class Scene {
     this.environment(); this.glowMap = Die.glow = glowTex(); this.starMap = starTex();
     this.background(); this.lights(); this.particles();
     this.board = new THREE.Group(); this.scene.add(this.board);
-    this.rosette = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshStandardMaterial({ map: rosetteTexture(), color: "#7480b0", transparent: true, alphaTest: 0.3, roughness: 0.9, envMapIntensity: 0.25 }));
+    this.rosette = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshStandardMaterial({ color: "#7480b0", emissive: "#fff", emissiveIntensity: 0, transparent: true, alphaTest: 0.3, roughness: 0.9, envMapIntensity: 0.25 }));
     this.rosette.rotation.x = -PI / 2; this.rosette.position.y = -0.62; this.rosette.receiveShadow = true; this.scene.add(this.rosette);
     this.dice = [new Die(), new Die()]; this.dice.forEach((d) => this.over.add(d.group));
     this.labels = new Map(); this.free = []; this.balls = []; this.aim = -1; this.who = 0;
-    this.setColors(this.colors);
+    this.setColors(this.colors); this.setLook("folk", "folk");
   }
   environment() { // soft boxes for bright, colourful reflections
     const s = new THREE.Scene(), box = (c, i, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) })); m.position.set(x, y, z); s.add(m); };
@@ -150,18 +92,21 @@ export class Scene {
   }
   background() {
     const u = (this.bgU = { t: { value: 0 }, a: { value: new THREE.Color(SKIES[0][0]) }, b: { value: new THREE.Color(SKIES[0][1]) }, c: { value: new THREE.Color(SKIES[0][2]) }, p: { value: new THREE.Color("#fff") }, asp: { value: 1 }, beat: { value: 0 } });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: u, depthTest: false, depthWrite: false, vertexShader: "varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,1.,1.);}",
-      fragmentShader: `uniform float t,asp,beat;uniform vec3 a,b,c,p;varying vec2 v;
-        float blob(vec2 q,vec2 o,float r){return 1.-smoothstep(0.,r,length(q-o));}
-        void main(){vec2 q=v*vec2(max(asp,1.),max(1./asp,1.));vec3 k=mix(b,a,smoothstep(-1.5,1.3,q.y+.25*sin(q.x*1.7+t*.2)));
-        float an=atan(q.y+.15,q.x),ra=smoothstep(-.15,.15,sin(an*14.+t*.12));k+=ra*.045*smoothstep(0.,1.2,length(q));
-        k=mix(k,c,.42*blob(q,vec2(sin(t*.13)*1.1,.9+.2*cos(t*.17)),1.1));k=mix(k,p,(.3+.12*beat)*blob(q,vec2(0.,-1.25),1.35));
-        k*=1.-.28*smoothstep(.8,2.,length(v));gl_FragColor=vec4(clamp(k,0.,1.),1.);
-        #include <colorspace_fragment>
-        }`,
-    }));
+    this.skies = { folk: skyMaterial("folk", u) }; const m = (this.bgMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.skies.folk));
     m.frustumCulled = false; m.renderOrder = -100; this.scene.add(m);
+  }
+  /** Changes the board and the background. */
+  setLook(board, world) {
+    if (world !== this.world) {
+      this.world = world; const w = WORLDS[world], g = this.rosette.material; this.bgMesh.material = this.skies[world] ??= skyMaterial(world, this.bgU);
+      g.map?.dispose(); g.map = g.emissiveMap = groundTexture(world); g.color.set(w.tint); g.emissiveIntensity = w.glow; g.needsUpdate = true; this.sun.color.set(w.sun); this.rosette.rotation.z = 0;
+    }
+    if (board !== this.boardId) { this.boardId = board; if (this.trayTop) this.paintTray(); }
+  }
+  paintTray() {
+    this.field = fieldFor(this.colors); const B = BOARDS[this.boardId], m = this.trayTop.material, W = this.W - 0.34; m.map?.dispose();
+    m.map = m.emissiveMap = canvasTex(1536, (x, S) => drawTray(x, S, this.boardId, this.n, W, this.field)); m.emissive.set("#fff"); m.emissiveIntensity = B.glow; m.needsUpdate = true;
+    const [c, rough, metal] = B.side, q = this.tray.material; q.color.set(c); q.roughness = rough; q.metalness = metal;
   }
   sky(k) { const s = SKIES[k % SKIES.length].map((c) => new THREE.Color(c)), u = this.bgU, from = [u.a.value.clone(), u.b.value.clone(), u.c.value.clone()]; this.tween(1.6, (t) => [u.a, u.b, u.c].forEach((x, i) => x.value.lerpColors(from[i], s[i], t))); }
   lights() {
@@ -202,15 +147,15 @@ export class Scene {
     this.bmats = hex.map((c) => new THREE.MeshPhysicalMaterial({ map: bonusTexture(c), roughness: 0.12, clearcoat: 1, envMapIntensity: 0.9, emissive: c, emissiveIntensity: 0.18 }));
     this.mesh?.forEach((m, k) => (m.material = this.mats[k])); this.bonusMesh?.forEach((m, k) => (m.children[0].material = this.bmats[k]));
     this.gem?.forEach((m, k) => { m.material.color.set(hex[k]); m.material.emissive.set(hex[k]); });
-    if (this.trayTop && fieldFor(ids) !== this.field) { this.field = fieldFor(ids); const m = this.trayTop.material; m.map.dispose(); m.map = trayTexture(this.n, this.W - 0.34, FIELDS[this.field]); }
+    if (this.trayTop && fieldFor(ids) !== this.field) this.paintTray();
   }
   setSize(n) {
     if (this.n === n) return; this.n = n; this.geo = geometry(n); const W = (this.W = n + 1.7), T = this.geo.total;
     this.board.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (m.userData.own) { m.material.map?.dispose(); m.material.dispose(); } } }); this.board.clear();
     const own = (m) => { m.userData.own = 1; return m; };
-    const tray = own(new THREE.Mesh(new RoundedBoxGeometry(W, 0.6, W, 5, 0.22), new THREE.MeshPhysicalMaterial({ color: "#e8203a", roughness: 0.3, clearcoat: 1 }))); tray.position.y = -0.3; tray.receiveShadow = tray.castShadow = true;
-    this.field = fieldFor(this.colors); const top = this.trayTop = own(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.34, W - 0.34), new THREE.MeshPhysicalMaterial({ map: trayTexture(n, W - 0.34, FIELDS[this.field]), roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.7 }))); top.rotation.x = -PI / 2; top.position.y = 0.004; top.receiveShadow = true;
-    this.board.add(tray, top);
+    const tray = this.tray = own(new THREE.Mesh(new RoundedBoxGeometry(W, 0.6, W, 5, 0.22), new THREE.MeshPhysicalMaterial({ color: "#e8203a", roughness: 0.3, clearcoat: 1 }))); tray.position.y = -0.3; tray.receiveShadow = tray.castShadow = true;
+    const top = this.trayTop = own(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.34, W - 0.34), new THREE.MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.7 }))); top.rotation.x = -PI / 2; top.position.y = 0.004; top.receiveShadow = true;
+    this.board.add(tray, top); this.paintTray();
     const ball = new THREE.SphereGeometry(0.497, n < 7 ? 40 : 26, n < 7 ? 28 : 18), inst = (g, m, c) => { const x = new THREE.InstancedMesh(g, m, c); x.count = 0; x.frustumCulled = false; this.board.add(x); return x; };
     this.mesh = this.mats.map((m) => { const x = inst(ball, m, T); x.castShadow = x.receiveShadow = true; return x; });
     this.bonusMesh = this.bmats.map((m) => {
@@ -323,7 +268,7 @@ export class Scene {
     if (this.auto) { this.azTo += dt * this.auto; this.az = this.azTo; }
     this.az = lerp(this.az, this.azTo, lag); this.el = lerp(this.el, this.elTo, lag); this.dist = lerp(this.dist, this.distTo / this.zoom, lag); this.off.x = lerp(this.off.x, this.offTo.x - this.pan.x, lag); this.off.y = lerp(this.off.y, this.offTo.y - this.pan.y, lag);
     this.shake *= exp(-dt * 7); const j = this.calm ? 0 : this.shake; this.cam.setViewOffset(this.w, this.h, this.off.x + sin(T * 71) * j, this.off.y + cos(T * 83) * j, this.w, this.h); this.aimCam(this.dist, this.az, this.el);
-    this.bgU.t.value = T; this.bgU.beat.value = sin(T * 2.4); this.bgU.p.value.lerp(Scene.c.set(COLORS[this.colors[this.who]].hex), lag * 0.4); if (!this.calm) this.rosette.rotation.z = T * 0.03;
+    this.bgU.t.value = T; this.bgU.beat.value = sin(T * 2.4); this.bgU.p.value.lerp(Scene.c.set(COLORS[this.colors[this.who]].hex), lag * 0.4); if (!this.calm) this.rosette.rotation.z += dt * WORLDS[this.world].spin;
     const M = (Scene.m ??= new THREE.Matrix4());
     this.free.forEach((f, i) => { const up = this.geo.cells[f.cell].L > 0, on = f.cell === this.aim, z = (on ? 1 : up ? 0.76 : 0.54) * (1 + 0.09 * sin(T * 4 - (f.pos.x + f.pos.z) * 0.8)); M.makeScale(z, z, z).setPosition(f.pos.x, f.pos.y - (up || on ? 0 : 0.12), f.pos.z); this.ghost.setMatrixAt(i, M); if (f.label) { f.label.position.y = f.pos.y + (up ? 0.1 : 0.15); f.label.scale.setScalar(on ? 0.95 : 0.7); } });
     if (this.ghost) { this.ghost.count = this.free.length; this.ghost.instanceMatrix.needsUpdate = true; }

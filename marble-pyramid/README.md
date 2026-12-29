@@ -8,6 +8,7 @@ Roll the glass die, place marbles in your color, and build one pyramid together.
 
 - **Players:** two on one device, or one against the computer (easy, medium, hard)
 - **Colors:** each player picks one of eight
+- **Boards:** folk, wood, ice, candy, neon, royal. **Backgrounds:** folk, meadow, ocean, winter, space, candy, volcano. "Surprise" changes with every pyramid
 - **First layer:** 4×4 up to 8×8. Each player gets half of all places in balls (15 on 4×4) plus one bonus ball
 - **Play to:** 100 points to start with, 20 to 1000, or just one pyramid. Points add up from one pyramid to the next until someone reaches the target
 - **Die:** 1 or 2 balls (the original rule), or as many balls as the die shows, which is quicker on big boards
@@ -22,6 +23,6 @@ The game and settings are saved in the browser.
 
 ## Changing the game
 
-No build step. `engine.js` has the rules and the computer player, `i18n.js` all text, `scene.js` the 3D drawing, `audio.js` the music and sounds, `game.js` the buttons and turns. Run `node test/engine.test.mjs` after changing the rules. To run locally, serve the folder, for example with `python3 -m http.server`.
+No build step. `engine.js` has the rules and the computer player, `i18n.js` all text, `themes.js` the boards and backgrounds, `scene.js` the 3D drawing, `audio.js` the music and sounds, `game.js` the buttons and turns. Run `node test/engine.test.mjs` after changing the rules. To run locally, serve the folder, for example with `python3 -m http.server`.
 
 Uses three.js (MIT) and the fonts Titan One and Baloo 2 (SIL Open Font License). Licences are in `vendor/`.
