@@ -73,8 +73,8 @@ function pop(text, pos, big, color = "#fff") {
 /* ---------- boards and backgrounds ---------- */
 let peek = Math.floor(Math.random() * 42); // which surprise the start screen shows
 function look() { // "mix" walks through all of them, one step for each pyramid
-  const k = screen === "start" || !S ? peek : (S.look ?? 0) + S.pyramid, of = (list, step) => Object.keys(list)[(k * step) % Object.keys(list).length];
-  view.setLook(cfg.board === "mix" ? of(BOARDS, 1) : cfg.board, cfg.world === "mix" ? of(WORLDS, 1) : cfg.world);
+  const worlds = Object.fromEntries(Object.entries(WORLDS).filter(([, w]) => !w.lite)), k = screen === "start" || !S ? peek : (S.look ?? 0) + S.pyramid, of = (list, step) => Object.keys(list)[(k * step) % Object.keys(list).length];
+  view.setLook(cfg.board === "mix" ? of(BOARDS, 1) : cfg.board, cfg.world === "mix" ? of(worlds, 1) : cfg.world);
 }
 function tiles() {
   $$(".tiles").forEach((g) => { const kind = g.dataset.kind, list = kind === "board" ? BOARDS : WORLDS, pics = (tiles[kind] ??= Object.keys(list).map((id) => (kind === "board" ? boardThumb(id) : worldThumb(id))));

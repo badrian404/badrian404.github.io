@@ -219,6 +219,8 @@ export const WORLDS = {
       vec2 l=q*2.4+vec2(0.,t*.05);float c=abs(noise(l+noise(l*1.7+t*.1))-.5);vec3 lv=mix(vec3(1.,.8,.2),vec3(.95,.22,.02),smoothstep(0.,.09,c));lv=mix(lv,vec3(.17,.05,.05),smoothstep(.07,.13,c));k=mix(k,lv,edge(.14+.03*sin(q.x*5.)));
       k+=vec3(1.,.55,.15)*(fl(q,4.,vec2(.1,-.4),.05,1.)+fl(q,7.,vec2(-.15,-.8),.06,5.)+fl(q,11.,vec2(.2,-1.1),.07,9.));`,
   },
+  // for slower devices: two colours, no scenery, and scene.js also draws lighter shadows and fewer pixels
+  plain: { lite: true, tint: "#fff", spin: 0, glow: 0, css: "linear-gradient(#1fb0b8,#1748a8)", sun: "#fff4e0", ground() {}, shader: "vec3 k=mix(vec3(.09,.28,.66),vec3(.12,.69,.72),v.y*.5+.5);" },
 };
 const PRELUDE = `uniform float t,asp,beat;uniform vec3 a,b,c,p;varying vec2 v;
 float h(vec2 i){return fract(sin(dot(mod(i,289.),vec2(127.1,311.7)))*43758.5453);}

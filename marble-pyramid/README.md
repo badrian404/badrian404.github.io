@@ -8,7 +8,7 @@ Roll the glass die, place marbles in your color, and build one pyramid together.
 
 - **Players:** two on one device, or one against the computer (easy, medium, hard)
 - **Colors:** each player picks one of eight
-- **Boards:** folk, wood, ice, candy, neon, royal. **Backgrounds:** folk, meadow, ocean, winter, space, candy, volcano. "Surprise" changes with every pyramid
+- **Boards:** folk, wood, ice, candy, neon, royal. **Backgrounds:** folk, meadow, ocean, winter, space, candy, volcano, and plain for slower devices. "Surprise" changes with every pyramid
 - **First layer:** 4×4 up to 8×8. Each player gets half of all places in balls (15 on 4×4) plus one bonus ball
 - **Play to:** 100 points to start with, 20 to 1000, or just one pyramid. Points add up from one pyramid to the next until someone reaches the target
 - **Die:** 1 or 2 balls (the original rule), or as many balls as the die shows, which is quicker on big boards

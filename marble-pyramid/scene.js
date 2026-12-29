@@ -99,9 +99,14 @@ export class Scene {
   setLook(board, world) {
     if (world !== this.world) {
       this.world = world; const w = WORLDS[world], g = this.rosette.material; this.bgMesh.material = this.skies[world] ??= skyMaterial(world, this.bgU);
-      g.map?.dispose(); g.map = g.emissiveMap = groundTexture(world); g.color.set(w.tint); g.emissiveIntensity = w.glow; g.needsUpdate = true; this.sun.color.set(w.sun); this.rosette.rotation.z = 0;
+      this.rosette.visible = !w.lite; if (!w.lite) { g.map?.dispose(); g.map = g.emissiveMap = groundTexture(world); g.color.set(w.tint); g.emissiveIntensity = w.glow; g.needsUpdate = true; }
+      if (!!w.lite !== !!this.lite) this.setLite(!!w.lite); this.sun.color.set(w.sun); this.rosette.rotation.z = 0;
     }
     if (board !== this.boardId) { this.boardId = board; if (this.trayTop) this.paintTray(); }
+  }
+  setLite(on) {
+    this.lite = on; this.ratio = min(devicePixelRatio || 1, on ? 1.25 : 2); const s = this.sun.shadow; s.mapSize.setScalar(on ? 1024 : 2048); s.map?.dispose(); s.map = null;
+    if (this.w) this.resize(this.w, this.h, this.safe);
   }
   paintTray() {
     this.field = fieldFor(this.colors); const B = BOARDS[this.boardId], m = this.trayTop.material, W = this.W - 0.34; m.map?.dispose();
