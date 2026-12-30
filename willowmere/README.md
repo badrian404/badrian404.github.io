@@ -7,7 +7,7 @@ Carry medicine, bread and building supplies between towns, villages and tent cam
 ## Playing
 
 - **Two players** share a split screen, on two controllers, a controller and a keyboard, or one keyboard.
-- **Controller:** left stick rides, right stick looks, A jumps, B does what the button on screen says. The buttons shown match Xbox, PlayStation or Nintendo. Vibration follows the hoofbeats in Chrome, Edge and Safari on a computer; Firefox has none.
+- **Controller:** left stick rides, right stick looks, A jumps, B does what the button on screen says. The buttons shown match Xbox, PlayStation or Nintendo. If the names are wrong, for example through Steam, change them under Options, where there is also a button test. Vibration follows the hoofbeats in Chrome, Edge and Safari on a computer; Firefox has none.
 - **Keyboard:** W A S D to ride, Shift to gallop, Space to jump, E to do what the screen says, H for the menu. All keys are under How to play.
 - **Touch:** left thumb moves, buttons on the right, drag to look.
 

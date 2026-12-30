@@ -1,6 +1,6 @@
 // What your hands feel. Many small pulses are mixed into one signal per controller, because a controller can only play one effect at a time.
 const{min,max,abs,sin,PI,random}=Math,clamp=(x,a,b)=>max(a,min(b,x)),lerp=(a,b,t)=>a+(b-a)*t;
-export const opt={vib:80,look:50,inv:0};try{Object.assign(opt,JSON.parse(localStorage.getItem('willowmere-options')||'{}'))}catch{}
+export const opt={vib:80,look:50,inv:0,lab:''};try{Object.assign(opt,JSON.parse(localStorage.getItem('willowmere-options')||'{}'))}catch{}
 export const keepOpt=()=>{try{localStorage.setItem('willowmere-options',JSON.stringify(opt))}catch{}};
 // [deep motor, fine motor, milliseconds, start after, shape]
 const E={
@@ -34,6 +34,21 @@ const lift=x=>x?.05+.95*x:0;
 function send(g,s,w,ms){const a=g.vibrationActuator;if(a?.playEffect){try{a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:min(1,lift(s)),weakMagnitude:min(1,lift(w))})?.catch?.(()=>{})}catch{}}else{const h=g.hapticActuators?.[0];h?.pulse?.(lift(max(s,w*.7)),ms)?.catch?.(()=>{})}}
 export const canRumble=g=>!!(g?.vibrationActuator?.playEffect||g?.hapticActuators?.[0]?.pulse);
 /* ---- names on the buttons */
-export const brand=g=>{const s=g?.id||'';return/054c|sony|dualsense|dualshock|playstation|^wireless controller/i.test(s)?'ps':/057e|nintendo|joy-?con|switch|^pro controller/i.test(s)?'nin':'xb'};
-export const BTN={xb:['A','B','X','Y','LB','RB','LT','RT','View','Menu'],ps:['✕','○','□','△','L1','R1','L2','R2','Create','Options'],nin:['B','A','Y','X','L','R','ZL','ZR','−','+']};
-export const NAME={xb:'Xbox layout',ps:'PlayStation layout',nin:'Nintendo layout'};
+const auto=g=>{const s=g?.id||'';return/\b0?54c\b|sony|dualsense|dualshock|playstation|ps[345] |^wireless controller/i.test(s)?(/\b0?ce6\b|\b0?df2\b|dualsense|ps5/i.test(s)?'ps5':'ps'):/\b0?57e\b|nintendo|joy-?con|switch|^pro controller/i.test(s)?'nin':'xb'};
+// Steam and DS4Windows dress a PlayStation controller up as an Xbox one, so the names can also be chosen by hand
+export const brand=g=>opt.lab||auto(g);
+export const BTN={xb:['A','B','X','Y','LB','RB','LT','RT','View','Menu'],ps:['✕','○','□','△','L1','R1','L2','R2','Share','Options'],ps5:['✕','○','□','△','L1','R1','L2','R2','Create','Options'],nin:['B','A','Y','X','L','R','ZL','ZR','−','+']};
+export const NAME={xb:'Xbox buttons',ps:'PlayStation 4 buttons',ps5:'PlayStation 5 buttons',nin:'Nintendo buttons'};
+/* ---- one layout for every browser */
+const off={pressed:false,value:0},on={pressed:true,value:1};
+// Some browsers hand over a PlayStation controller unsorted. Two raw orders exist: the controller's own (Windows, Mac) and Linux's.
+function sort(g){if(g.mapping=='standard'||!/^ps/.test(auto(g))||g.buttons.length<11)return g;const B=g.buttons,A=g.axes,lin=B.length<=13,b=i=>B[i]||off,O=lin?[0,1,3,2,4,5,6,7,8,9,11,12]:[1,2,0,3,4,5,6,7,8,9,10,11],R=O.map(b);let u=0,r=0,d=0,l=0;
+  if(lin){const x=A[6]||0,y=A[7]||0;u=y<-.5;d=y>.5;l=x<-.5;r=x>.5}else{if(B.length>=18){u=b(14).pressed;d=b(15).pressed;l=b(16).pressed;r=b(17).pressed}// the D-pad as one dial: -1 is up, then clockwise in sevenths, past 1 is let go
+    if(A.length>=9){const h=A[9]??A[A.length-1];if(h>=-1.01&&h<=1.01){const k=Math.round((h+1)*3.5);u=u||k==7||k<=1;r=r||k>=1&&k<=3;d=d||k>=3&&k<=5;l=l||k>=5&&k<=7}}}
+  for(const q of[u,d,l,r])R.push(q?on:off);R.push(b(lin?10:12),lin?off:b(13));return{index:g.index,id:g.id,connected:g.connected,mapping:'sorted',axes:lin?[A[0],A[1],A[3],A[4]]:[A[0],A[1],A[2],A[5]??A[3]],buttons:R,vibrationActuator:g.vibrationActuator,hapticActuators:g.hapticActuators}}
+/* ---- one controller that the computer shows twice, once as itself and once as an Xbox copy */
+const last={},same={};export const twins=new Set();
+export const padList=()=>{const L=[...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected&&g.axes.length>=2).map(sort);for(const i of twins)if(!L.some(g=>g.index===i)||L.length<2)twins.delete(i);return L.filter(g=>!twins.has(g.index))};
+// true when another controller pressed the same button at the same moment
+export function echo(g,i,now,G){const o=last[i];if(o&&o.p!==g.index&&now-o.t<.09){const h=G.find(q=>q.index===o.p);if(h&&(auto(h)=='xb')!=(auto(g)=='xb')){const k=[g.index,h.index].sort().join();if((same[k]=(same[k]||0)+1)>=4){same[k]=0;twins.add(auto(g)=='xb'?g.index:h.index)}return true}return false}last[i]={p:g.index,t:now};return false}
+export const solo=()=>{for(const k in same)same[k]=0};
