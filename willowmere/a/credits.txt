@@ -1,0 +1,17 @@
+Herd of Willowmere: sound credits
+
+Music: original, written for this game and played with instrument recordings from
+VS Chamber Orchestra: Community Edition (Versilian Studios, Sam Gossner and Simon Dalzell), CC0 1.0.
+
+Horses, footsteps and animal calls: Freesound recordings, all CC0 1.0, as cut and prepared by the
+"A Horse Chapter" project (github.com/mwtorq/ari_horse_game). Recorded by:
+MrFizzywig, SGAK, tedluberg, Luisa_Sanchez, swiftoid, maciejadach, skitchscharff (hooves);
+Fission9, aglinder, NachtmahrTV, PMarcy (steps);
+Kubuzz, foxen10, bruno.auzet, o_ciz, black_trillium, ohmypro, mrrap4food (horse voices, breathing, chewing);
+nigelcoop, Zott820, Sacha.Julien, richwise, qubodup, Borgory, Nivatius, naturenotesuk, Breviceps, Garuda1982,
+Bansemer, felix.blume, HECKFRICKER, jsbarrett, arelitron, kwahmah_02, haulaway, tuberatanka, steffcaffrey, skymary
+(birds, owls, coyotes, crickets, roosters, dogs, cats, trees).
+
+Background recordings, all CC0 1.0:
+birds pborel; strong wind swiftoid; wind Luke.RUSTLTD; forest TinyWorlds; stream rubberduck; sea RandomMind;
+crickets Wolfgang_; fire PagDev; distant voices craigsmith.
