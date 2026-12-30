@@ -5,7 +5,7 @@ Start as one tiny cell in a drop of water. Eat, collect DNA, grow new body parts
 - Three worlds: the Puddle (4 waters), the Lakes (6 much bigger waters) and the Oceans (6 huge ones), then endless tides.
 - Tough animals and bosses have a weakness to discover: a weapon, a big held shot, or a hit from behind. The nest has a book of all you have found.
 - Currents get stronger from water to water. Speed, Little Legs, Turtle Flippers and the Current Rider instinct help you fight them, and you can ride them.
-- The Sipping Straw (a mouth, from the fourth water) pokes through any skin, holds an animal while you drink its juice, and then it pops. Robots have no juice.
+- The Sipping Beak (a hummingbird mouth, from the fourth water) pokes through any skin, holds an animal while you drink its juice, and then it pops. Robots have no juice.
 - Baby rescues have 3 to 7 babies: lost, running away, riding the current, stuck in bubbles or fast asleep.
 - Rainbow coral sways with the water and catches tiny crumbs. When it glows it is full: swim up and it shares.
 - Small submarines and robot fish live from the fourth water on. They come in many colours, and the current carries them and what they fire: boomerang cogs, bubble torpedoes, bouncy springs, pocket whirlpools and magnets.

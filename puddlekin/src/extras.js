@@ -1,4 +1,4 @@
-// Draws the rainbow coral, the baby rescues, the juice in the straw and what the little machines fire.
+// Draws the rainbow coral, the baby rescues, the juice in the beak and what the little machines fire.
 import { creature, glow, hsl, gear } from './draw.js';
 import { FULL } from './coral.js';
 const TAU = Math.PI * 2;
@@ -30,8 +30,10 @@ export function babiesDraw(g, A, t, bubble) {
   }
 }
 
-export function sipDraw(g, p, t) { // juice running up the straw
-  const m = p.sip.m, h = m.look ? m.look.hue : 340, c = Math.cos(p.a), s = Math.sin(p.a), a = p.r * 1.05, b = p.r * 2.15; for (let i = 0; i < 5; i++) { const q = 1 - (t * 2.6 + i / 5) % 1, d = a + (b - a) * q; dot(g, p.x + c * d, p.y + s * d, p.r * .15, hsl(h, 95, 62)); } glow(g, p.x + c * b, p.y + s * b, p.r * .9, hsl(h, 95, 75), .8);
+export function sipDraw(g, p, t) { // small bubbles of juice run along the beak, in the colour of the animal
+  const m = p.sip.m, h = m.look ? m.look.hue : 200, c = Math.cos(p.a), s = Math.sin(p.a), a = p.r * 1.05, b = p.r * 2.3, r = p.r; glow(g, p.x + c * b, p.y + s * b, r * .6, hsl(h, 95, 78), .6);
+  line(g, r * .055, '#ff7f9d'); g.beginPath(); g.moveTo(p.x + c * r * 2.05, p.y + s * r * 2.05); g.lineTo(p.x + c * b, p.y + s * b); g.stroke();   // the tip of its tongue
+  for (let i = 0; i < 7; i++) { const q = 1 - (t * 1.5 + i / 7) % 1, d = a + (b - a) * q, k = Math.sin(t * 5 + i * 2.1) * r * .1 * (1 - q * .6), x = p.x + c * d - s * k, y = p.y + s * d + c * k, R = r * (.055 + .025 * (i % 3)); dot(g, x, y, R * 1.35, hsl(h, 70, 32)); dot(g, x, y, R, hsl(h, 95, 68)); dot(g, x - R * .3, y - R * .35, R * .35, 'rgba(255,255,255,.9)'); }
 }
 
 export function gunDraw(g, s, t) {

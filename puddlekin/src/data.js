@@ -14,7 +14,7 @@ export const PARTS = {
   slurper: { n: 'Slurper', slot: 'mouth', diet: 'omni', t: 1, c: 8, d: 'Sucks in food from further away.', s: { bite: 5, pull: 45 } },
   grinder: { n: 'Grinder', slot: 'mouth', diet: 'herb', t: 3, c: 70, d: 'Every meal heals you. Plants give much more DNA.', s: { bite: 8, plantX: .6, mealHeal: 3 } },
   fangs: { n: 'Fang Ring', slot: 'mouth', diet: 'carn', t: 3, c: 75, d: 'Big bites that heal you.', s: { bite: 26, leech: .25 } },
-  straw: { n: 'Sipping Straw', slot: 'mouth', diet: 'carn', t: 4, c: 130, d: 'Pokes through any skin, however tough, and holds the animal while you drink its juice. Then it goes pop! Robots are too hard.', s: { bite: 34, straw: 1, pull: 15 } },
+  straw: { n: 'Sipping Beak', slot: 'mouth', diet: 'carn', t: 4, c: 130, d: 'A slim beak like a hummingbird. Pokes through any skin, however tough, and holds the animal while you drink its juice. Then it goes pop! Robots are too hard.', s: { bite: 34, straw: 1, pull: 15 } },
   vacuum: { n: 'Whirlmouth', slot: 'mouth', diet: 'omni', t: 5, c: 170, d: 'A tiny whirlpool that pulls in food from everywhere.', s: { bite: 18, pull: 150, mealHeal: 2 } },
   petal: { n: 'Petal Beak', slot: 'mouth', diet: 'herb', t: 6, c: 240, d: 'A flower that munches. Plants give loads of DNA and every meal heals a lot.', s: { bite: 20, plantX: 1, mealHeal: 6 } },
   megajaw: { n: 'Megajaw', slot: 'mouth', diet: 'carn', t: 8, c: 420, rare: 1, d: 'The jaw of the ice king. Crunch!', s: { bite: 70, leech: .15 } },
