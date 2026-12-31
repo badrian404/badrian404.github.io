@@ -10,9 +10,9 @@ const SEV = ['', 'unwell', 'very sick', 'in danger'];
 // need: food per adult per stretch. sick: chance per person per stretch. cure: chance that a dose works.
 const RULE = [
   { need: 1.75, base: 3, wear: 9, sick: .08, cure: .62, limit: 0, medName: 'healing plants', doses: 2 },
-  { need: 3.1, base: 3, wear: 9.5, sick: .14, cure: .54, limit: 158, medName: 'medicine', doses: 1, snow: 'Snow in the Sierra' },
-  { need: 3.6, base: 4, wear: 14, sick: .24, cure: .5, limit: 66, medName: 'medicine', doses: 1, snow: 'Snow in the Sierra' },
-  { need: 4, base: 4, wear: 11, sick: .26, cure: .62, limit: 0, medName: 'medicine', doses: 1 },
+  { need: 3.1, base: 3, wear: 9.5, sick: .155, cure: .54, limit: 158, medName: 'medicine', doses: 1, snow: 'Snow in the Sierra' },
+  { need: 3.6, base: 4, wear: 14, sick: .265, cure: .5, limit: 66, medName: 'medicine', doses: 1, snow: 'Snow in the Sierra' },
+  { need: 4, base: 4, wear: 11, sick: .31, cure: .62, limit: 0, medName: 'medicine', doses: 1 },
 ];
 {
   const set = (e, st, cap, days) => { Object.assign(ERAS[e].start, st); ERAS[e].cap = cap; if (days) ERAS[e].days = days; };
