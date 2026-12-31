@@ -74,8 +74,9 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .meter.hp i{background:#ff7a6b}.meter[hidden]{display:none}
 .foot .acts{display:block}.foot .acts button:not([data-a=jump]):not([data-a=whip]){display:none}.acts [data-a=whip]{right:92px;bottom:0;display:none}.tch .foot .acts [data-a=whip]{display:block;width:74px;height:74px}.tch .pv:not(.foot).danger .acts [data-a=whip]{display:block;right:150px;bottom:62px}.danger .acts [data-a=whip]{background:var(--gold);color:#2b1c00;border-color:#fff}
 .mouse .pv .acts [data-a=jump],.pv[data-src=pad] .acts [data-a=jump],.mouse .pv .acts [data-a=whip],.pv[data-src=pad] .acts [data-a=whip]{display:none}.mouse .pv.danger .acts [data-a=whip],.pv[data-src=pad].danger .acts [data-a=whip],.tch .pv[data-src=pad].danger .acts [data-a=whip]{display:block;width:auto;height:46px;border-radius:24px;padding:0 16px;white-space:nowrap;right:0;bottom:0}.mouse .pv:not(.foot).danger .acts [data-a=whip],.pv[data-src=pad]:not(.foot).danger .acts [data-a=whip],.tch .pv[data-src=pad]:not(.foot).danger .acts [data-a=whip]{bottom:54px}.acts [data-a=whip] kbd{margin-right:6px}
+#pbody ul.jb button.xn{grid-column:1/3;grid-row:auto;justify-self:start;margin-top:4px}#pbody ul.cp li{flex-wrap:wrap}#pbody ul.cp li small{color:var(--dim);font-size:13px}#pbody ul.cp li button{font-size:13px;padding:7px 11px;min-height:0}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./breeds.js":"./breeds.js?v=b13695b6","./care.js":"./care.js?v=d7cf0fa2","./data.js":"./data.js?v=e725d527","./herd.js":"./herd.js?v=c8380a1e","./home.js":"./home.js?v=683a3910","./horse.js":"./horse.js?v=0d6688d0","./life.js":"./life.js?v=5daf64c6","./places.js":"./places.js?v=5bd0f3ca","./rumble.js":"./rumble.js?v=028d3f22","./sound.js":"./sound.js?v=e970a71c","./towns.js":"./towns.js?v=4af9e1ca","./whip.js":"./whip.js?v=32ca557c","./wild.js":"./wild.js?v=1acdf1e1","./works.js":"./works.js?v=c8aa3e39","./world.js":"./world.js?v=5dc6b022"}}</script></head>
 <body><canvas id="c" aria-label="The island of Willowmere"></canvas>
 <div id="hud" hidden></div>
 <div id="say" role="status"></div><p id="goal" hidden></p>
@@ -87,6 +88,6 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script>
 if(!document.createElement('canvas').getContext('webgl2')){document.getElementById('ldt').textContent='This browser has 3D graphics turned off, so the game cannot start. Turn on graphics acceleration in the browser settings and restart it, or try Chrome, Edge or Safari on another device.';document.getElementById('load').parentElement.hidden=true;for(const i of[1,2])document.getElementById('go'+i).hidden=true}
 </script>
-<script type="module" src="game.js"></script><noscript><p style="padding:40px;color:#fff">Herd of Willowmere needs JavaScript to run.</p></noscript>
+<script type="module" src="game.js?v=8923a910"></script><noscript><p style="padding:40px;color:#fff">Herd of Willowmere needs JavaScript to run.</p></noscript>
 <script data-goatcounter="https://badrian404.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body></html>

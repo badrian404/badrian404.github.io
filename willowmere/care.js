@@ -15,8 +15,9 @@ export const lacks=o=>{const L=[];if((o.w??76)<28)L.push('w');if((o.f??82)<28)L.
 
 /* ---------------------------------------------------------------- saddles */
 export const SADDLES={
+ plain:{n:'Plain saddle',cost:25,at:'any',t:'Carries half as much again.',c:'#94683f',d:'#5f3f25',b:['#6b7f86','#e4d8bd','#4d5f66']},
  trail:{n:'Trail saddle',cost:40,at:'village',t:'Tires a tenth less.',c:'#7a4526',d:'#4e2a17',b:['#7d2f2a','#d9c39a','#2f4a55']},
- pack:{n:'Pack saddle',cost:80,at:'village',t:'Carries 2 more.',c:'#8a5a34',d:'#543318',b:['#55653a','#c9b98c','#55653a']},
+ pack:{n:'Pack saddle',cost:60,at:'village',t:'Carries twice as much.',c:'#8a5a34',d:'#543318',b:['#55653a','#c9b98c','#55653a']},
  mountain:{n:'Mountain saddle',cost:110,at:'village',t:'Quicker uphill and in snow.',c:'#5a3a28',d:'#36221a',b:['#ece4d2','#ece4d2','#ddd2bc']},
  racing:{n:'Racing saddle',cost:90,at:'town',t:'Runs a little faster.',c:'#2a2624',d:'#151313',b:['#f1efe8','#b3322c','#f1efe8']},
  parade:{n:'Parade saddle',cost:180,at:'town',t:'Deliveries pay a tenth more.',c:'#7c1f2b',d:'#4a1019',b:['#27325f','#d8ab45','#27325f'],g:'#d8ab45'},
