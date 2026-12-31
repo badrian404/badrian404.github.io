@@ -17,8 +17,8 @@ const PH={whip:30,drop:12,land:35,stomp:35,kick:35,rear:40,bite:[70,40,70],growl
 // how the ground answers a hoof: deep, fine, length
 const GR={grass:[1,.8,1],dirt:[1.05,1,1],stone:[.85,1.8,.7],gravel:[.9,1.5,.9],snow:[.7,.28,1.5],sand:[.75,.32,1.5],water:[.65,.95,1.7]};
 export class Rumble{
-  constructor(padOf,phoneOf){this.padOf=padOf;this.phoneOf=phoneOf;this.P=[[],[]];this.c=[[0,0],[0,0]];this.s=[{t:0,s:0,w:0,on:0},{t:0,s:0,w:0,on:0}];this.now=0;this.log=null}
-  add(i,s,w,ms,delay=0,shape='hit'){if(this.P[i].length<48)this.P[i].push({t0:this.now+delay/1000,d:ms/1000,s,w,shape})}
+  constructor(padOf,phoneOf,allOf){this.padOf=padOf;this.allOf=allOf||(i=>[padOf(i)]);this.got={};this.phoneOf=phoneOf;this.P=[[],[]];this.c=[[0,0],[0,0]];this.s=[{t:0,s:0,w:0,on:0},{t:0,s:0,w:0,on:0}];this.now=0;this.log=null}
+  add(i,s,w,ms,delay=0,shape='hit'){if(!(s>=0&&w>=0&&ms>0))return;if(this.P[i].length<48)this.P[i].push({t0:this.now+delay/1000,d:ms/1000,s,w,shape})}
   ev(i,k,g=1){const L=E[k];if(!L)return;this.log?.push([+this.now.toFixed(3),i,k]);for(const[s,w,d,at,sh]of L)this.add(i,s*g,w*g,d,at,sh);if(PH[k]&&opt.vib>0&&this.phoneOf(i))try{navigator.vibrate?.(PH[k])}catch{}}
   // one hoof of the horse you sit on. v: speed, f: size factor, front: a foreleg, second: the later one of the pair (it carries more)
   hoof(i,{v,f=1,kg=500,surf='grass',front,second,load=0}){const G=GR[surf]||GR.grass,u=v/f,run=clamp((u-5)/5.5,0,1),trot=clamp((u-1.9)/1.6,0,1),m=Math.pow(kg/500,.35)*(1+load*.15);let s=lerp(.05,.20,trot),w=lerp(.13,.17,trot),d=lerp(42,48,trot);if(u>5)s=lerp(.24,.58,run),w=lerp(.17,.28,run),d=lerp(50,64,run);const k=(front?1:.68)*(second?1.1:.86)*m;this.log?.push([+this.now.toFixed(3),i,'hoof',surf,+(s*k*G[0]).toFixed(2),front]);this.add(i,s*k*G[0],w*k*G[1],d*G[2])}
@@ -27,12 +27,14 @@ export class Rumble{
   level(i,s,w){this.c[i][0]=s;this.c[i][1]=w}
   mix(i){let a=1-this.c[i][0],b=1-this.c[i][1],n=0;const L=this.P[i];for(let j=L.length-1;j>=0;j--){const p=L[j],t=(this.now-p.t0)/p.d;if(t>=1){L.splice(j,1);continue}if(t<0)continue;n++;const e=p.shape=='swell'?sin(PI*t)**.8:p.shape=='buzz'?(1-t*t)*(.45+.55*((this.now*31|0)%2))*(.8+.2*random()):(t<.45?1:(1-(t-.45)/.55)**1.5);a*=1-clamp(p.s*e,0,1);b*=1-clamp(p.w*e,0,1)}return[1-a,1-b]}
   // Controllers on Bluetooth choke on constant updates, so each beat is sent once with its own length, and long effects are only refreshed when they change.
-  tick(dt){this.now+=dt;for(const i of[0,1]){const q=this.s[i],V=opt.vib/80;let[s,w]=this.mix(i);s=min(1,s*V);w=min(1,w*V);if(s<.015)s=0;if(w<.015)w=0;q.t-=dt;const g=this.padOf(i);if(!g){q.until=0;continue}const left=(q.until||0)-this.now,live=left>0;if(!s&&!w){if(live&&left>.12&&q.t<=0){q.t=.05;q.until=0;q.s=q.w=0;send(g,0,0,20)}if(!live)q.s=q.w=0;continue}
-      const rise=max(s-(live?q.s:0),w-(live?q.w:0))>.06,change=max(abs(s-q.s),abs(w-q.w))>.14;if((rise&&q.t<=0)||(q.t<=-.06&&(left<.03||change))){let d=.06;for(const p of this.P[i]){const t=this.now-p.t0;if(t>=0)d=max(d,min(p.shape=='hit'?p.d-t:.22,.32))}if(this.c[i][0]||this.c[i][1])d=max(d,.2);q.t=.04;q.s=s;q.w=w;q.until=this.now+d;this.sent=(this.sent||0)+1;send(g,s,w,Math.round(d*1000))}}}
+  tick(dt){this.now+=dt;for(const i of[0,1]){const q=this.s[i],V=opt.vib/80;let[s,w]=this.mix(i);s=min(1,s*V);w=min(1,w*V);if(s<.015)s=0;if(w<.015)w=0;q.t-=dt;const g=this.padOf(i);if(!g){q.until=0;continue}const left=(q.until||0)-this.now,live=left>0;if(!s&&!w){if(live&&left>.12&&q.t<=0){q.t=.05;q.until=0;q.s=q.w=0;this.out(i,0,0,20)}if(!live)q.s=q.w=0;continue}
+      const rise=max(s-(live?q.s:0),w-(live?q.w:0))>.06,change=max(abs(s-q.s),abs(w-q.w))>.14;if((rise&&q.t<=0)||(q.t<=-.06&&(left<.03||change))){let d=.06;for(const p of this.P[i]){const t=this.now-p.t0;if(t>=0)d=max(d,min(p.shape=='hit'?p.d-t:.22,.32))}if(this.c[i][0]||this.c[i][1])d=max(d,.2);q.t=.04;q.s=s;q.w=w;q.until=this.now+d;this.sent=(this.sent||0)+1;this.out(i,s,w,Math.round(d*1000))}}}
+  // to every shape the controller takes: when Steam or DS4Windows makes a copy, only one of the two may have working motors
+  out(i,s,w,ms){for(const g of this.allOf(i))if(g)send(g,s,w,ms,this.got)}
   quiet(){this.P=[[],[]];this.c=[[0,0],[0,0]]}}
 // motors do not turn below a small push, so lift the quiet end
 const lift=x=>x?.05+.95*x:0;
-function send(g,s,w,ms){const a=g.vibrationActuator;if(a?.playEffect){try{a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:min(1,lift(s)),weakMagnitude:min(1,lift(w))})?.catch?.(()=>{})}catch{}}else{const h=g.hapticActuators?.[0];h?.pulse?.(lift(max(s,w*.7)),ms)?.catch?.(()=>{})}}
+function send(g,s,w,ms,got={}){const ok=r=>{got[g.index]=r||'complete'},no=e=>{got[g.index]='error '+(e?.name||e)};const a=g.vibrationActuator;if(a?.playEffect){try{a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:min(1,lift(s)),weakMagnitude:min(1,lift(w))})?.then?.(ok,no)}catch(e){no(e)}}else{const h=g.hapticActuators?.[0];h?.pulse?.(lift(max(s,w*.7)),ms)?.then?.(ok,no)}}
 export const canRumble=g=>!!(g?.vibrationActuator?.playEffect||g?.hapticActuators?.[0]?.pulse);
 /* ---- names on the buttons */
 const auto=g=>{const s=g?.id||'';return/\b0?54c\b|sony|dualsense|dualshock|playstation|ps[345] |^wireless controller/i.test(s)?(/\b0?ce6\b|\b0?df2\b|dualsense|ps5/i.test(s)?'ps5':'ps'):/\b0?57e\b|nintendo|joy-?con|switch|^pro controller/i.test(s)?'nin':'xb'};
@@ -49,7 +51,8 @@ function sort(g){if(g.mapping=='standard'||!/^ps/.test(auto(g))||g.buttons.lengt
   for(const q of[u,d,l,r])R.push(q?on:off);R.push(b(lin?10:12),lin?off:b(13));return{index:g.index,id:g.id,connected:g.connected,mapping:'sorted',axes:lin?[A[0],A[1],A[3],A[4]]:[A[0],A[1],A[2],A[5]??A[3]],buttons:R,vibrationActuator:g.vibrationActuator,hapticActuators:g.hapticActuators}}
 /* ---- one controller that the computer shows twice, once as itself and once as an Xbox copy */
 const last={},same={};export const twins=new Set();
-export const padList=()=>{const L=[...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected&&g.axes.length>=2).map(sort);for(const i of twins)if(!L.some(g=>g.index===i)||L.length<2)twins.delete(i);return L.filter(g=>!twins.has(g.index))};
+export const allPads=()=>[...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected);
+export const padList=()=>{const L=allPads().filter(g=>g.axes.length>=2).map(sort);for(const i of twins)if(!L.some(g=>g.index===i)||L.length<2)twins.delete(i);return L.filter(g=>!twins.has(g.index))};
 // true when another controller pressed the same button at the same moment
 export function echo(g,i,now,G){const o=last[i];if(o&&o.p!==g.index&&now-o.t<.09){const h=G.find(q=>q.index===o.p);if(h&&(auto(h)=='xb')!=(auto(g)=='xb')){const k=[g.index,h.index].sort().join();if((same[k]=(same[k]||0)+1)>=4){same[k]=0;twins.add(auto(g)=='xb'?g.index:h.index)}return true}return false}last[i]={p:g.index,t:now};return false}
 export const solo=()=>{for(const k in same)same[k]=0};
