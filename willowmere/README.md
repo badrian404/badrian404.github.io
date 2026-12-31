@@ -20,3 +20,5 @@ No build step. `game.js` has the rules and the loop, `world.js` the island, `tow
 ## Credits
 
 Uses three.js (MIT, licence in `vendor/`). The riders are built on the MakeHuman base mesh (CC0). Horses, wild animals, buildings and music were made for this game. Sound recordings are CC0; the people who recorded them are named in `a/credits.txt`.
+
+Every load you carry also improves the road it travels: dirt track, gravel, cobbles with wooden bridges, then lamplit stone roads with stone bridges. On foot you can jump and crack a whip that scares off wild animals.
