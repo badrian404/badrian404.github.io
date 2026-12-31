@@ -152,3 +152,14 @@ const RIDES = [null, null, [
   ['A young man in a sports car, filming you with his phone before he says hello.', '"This is great content. Sure, I\'ll take you. Can you do the walk-up again?"', [5, 4, 1, 1]],
 ]];
 const RIDE_NOTE = [0, 0, 'The word "hitchhiking" is only recorded from the 1920s, but travelers in trouble had always asked passing wagons for a lift. The drivers here are invented.', 'Hitchhiking had become rare by 2020, and the virus made sharing a car a risk of its own. The drivers here are invented.'];
+// 1849: asking another family for room when the wagon breaks. What you see, what they answer,
+// their name, and how likely they are to be [kind, hard masters, deserters, already sick].
+const TRAINS = [
+  ['A big, noisy family with three wagons, patched all over. A grandmother is handing out biscuits to children who are clearly not all hers.', '"Room? No. But we said that to the last ones too, and there they are, in the second wagon."', 'the Abernathys', [9, 1, 0, 0]],
+  ['Two brothers with fine oxen and a nearly empty wagon. They look at your food barrel before they look at you.', '"Put your food in with ours. All of it. It is simpler that way."', 'the Pruitt brothers', [1, 2, 7, 0]],
+  ['A tall man with a very straight wagon and very quiet children. Everything he owns is labeled.', '"You rise at four. You work for your place. I do not carry passengers, I carry hands."', 'the Stroud family', [2, 8, 0, 0]],
+  ['A young couple, waving at you from a long way off. Their blankets are drying on every bush, though it has not rained.', '"Oh, just a bad stomach. It has been going around our camp. We would be so glad of company."', 'the Lowells', [2, 0, 0, 9]],
+  ['A widow driving her own team, with two half-grown sons and a rifle across her knees.', '"I could use grown hands at the rivers. I will be straight with you if you are straight with me."', 'the widow Marsh', [8, 2, 0, 0]],
+  ['A cheerful man traveling alone, with four oxen and five brands on them.', '"Partners! Best way to travel. I had some last month. They, ah, went another way."', 'Mr. Tully', [2, 1, 7, 0]],
+];
+const TRAIN_NOTE = 'Families who lost a wagon or a team did join others, often in exchange for work, food or money. Partnerships on the trail also broke up often, sometimes with a wagon sawed in half. The families here are invented.';
