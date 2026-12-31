@@ -48,4 +48,3 @@ export function roster(){const A=[];for(const h of HORSES){const age=parseInt(h.
   return A}
 // how easily two horses get along: close natures do, and a little luck
 export const suits=(a,b)=>{const d=Math.abs(a.spirit-b.spirit),k=[a.id,b.id].sort().join();return Math.max(.45,1.35-d*.13+(h32(k)-.5)*.5)};
-export const STORY_HELP={thoroughbred:'Clear the machines from Long Strand first.',arabian:'Clear the Glass Dunes first.'};

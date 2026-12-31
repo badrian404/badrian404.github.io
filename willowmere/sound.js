@@ -46,6 +46,9 @@ export function beast(n,k,o={}){if(!sound.on)return;const g=o.g??1,big={Wolf:.62
 
 /* ---- little cues */
 let duckT=0;export function cue(k){if(!ac)return;const t=ac.currentTime;if(k=='done'||k=='friend'||k=='grow'){const b=buf['s_'+k];if(!b||!cfg.m&&!cfg.s)return;const s=ac.createBufferSource(),g=G(.8*max(mv(),sv()*.6));s.buffer=b;s.connect(g).connect(mast);s.start(t+.05);duckT=t+b.duration-.9;return}if(!sound.on)return;
+  if(k=='chink'){const b=1650+random()*260;for(const[m,v,d]of[[1,.16,.34],[1.63,.11,.22],[2.71,.07,.14],[4.2,.05,.07]]){const o=ac.createOscillator(),g=G(0);o.frequency.value=b*m;env(g.gain,t,[[0,0],[.0015,v],[d*.3,v*.3],[d,0]]);o.connect(g);g.connect(fx);const e=G(.35);g.connect(e).connect(hall);o.start(t);o.stop(t+d+.02)}hiss('highpass',2600,.6,.34,.045);thump(170,70,.42,.10);clip('f_gravel',.45,.8,0,0,.03);return}
+  if(k=='done2'){thump(120,46,.6,.2);for(let i=0;i<4;i++)clip('f_gravel',.5-.08*i,.62+random()*.2,random()*.6-.3,0,i*.07);return}
+  if(k=='door'){clip('creak',.4,.9);clip('wood',.5,.6,0,0,.25);return}
   if(k=='tap')clip('wood',.22,1.5);if(k=='load'){clip('wood',.6,.62);clip('f_gravel',.35,.7,0,.4,.05);clip('wood',.42,.72,0,0,.24)}if(k=='pick'){clip('f_grass',.5,1.15);clip('f_grass',.35,1.3,0,0,.13)}
   if(k=='coins')for(let i=0;i<6;i++){const a=t+.15+i*.06+random()*.03,f=3100+random()*1900;for(const[m,v]of[[1,.05],[1.51,.03],[2.32,.018]]){const o=ac.createOscillator(),g=G(0);o.frequency.value=f*m;env(g.gain,a,[[0,0],[.002,v],[.05,v*.35],[.24,0]]);o.connect(g).connect(fx);o.start(a);o.stop(a+.26)}}}
 
