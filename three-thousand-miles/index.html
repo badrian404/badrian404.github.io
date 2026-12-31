@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Three Thousand Miles</title>
+<meta name="description" content="Three Thousand Miles is an original history travel game. Cross North America with a family in 1000 BC, 1849, 1909 and 2020, and see how travel, danger and value changed.">
+<meta name="theme-color" content="#40271b"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Alegreya+Sans:wght@400;500;800&family=Old+Standard+TT:wght@400;700&family=Libre+Franklin:wght@400;600;800&family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{--p:#40271b;--ink:#fbe9cb;--soft:#d9b98d;--btn:#5b3927;--btn2:#74492f;--acc:#f0a24b;--accink:#2c170c;--r:14px;--bf:'Alegreya Sans',sans-serif;--hf:'Abril Fatface',Georgia,serif}
+body[data-era=w]{--p:#f3e4c1;--ink:#352114;--soft:#7a5a3d;--btn:#e4cd9c;--btn2:#d8bb80;--acc:#a33b2a;--accink:#fff4dd;--r:3px;--bf:'Old Standard TT',Georgia,serif;--hf:'Old Standard TT',Georgia,serif}
+body[data-era=c]{--p:#174d3d;--ink:#fbf3df;--soft:#b9d3bd;--btn:#226450;--btn2:#2d7a62;--acc:#efc261;--accink:#2b2109;--r:8px;--bf:'Libre Franklin',sans-serif;--hf:'Abril Fatface',Georgia,serif}
+body[data-era=p]{--p:#ffffff;--ink:#151a24;--soft:#5b6474;--btn:#eef1f6;--btn2:#dfe5ef;--acc:#1767e0;--accink:#fff;--r:20px;--bf:'Figtree',system-ui,sans-serif;--hf:'Figtree',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0;overflow:hidden;background:#2a1a20}
+body{font:17px/1.42 var(--bf);color:var(--ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+h1,h2{font-family:var(--hf);font-weight:400;margin:0;line-height:1.08}h2{font-size:27px;margin-bottom:6px}body[data-era=w] h2{font-weight:700}body[data-era=p] h2{font-weight:800;letter-spacing:-.02em}
+p{margin:0 0 10px}button{font:inherit;color:inherit;cursor:pointer;border:0}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:64%;overflow-y:auto;overscroll-behavior:contain;background:var(--p);padding:18px max(18px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));border-radius:var(--r) var(--r) 0 0;box-shadow:0 -6px 30px #0005}
+#panel[hidden]{display:none}#panel.tall{max-height:82%}
+.ch{display:grid;gap:8px;margin-top:12px}.ch button,.row button{background:var(--btn);min-height:48px;padding:10px 14px;text-align:left;border-radius:calc(var(--r)*.7);line-height:1.25;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ch button:hover:not(:disabled){background:var(--btn2)}button:disabled{opacity:.48;cursor:default}small{color:var(--soft);font-size:14px;line-height:1.3}.ch small{display:block}.ch button>i{font-style:normal;font-size:14px;color:var(--soft);flex:none;max-width:40%;text-align:right}
+.ch button.go,.go{background:var(--acc)!important;color:var(--accink);font-weight:700;justify-content:center;text-align:center}.go i,.go small{color:inherit!important}
+button:focus-visible,.fx,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.go.fx,.go:focus-visible{outline-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips span{padding:3px 10px;border-radius:99px;font-size:14.5px;background:var(--btn)}.chips .up{box-shadow:inset 0 0 0 1.5px #4fa36c}.chips .dn{box-shadow:inset 0 0 0 1.5px #d6574a}
+.truth{background:var(--btn);border-radius:calc(var(--r)*.7);padding:10px 14px;margin-top:10px;font-size:16px}.truth b{color:var(--acc)}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:grid;gap:6px;pointer-events:none;max-width:760px}
+#hud[hidden]{display:none}.bar{background:var(--p);border-radius:calc(var(--r)*.7);padding:7px 12px;box-shadow:0 2px 10px #0003;pointer-events:auto}
+.top{display:flex;align-items:center;gap:10px;font-size:15px}.top b{white-space:nowrap}.top span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top button{background:var(--btn);min-height:36px;padding:4px 12px;border-radius:99px;font-size:14px}
+.mt{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;font-size:13px;line-height:1.2;align-items:end}.mt u{text-decoration:none;display:block;height:7px;border-radius:9px;background:#8885;margin-top:3px;overflow:hidden}.mt u i{display:block;height:100%;background:#58a56f;border-radius:9px;transition:width .6s}.mt .lo i{background:#dd5143}.mt strong{font-size:16px}
+.way{display:flex;align-items:center;margin-top:6px;height:16px}.way i{width:11px;height:11px;border-radius:50%;background:var(--soft);opacity:.45;flex:none}.way i.on{background:var(--acc);opacity:1}.way i.now{width:16px;height:16px;box-shadow:0 0 0 3px var(--btn)}.way s{flex:1;height:0;border-top:2px dashed var(--soft);opacity:.55}.way s.on{border-top:3px solid var(--acc);opacity:1}
+body[data-era=bc] .way s:not(.on),body[data-era=bc] .way i:not(.on){visibility:hidden}
+.cards{display:grid;gap:9px;margin-top:12px}.cards button{display:grid;grid-template-columns:86px 1fr;gap:14px;align-items:center;text-align:left;border-radius:12px;padding:12px 14px;min-height:74px;color:#fff6e6;background:var(--c)}.cards b{font:400 23px/1 'Abril Fatface',serif}.cards small{color:#fff6e6;opacity:.95}
+.ppl{display:grid;gap:2px;margin:8px 0}.ppl div{display:flex;gap:8px;align-items:baseline;font-size:16px}.ppl u{text-decoration:none;margin-left:auto;font-size:14px;color:var(--soft);white-space:nowrap}
+.pack{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}.pack button{background:var(--btn);border-radius:calc(var(--r)*.6);padding:9px 11px;text-align:left;min-height:48px;line-height:1.2}.pack button[aria-pressed=true]{background:var(--acc);color:var(--accink)}.pack [aria-pressed=true] small{color:inherit}.pack em{font-style:normal;float:right;font-weight:700}.pack small{display:block;margin-top:2px}
+.load{height:12px;border-radius:9px;background:#8885;overflow:hidden}.load i{display:block;height:100%;background:var(--acc);transition:width .2s}
+.step{display:grid;grid-template-columns:1fr 46px 34px 46px;align-items:center;gap:6px;margin-top:7px}.step button{height:46px;background:var(--btn);border-radius:10px;font-size:24px;text-align:center;padding:0}.step b{text-align:center;font-size:20px}
+.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1;justify-content:center;text-align:center}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;touch-action:none}input::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:var(--soft)}input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-13px;border-radius:50%;background:var(--acc);border:4px solid var(--p);box-shadow:0 0 0 2px var(--acc)}input::-moz-range-track{height:8px;border-radius:9px;background:var(--soft)}input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--acc);border:4px solid var(--p)}
+.yrs{display:flex;justify-content:space-between;font-size:15px}.yrs b{color:var(--acc)}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:calc(6vh + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom));color:#fff8e8;--acc:#ffd36b;--accink:#3a1a18}
+#title[hidden]{display:none}#title h1{font-size:clamp(46px,13vw,104px);line-height:.94;text-shadow:0 3px 0 #0004,0 0 26px #0005;max-width:9ch}#title p{font:500 19px/1.35 'Alegreya Sans',sans-serif;max-width:32ch;margin-top:12px;text-shadow:0 1px 6px #0009}
+#title .ch{pointer-events:auto;max-width:420px;width:100%;--btn:#3a1f2ceb;--btn2:#5a3040;font-family:'Alegreya Sans',sans-serif}#title .ch button{border-radius:12px;justify-content:center;font-size:18px}
+.cmp{margin-top:14px;padding-top:10px;border-top:1px solid #8886}.cmp h3{margin:0;font:400 21px/1.2 var(--hf)}.cmp dl{display:grid;grid-template-columns:104px 1fr;gap:3px 10px;margin:6px 0;font-size:16px}.cmp dt{color:var(--soft)}.cmp dd{margin:0}.cmp .load{margin:6px 0}
+@media (min-width:760px) and (orientation:landscape){#panel{left:auto;right:22px;bottom:22px;width:430px;max-height:calc(100% - 44px);border-radius:var(--r)}#panel.tall{max-height:calc(100% - 44px);width:500px}#hud{right:490px;left:22px;top:22px}#hud.full{right:22px}#title{padding:7vh 6vw}#title h1{max-width:none;font-size:clamp(50px,8vw,104px)}#title p{max-width:none}}
+@media (max-height:480px) and (orientation:landscape){#panel{max-height:92%;width:52%;left:auto;right:8px;bottom:8px;border-radius:var(--r)}#hud{right:54%}.mt{gap:6px;font-size:12px}#title h1{font-size:50px;max-width:none}#title{padding:16px 24px}#title .ch{grid-template-columns:1fr 1fr;max-width:none}}
+</style></head><body>
+<canvas id="cv" aria-label="Painted view of the journey"></canvas>
+<div id="title"><div><h1>Three Thousand Miles</h1><p>One continent. The same five places. Four journeys, three thousand years apart.</p></div><div class="ch" id="tb"></div></div>
+<div id="hud" hidden></div><section id="panel" hidden aria-live="polite"></section>
+<script src="data.js"></script><script src="art.js"></script><script src="game.js"></script>
+<script data-goatcounter="https://badrian404.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body></html>
