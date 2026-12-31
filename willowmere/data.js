@@ -19,7 +19,7 @@ export const CHARMS={
  home:{id:'ribbon',n:'Friendship ribbon',c:'#ff8fb0',t:'Friendships with this horse grow twice as fast.'},
  peaks:{id:'feather',n:'Cloud wings',c:'#d9ecff',t:'Wings of light open when this horse jumps. It flies three times as far.'},
  pines:{id:'lantern',n:'Firefly lantern',c:'#d6ff6a',t:'Lights the night and shows food and horses nearby on the map.'},
- lakes:{id:'silver',n:'Moonsilver shoes',c:'#9fd0ff',t:'Gallop on water. Hooves leave glowing rings.'},
+ lakes:{id:'silver',n:'Moonsilver shoes',c:'#9fd0ff',t:'Gallop on water. Hooves leave glowing rings. Slow down to wade in and drink.'},
  moor:{id:'bell',n:'Pixie bell',c:'#e6a8ff',t:'Shy horses are not afraid of whoever wears it.'},
  strand:{id:'pearl',n:'Pearl halter',c:'#fff3e2',t:'The whole herd gets its strength back in water.'},
  canyon:{id:'ember',n:'Ember mane',c:'#ff7a2a',t:'Mane and tail burn like coals.'},
