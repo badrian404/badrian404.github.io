@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Three Thousand Miles</title>
-<meta name="description" content="Three Thousand Miles is an original history travel game. Cross North America with a family in 1000 BC, 1849, 1909 and 2020, and see how travel, danger and value changed.">
+<meta name="description" content="Three Thousand Miles is an original history travel game. Try to keep a family alive across North America in 1000 BC, 1849, 1909 and 2020, and see how travel, danger and value changed.">
 <meta name="theme-color" content="#40271b"><link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Alegreya+Sans:wght@400;500;800&family=Old+Standard+TT:wght@400;700&family=Libre+Franklin:wght@400;600;800&family=Figtree:wght@400;600;800&display=swap">
@@ -29,6 +29,9 @@ button:focus-visible,.fx,input:focus-visible{outline:3px solid var(--acc);outlin
 .top{display:flex;align-items:center;gap:10px;font-size:15px}.top b{white-space:nowrap}.top span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top button{background:var(--btn);min-height:36px;padding:4px 12px;border-radius:99px;font-size:14px}
 .mt{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;font-size:13px;line-height:1.2;align-items:end}.mt u{text-decoration:none;display:block;height:7px;border-radius:9px;background:#8885;margin-top:3px;overflow:hidden}.mt u i{display:block;height:100%;background:#58a56f;border-radius:9px;transition:width .6s}.mt .lo i{background:#dd5143}.mt strong{font-size:16px}
+.st{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px}.no{color:#e0483a;font-weight:700}body[data-era=bc] .no,body[data-era=c] .no{color:#ffb09f}
+#panel.camp{max-height:calc(100% - 172px - env(safe-area-inset-top))}
+.pt{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:center;background:var(--btn);border-radius:calc(var(--r)*.6);padding:7px 7px 7px 12px;margin-top:7px;line-height:1.2}.pt small{display:block}.pt button{min-height:44px;padding:6px 10px;border-radius:calc(var(--r)*.5);background:var(--acc);color:var(--accink);font-size:14.5px;font-weight:700}.hrs{margin:12px 0 0;font-weight:700}
 .way{display:flex;align-items:center;margin-top:6px;height:16px}.way i{width:11px;height:11px;border-radius:50%;background:var(--soft);opacity:.45;flex:none}.way i.on{background:var(--acc);opacity:1}.way i.now{width:16px;height:16px;box-shadow:0 0 0 3px var(--btn)}.way s{flex:1;height:0;border-top:2px dashed var(--soft);opacity:.55}.way s.on{border-top:3px solid var(--acc);opacity:1}
 body[data-era=bc] .way s:not(.on),body[data-era=bc] .way i:not(.on){visibility:hidden}
 .cards{display:grid;gap:9px;margin-top:12px}.cards button{display:grid;grid-template-columns:86px 1fr;gap:14px;align-items:center;text-align:left;border-radius:12px;padding:12px 14px;min-height:74px;color:#fff6e6;background:var(--c)}.cards b{font:400 23px/1 'Abril Fatface',serif}.cards small{color:#fff6e6;opacity:.95}
@@ -43,12 +46,13 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px
 #title[hidden]{display:none}#title h1{font-size:clamp(46px,13vw,104px);line-height:.94;text-shadow:0 3px 0 #0004,0 0 26px #0005;max-width:9ch}#title p{font:500 19px/1.35 'Alegreya Sans',sans-serif;max-width:32ch;margin-top:12px;text-shadow:0 1px 6px #0009}
 #title .ch{pointer-events:auto;max-width:420px;width:100%;--btn:#3a1f2ceb;--btn2:#5a3040;font-family:'Alegreya Sans',sans-serif}#title .ch button{border-radius:12px;justify-content:center;font-size:18px}
 .cmp{margin-top:14px;padding-top:10px;border-top:1px solid #8886}.cmp h3{margin:0;font:400 21px/1.2 var(--hf)}.cmp dl{display:grid;grid-template-columns:104px 1fr;gap:3px 10px;margin:6px 0;font-size:16px}.cmp dt{color:var(--soft)}.cmp dd{margin:0}.cmp .load{margin:6px 0}
-@media (min-width:760px) and (orientation:landscape){#panel{left:auto;right:22px;bottom:22px;width:430px;max-height:calc(100% - 44px);border-radius:var(--r)}#panel.tall{max-height:calc(100% - 44px);width:500px}#hud{right:490px;left:22px;top:22px}#hud.full{right:22px}#title{padding:7vh 6vw}#title h1{max-width:none;font-size:clamp(50px,8vw,104px)}#title p{max-width:none}}
+@media (orientation:landscape){#panel.camp{max-height:calc(100% - 44px)!important}}
+@media (min-width:760px) and (orientation:landscape){#panel{left:auto;right:22px;bottom:22px;width:430px;max-height:calc(100% - 44px);border-radius:var(--r)}#panel.tall{max-height:calc(100% - 44px);width:500px}#hud{right:544px;left:22px;top:22px}#hud.full{right:22px}#title{padding:7vh 6vw}#title h1{max-width:none;font-size:clamp(50px,8vw,104px)}#title p{max-width:none}}
 @media (max-height:480px) and (orientation:landscape){#panel{max-height:92%;width:52%;left:auto;right:8px;bottom:8px;border-radius:var(--r)}#hud{right:54%}.mt{gap:6px;font-size:12px}#title h1{font-size:50px;max-width:none}#title{padding:16px 24px}#title .ch{grid-template-columns:1fr 1fr;max-width:none}}
 </style></head><body>
 <canvas id="cv" aria-label="Painted view of the journey"></canvas>
 <div id="title"><div><h1>Three Thousand Miles</h1><p>One continent. The same five places. Four journeys, three thousand years apart.</p></div><div class="ch" id="tb"></div></div>
 <div id="hud" hidden></div><section id="panel" hidden aria-live="polite"></section>
-<script src="data.js"></script><script src="art.js"></script><script src="game.js"></script>
+<script src="data.js"></script><script src="hard.js"></script><script src="art.js"></script><script src="game.js"></script>
 <script data-goatcounter="https://badrian404.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body></html>

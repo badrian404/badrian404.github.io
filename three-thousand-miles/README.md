@@ -2,7 +2,7 @@
 
 An original history travel game: https://badrian404.github.io/three-thousand-miles/
 
-Cross North America with a family in 1000 BC, 1849, 1909 and 2020, through the same five places. Each era has three families, one bag to pack, choices, short hunting, steering and repair games, and a time slider that shows how each place changed.
+Cross North America with a family in 1000 BC, 1849, 1909 and 2020, through the same five places. It is a survival game: medicine is scarce, people fall ill and can die, and food, money and repairs have to be earned at camp in short skill games. Each era has three families, one bag to pack, hard choices that can come back later, and a time slider that shows how each place changed. **Gentle mode**, on the era screen, lowers illness and hunger for younger players.
 
 ## Playing
 
@@ -18,6 +18,6 @@ Every event has a "Did this really happen?" button: documented, typical of the t
 
 ## Changing the game
 
-No build step. `data.js` has the eras, families, items and events, `art.js` draws all scenery and people, and `game.js` has the rules, screens, mini-games, controls and music. To run locally, serve the folder, for example with `python3 -m http.server`.
+No build step. `data.js` has the eras, families, items and events, `hard.js` has the survival rules, prices, illnesses, hard choices and camp work, `art.js` draws all scenery and people, and `game.js` has the rules, screens, mini-games, controls and music. To run locally, serve the folder, for example with `python3 -m http.server`.
 
 All artwork and music are made by the code.
