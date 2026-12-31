@@ -29,7 +29,7 @@ export class Whip{
     const mix=(A,B,k)=>{const L=[h,D,F,el];for(let i=0;i<4;i++)L[i].set(lerp(A[i][0],B[i][0],k),lerp(A[i][1],B[i][1],k),lerp(A[i][2],B[i][2],k))};const m=WIND+(CRACK-WIND)*.45;if(t<WIND)mix(rest,wind,sm(0,WIND*.95,t));else if(t<m)mix(wind,over,((t-WIND)/(m-WIND))**1.6);else if(t<CRACK)mix(over,hit,1-(1-(t-m)/(CRACK-m))**1.6);else if(t<CRACK+.22)mix(hit,foll,sm(CRACK,CRACK+.22,t));else mix(foll,rest,sm(CRACK+.22,CRACK+.62,t));
     // the whole trunk goes into it
     const tw=t<WIND?-.42*sm(0,WIND,t):t<CRACK?lerp(-.42,.40,sm(WIND,CRACK,t)):.40*(1-sm(CRACK+.05,CRACK+.5,t)),ln=t<WIND?.10*sm(0,WIND,t):t<CRACK?lerp(.10,-.20,sm(WIND,CRACK,t)):-.20*(1-sm(CRACK+.05,CRACK+.5,t));P.b.chest.rotation.y+=tw*.7+a*.35;P.b.spine.rotation.y+=tw*.3+a*.25;P.b.spine.rotation.z+=ln;P.b.neck.rotation.y-=tw*.5;P.b.head.rotation.y-=tw*.4-a*.3;
-    if(!R){const l=sm(0,WIND,t)*(1-sm(CRACK,CRACK+.45,t));P.b.uarmL.rotation.z+=l*lerp(.9,.05,sm(WIND,CRACK,t));P.b.uarmL.rotation.x-=l*lerp(.35,.75,sm(WIND,CRACK,t));P.b.farmL.rotation.z+=l*.4}
+    if(!R){const l=sm(0,WIND,t)*(1-sm(CRACK,CRACK+.45,t));P.b.uarmL.rotation.z+=l*lerp(.30,-.12,sm(WIND,CRACK,t));P.b.uarmL.rotation.x+=l*lerp(.45,.40,sm(WIND,CRACK,t));P.b.farmL.rotation.z+=l*.22}
     if(a){const c=cos(a),s=sin(a),ro=(v,ox=0,oz=0)=>{const x=v.x-ox,z=v.z-oz;v.x=ox+x*c+z*s;v.z=oz-x*s+z*c};ro(h,0,.14);ro(D);ro(F);ro(el)}
     D.normalize();F.addScaledVector(D,-F.dot(D)).normalize();this.f.crossVectors(D,F).multiplyScalar(this.sg);const w=sm(0,1,this.w);P.reach('R',h,w,el,P.face_('R',F,this.f));P.hand(1,lerp(.4,.98,w),lerp(.4,.95,w),dt);return ev}
   // the thong. psi: where the body faces, floor(x,z): height of the ground
