@@ -53,6 +53,9 @@ export class Attire{
         if(!side||u>.5){x-=wind*u*u*(ride?1.2:1);z+=.018*u*u*min(1,sp)*sin(t*6+a*2+u*4)}
         // narrow at the waist, over the hips, then free
         const rx=.128*kz,rz=.158*kz,wx=W.x+dx*rx,wz=W.z+dz*rz;x=lerp(wx,x,hip);z=lerp(wz,z,hip);y=lerp(W.y,y+.03*(1-u),hip);
+        // in the saddle the cloth lies on the legs, never inside them
+        if(ride&&hip>.3)for(let pass=0;pass<2;pass++)for(let q=0;q<4;q++){const a=q<2?T.h[q]:T.k[q-2],b=q<2?T.k[q]:T.a[q-2],R=(q<2?.112:.088)*kz,ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,s=clamp(((x-a.x)*ux+(y-a.y)*uy+(z-a.z)*uz)/(ux*ux+uy*uy+uz*uz),0,1),ex=x-a.x-ux*s,ey=y-a.y-uy*s,ez=z-a.z-uz*s,l=hypot(ex,ey,ez);if(l<R&&l>1e-4){const m=R/l;x+=ex*(m-1);y+=ey*(m-1);z+=ez*(m-1)}}
+        if(side)z=min(z,lerp(.20,-.13,sm(.05,.5,u))*kz);
         if(!ride)y=max(y,.012);pos[n++]=x;pos[n++]=y;pos[n++]=z}}
     this.g.attributes.position.needsUpdate=true;this.g.computeVertexNormals();if(!S.open)this.seam()}
   seam(){const N=this.g.attributes.normal,{nu,nv}=this;for(let i=0;i<=nv;i++){const a=i*(nu+1),b=a+nu,x=N.getX(a)+N.getX(b),y=N.getY(a)+N.getY(b),z=N.getZ(a)+N.getZ(b),l=hypot(x,y,z)||1;N.setXYZ(a,x/l,y/l,z/l);N.setXYZ(b,x/l,y/l,z/l)}}
