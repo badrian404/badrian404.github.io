@@ -11,7 +11,7 @@ const scene=new THREE.Scene();let view,fauna,bits,homeObj,DAY=.34,T=0,paused=tru
 const CAST=roster(),BY=Object.fromEntries(CAST.map(c=>[c.id,c]));
 const fresh=()=>({v:1,own:{mustang:{e:100,ch:null,s:'trail'}},sad:{trail:1},scared:0,band:['mustang'],F:{},inv:{apple:3,carrot:2},parts:0,stage:0,camps:REGIONS.map(()=>0),charms:{},shr:[],days:1,two:0,mount:['mustang',null],met:{},trust:{},clears:0,tut:0,jobs:[],jn:{},town:SITES.map(()=>0),done:0,
   look:[{kind:'girl',name:'Maya',skin:0,hair:2,shirt:0,vest:0,trousers:0,boots:0,hat:1},{kind:'boy',name:'Tomek',skin:1,hair:0,shirt:2,vest:1,trousers:1,boots:1,hat:3}],vol:0});
-const VER='31 December, 10';let S;try{S=JSON.parse(localStorage.getItem('willowmere')||'null')}catch{}if(!S||S.v!=1)S=fresh();{const d=fresh();for(const k in d)S[k]??=d[k];while(S.town.length<SITES.length)S.town.push(0)}
+const VER='31 December, 11';let S;try{S=JSON.parse(localStorage.getItem('willowmere')||'null')}catch{}if(!S||S.v!=1)S=fresh();{const d=fresh();for(const k in d)S[k]??=d[k];while(S.town.length<SITES.length)S.town.push(0)}
 for(const id in S.own)care(S.own[id]);if(!Object.values(S.own).some(o=>o.s)&&S.sad.trail&&S.own[S.mount[0]])S.own[S.mount[0]].s='trail';
 let saveT=0;const save=()=>{saveT=0;try{localStorage.setItem('willowmere',JSON.stringify(S))}catch{}};const dirty=()=>saveT=saveT||1.5;
 const key=(a,b)=>a<b?a+'|'+b:b+'|'+a,fr=(a,b)=>S.F[key(a,b)]||0;
