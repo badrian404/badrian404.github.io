@@ -5,6 +5,7 @@ export const keepOpt=()=>{try{localStorage.setItem('willowmere-options',JSON.str
 // [deep motor, fine motor, milliseconds, start after, shape]
 const E={
  takeoff:[[.35,.5,110,0,'hit']],land:[[1,.7,230,0,'hit']],land2:[[.55,.35,150,0,'hit']],stomp:[[.95,.6,200,0,'hit']],kick:[[.5,.95,140,0,'hit'],[.55,.2,160,110,'hit']],
+ hop:[[.10,.34,70,0,'hit']],drop:[[.42,.34,110,0,'hit']],swish:[[.08,.34,170,0,'swell']],whip:[[.80,1,70,0,'hit'],[.25,.35,120,75,'hit']],
  rise:[[.12,.32,520,0,'swell']],rear:[[1,.55,260,0,'hit']],mount:[[.38,.18,120,0,'hit'],[.18,.12,90,190,'hit']],
  bite:[[1,1,170,0,'hit'],[.6,.8,320,150,'buzz']],growl:[[.22,.55,900,0,'buzz']],tense:[[0,.42,70,0,'hit'],[0,.30,60,130,'hit']],spent:[[.55,.1,420,0,'swell'],[.4,.1,480,620,'swell']],
  brush:[[.03,.34,360,0,'swell']],pat:[[.10,.24,130,60,'swell'],[.10,.24,130,420,'swell'],[.08,.20,130,780,'swell']],chew:[...Array(6)].map((_,i)=>[0,.24,55,450+i*260,'hit']),gulp:[...Array(6)].map((_,i)=>[.15,.10,150,350+i*640,'swell']),
@@ -12,7 +13,7 @@ const E={
  done:[[.35,.45,110,0,'hit'],[.35,.45,110,170,'hit'],[.65,.7,420,340,'swell']],friend:[[.35,.12,110,0,'hit'],[.55,.2,150,190,'hit'],[.35,.12,110,820,'hit'],[.55,.2,150,1010,'hit'],[.4,.5,700,1500,'swell']],grow:[[.3,.4,600,0,'swell'],[.6,.7,500,600,'swell']],
  won:[[.3,.4,120,0,'hit'],[.5,.6,300,180,'swell']],duo:[[1,1,320,0,'hit'],[.5,.8,700,200,'swell']],rattle:[...Array(4)].map((_,i)=>[0,.5,45,i*75,'hit']),beat:[[.30,.06,90,0,'hit'],[.42,.08,120,170,'hit']],fear:[[.45,.16,90,0,'hit'],[.62,.2,120,160,'hit']],tick:[[0,.16,22,0,'hit']],tap:[[0,.30,40,0,'hit']]};
 // on phones only the big moments, never every hoofbeat
-const PH={land:35,stomp:35,kick:35,rear:40,bite:[70,40,70],growl:[25,40,25,40,25],done:[25,60,25,60,70],friend:[30,90,50],duo:[60,40,90],load:25,brush:12,pat:12,splash:30};
+const PH={whip:30,drop:12,land:35,stomp:35,kick:35,rear:40,bite:[70,40,70],growl:[25,40,25,40,25],done:[25,60,25,60,70],friend:[30,90,50],duo:[60,40,90],load:25,brush:12,pat:12,splash:30};
 // how the ground answers a hoof: deep, fine, length
 const GR={grass:[1,.8,1],dirt:[1.05,1,1],stone:[.85,1.8,.7],gravel:[.9,1.5,.9],snow:[.7,.28,1.5],sand:[.75,.32,1.5],water:[.65,.95,1.7]};
 export class Rumble{

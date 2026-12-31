@@ -22,7 +22,7 @@ async function load(){if(loading)return loading;return loading=(async()=>{try{ma
 const last={};function clip(k,g,r=1,pan=0,far=0,when=0,echo=0){if(!ac||!cfg.s||ac.state!='running')return;const h=man?.hits[k]&&hits,L=man?.hits[k]||man?.calls[k],B=h||calls;if(!L||!B||g<.004)return;let i=floor(random()*L.length);if(L.length>1&&i==last[k])i=(i+1)%L.length;last[k]=i;const[o,d]=L[i],s=ac.createBufferSource(),v=G(g),t=ac.currentTime+when;s.buffer=B;s.playbackRate.value=r;let n=s;if(far>.05){const f=F('lowpass',lerp(9000,900,far));n.connect(f);n=f}n.connect(v);let e=v;if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=clamp(pan,-1,1);v.connect(p);e=p}e.connect(fx);if(echo>0){const x=G(echo);e.connect(x).connect(hall)}const P=h?0:.03;s.start(t,max(0,o-P*.3),d+P);return d/r}
 const env=(p,t,pts)=>{p.setValueAtTime(max(1e-4,pts[0][1]),t+pts[0][0]);for(const[a,v]of pts.slice(1))p.linearRampToValueAtTime(max(1e-4,v),t+a)};
 const thump=(f0,f1,v,d,pan)=>{const t=ac.currentTime,o=ac.createOscillator(),g=G(0);o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d*.6);env(g.gain,t,[[0,0],[.004,v],[d*.35,v*.35],[d,0]]);o.connect(g);if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p).connect(fx)}else g.connect(fx);o.start(t);o.stop(t+d+.02)};
-const hiss=(type,f,q,v,d,pan=0)=>{const t=ac.currentTime,s=ac.createBufferSource(),b=F(type,f,q),g=G(0);s.buffer=nb;s.loop=true;env(g.gain,t,[[0,0],[d*.15,v],[d,0]]);s.connect(b).connect(g).connect(fx);s.start(t,random());s.stop(t+d)};
+const hiss=(type,f,q,v,d,pan=0,when=0)=>{const t=ac.currentTime+when,s=ac.createBufferSource(),b=F(type,f,q),g=G(0);s.buffer=nb;s.loop=true;env(g.gain,t,[[0,0],[d*.15,v],[d,0]]);s.connect(b).connect(g).connect(fx);s.start(t,random());s.stop(t+d)};
 
 /* ---- horses. o: {g loudness by distance, pan, far, surf: grass dirt sand stone gravel snow water} */
 export function hoof(kg,v,snow,big=1,o={}){if(!sound.on||!man)return;const k=Math.pow(500/kg,.22)*(.93+random()*.14),run=v>5.6,trot=v>2.4&&!run,g=(o.g??1)*big*clamp(.26+v*.055,.26,.95)*(.8+random()*.35);if(g<.006)return;let s=o.surf||'grass';
@@ -40,6 +40,8 @@ export function splash(v,o={}){for(let i=0;i<2;i++)clip('f_water',(o.g??1)*v,.7+
 
 export function brushed(o={}){if(!sound.on)return;hiss('bandpass',2300+random()*500,.7,.13*(o.g??1),.30,o.pan||0);clip('f_grass',.16*(o.g??1),1.7,o.pan)}
 // wild voices, pitched for the size of the animal
+// leather through the air, then the tip breaking the sound barrier, and its echo off the hills
+export function whip(k,o={}){if(!sound.on||ac.state!='running')return;const g=o.g??1,p=o.pan||0;if(k=='swish'){hiss('bandpass',620,.9,.16*g,.20,p);hiss('bandpass',1500,1.1,.13*g,.13,p,.09);return}hiss('highpass',1700,.6,1.5*g,.030,p);hiss('bandpass',3100,.8,1.25*g,.075,p,.002);hiss('bandpass',950,.9,.55*g,.11,p,.004);for(const[a,b]of[[.11,.16],[.23,.09],[.39,.05]])hiss('bandpass',1300,.7,b*g,.13,-p*.5,a)}
 export function beast(n,k,o={}){if(!sound.on)return;const g=o.g??1,big={Wolf:.62,Coyote:1,Bear:.42,Cougar:.5,'Snow leopard':.56,Lynx:.72,'Brown bear':.42}[n]??.7;if(k=='howl')return clip('coyote',min(.7,g*1.1),big*(.96+random()*.08),o.pan,max(.3,o.far||0),0,.8);const c=n=='Wolf'||n=='Coyote'?'dog':/ear/.test(n)?'blow':'cat';clip(c,(k=='bite'?.42:.30)*g,big*(k=='bite'?1.1:.86),o.pan,(o.far||0)*.6,0,.25);clip('blow',.34*g,big*.72,o.pan,o.far||0)}
 
 /* ---- little cues */
