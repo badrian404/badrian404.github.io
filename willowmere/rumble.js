@@ -40,7 +40,8 @@ export class Rumble{
     if((left<.15&&gap>.35)||(jolt&&gap>.35)){let d=.2;for(const p of this.P[i])if(n>=p.t0)d=max(d,min(p.d-(n-p.t0),.9));if(roll)d=1.1;q.s=S;q.w=W;q.last=n;q.until=n+d;this.sent=(this.sent||0)+1;this.out(i,S,W,Math.round(d*1000));setTimeout(()=>{// no answer at all, or a refusal: leave the controller alone for a moment, then try again
       const late=this.log2.late();if(late){this.log2.lost+=late;this.rest=this.now+1.5}},d*1000+900)}}
   // to every shape the controller takes: when Steam or DS4Windows makes a copy, only one of the two may have working motors
-  out(i,s,w,ms){const A=this.allOf(i);for(const g of A)if(g)send(g,s,w,ms,this.got);if(this.link?.on){const P=allPads().filter(isPS),k=P.findIndex(g=>A.some(q=>q&&q.index===g.index));if(k>=0||!P.length)this.link.play(max(0,k),min(1,lift(s)),min(1,lift(w)),ms)}}
+  out(i,s,w,ms){const A=this.allOf(i),K=this.link,S=min(1,lift(s)),W_=min(1,lift(w)),xb=K?.has(1);for(const g of A)if(g&&!(xb&&seemsAir(g)))send(g,s,w,ms,this.got);if(!K?.on)return;
+    for(const X of[0,1]){if(!K.has(X))continue;const P=allPads().filter(X?seemsAir:isPS),k=P.findIndex(g=>A.some(q=>q&&q.index===g.index));if(k>=0||!P.length&&!X)K.play(max(0,k),S,W_,ms,X)}}
   quiet(){this.P=[[],[]];this.c=[[0,0],[0,0]]}}
 // motors do not turn below a small push, so lift the quiet end
 const lift=x=>x?.05+.95*x:0;
