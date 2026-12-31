@@ -2,7 +2,7 @@
 
 An original history travel game: https://badrian404.github.io/three-thousand-miles/
 
-Cross North America with a family in 1000 BC, 1849, 1909 and 2020, through the same five places. It is a survival game: medicine is scarce, people fall ill and can die, and food, money and repairs have to be earned at camp in short skill games. Each era has three families, one bag to pack, hard choices that can come back later, and a time slider that shows how each place changed. **Gentle mode**, on the era screen, lowers illness and hunger for younger players.
+Cross North America with a family in 1000 BC, 1849, 1909 and 2020, through the same five places. It is a survival game: medicine is scarce, people fall ill and can die, and food, money and repairs have to be earned at camp in short skill games. Each era has three families, one bag to pack, hard choices that can come back later, and a time slider that shows how each place changed. In 1909 and 2020 you can hitchhike when the car dies, if you trust the driver. **Gentle mode**, on the era screen, lowers illness and hunger for younger players.
 
 ## Playing
 

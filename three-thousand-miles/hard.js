@@ -134,3 +134,21 @@ const CAMP = [
   { h: ['The end of the day', 'Everything hurts, including the car.'], forage: 0, farm: 'Do farm work for food', work: 'Take a day\'s work in town', mend: 'Work on the car', rest: 'Stay in bed for a day', restd: 1, fun: 'Sing on the porch', buyF: ['Buy a supply of food', 13, 18], buyM: ['Buy medicine', 20, 1], pay: 36, town: 'A small town', wild: 'A farm by the road' },
   { h: ['Stopped for the night', 'Everywhere indoors is a risk. So is not going.'], forage: 0, work: 'Deliver orders for an app', mend: 'Charge up and check the car', rest: 'Rest for a full day', restd: 1, fun: 'Video call home', buyF: ['Go into a supermarket', 34, 20], buyM: ['Go into a pharmacy', 48, 1], pay: 95, town: 'A city', wild: 'A truck stop' },
 ];
+// Flagging down a ride when the car dies. Each driver: what you see, what they say if you ask,
+// and how likely they are to be [kind, a cheat, a thief, ill]. The signs help, but never tell you everything.
+const RIDES = [null, null, [
+  ['A farmer with a wagon full of milk cans. He looks at your car, then at the sky, and moves over on the bench.', '"Town\'s nine miles. Blacksmith\'s my brother-in-law. You\'ll have to hold a can."', [9, 1, 0, 0]],
+  ['A man alone in a very clean buggy. He asks how much your car cost before he asks if you are hurt.', '"Oh, I know a man with parts. He likes to be paid in advance. Through me."', [1, 6, 3, 0]],
+  ['Two men on a freight wagon with no freight. One of them walks slowly all the way around your car.', 'They look at each other before they answer. "Which town? Any town you like."', [2, 2, 6, 0]],
+  ['A doctor\'s buggy, going fast. He looks as if he has not slept for days.', '"Get in, but keep your distance. I have come from a typhoid house."', [6, 0, 0, 4]],
+  ['A woman driving a mail wagon, with a dog beside her and a shotgun beside the dog.', '"I stop at every box, so it\'s slow. I\'ve never lost a letter or a passenger."', [9, 0, 0, 1]],
+  ['Another motorist, the first in a week. He is grinning, and his car has no front fender.', '"I\'ve only crashed it twice! Today, I mean."', [6, 3, 1, 0]],
+], [
+  ['A long-haul trucker. She lowers the window two inches and holds up a spare mask on a pencil.', '"Next exit has a parts store. Curbside only. Sit in the back bunk and keep the vent open."', [9, 0, 0, 1]],
+  ['A pickup that passes you, stops, and backs up for a very long way. The driver keeps the engine running.', '"Just get in, I\'m in a hurry." He does not say where he is going.', [2, 2, 6, 0]],
+  ['A family minivan. Everyone inside is coughing, and everyone is smiling at you.', '"Oh, that\'s only allergies. All five of us. Since Tuesday."', [4, 0, 0, 7]],
+  ['A tow truck with no company name on the door. He is already holding the hook.', '"Cash only. We\'ll talk about the price when we get there."', [2, 7, 1, 0]],
+  ['An older man in an old sedan with a church sticker and a box of sandwiches on the seat.', '"I drive up and down here since they closed everything. Somebody always needs something."', [8, 0, 0, 2]],
+  ['A young man in a sports car, filming you with his phone before he says hello.', '"This is great content. Sure, I\'ll take you. Can you do the walk-up again?"', [5, 4, 1, 1]],
+]];
+const RIDE_NOTE = [0, 0, 'The word "hitchhiking" is only recorded from the 1920s, but travelers in trouble had always asked passing wagons for a lift. The drivers here are invented.', 'Hitchhiking had become rare by 2020, and the virus made sharing a car a risk of its own. The drivers here are invented.'];
