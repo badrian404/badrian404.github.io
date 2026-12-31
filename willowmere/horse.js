@@ -329,5 +329,5 @@ export class Horse{
     // simulate the hair in the horse's own frame; the pivot turns the finished horse to its heading
     this.pivot.matrixWorld.identity();this.group.updateMatrixWorld(true);if(dt&&!this.hairOff)this.hair.step(dt,this.speed*wind,t,max(L('tail'),mw*(X?.k2??.6)),this.v*this.om,X?X.yacc*mw:0,lerp(.45,1,sd)*(1-gz*.3)*105*(this.swA||0)*sin(TAU*1.25*(this.swP??1))*(this.swP<1?Math.pow(sin(PI*this.swP),.7):0))}
 }
-Horse.prototype.dispose=function(){this.pivot.removeFromParent();this.mesh.material.dispose();this.mesh.skeleton.dispose();this.hair.geo.dispose();this.hair.mesh.material.dispose()};
+Horse.prototype.dispose=function(){if(this.charm?.w)this.charm.w.off();this.pivot.removeFromParent();this.mesh.material.dispose();this.mesh.skeleton.dispose();this.hair.geo.dispose();this.hair.mesh.material.dispose()};
 export{sm,lerp,clamp,mul,NOISE};
