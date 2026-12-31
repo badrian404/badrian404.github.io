@@ -1,6 +1,6 @@
 // What your hands feel. Many small pulses are mixed into one signal per controller, because a controller can only play one effect at a time.
 const{min,max,abs,sin,PI,random}=Math,clamp=(x,a,b)=>max(a,min(b,x)),lerp=(a,b,t)=>a+(b-a)*t;
-export const opt={vib:80,look:50,inv:0,lab:''};try{Object.assign(opt,JSON.parse(localStorage.getItem('willowmere-options')||'{}'))}catch{}
+export const opt={vib:80,look:50,inv:0,lab:'',air:''};try{Object.assign(opt,JSON.parse(localStorage.getItem('willowmere-options')||'{}'))}catch{}
 export const keepOpt=()=>{try{localStorage.setItem('willowmere-options',JSON.stringify(opt))}catch{}};
 // [deep motor, fine motor, milliseconds, start after, shape]
 const E={
@@ -27,14 +27,19 @@ export class Rumble{
   level(i,s,w){this.c[i][0]=s;this.c[i][1]=w}
   mix(i){let a=1-this.c[i][0],b=1-this.c[i][1],n=0;const L=this.P[i];for(let j=L.length-1;j>=0;j--){const p=L[j],t=(this.now-p.t0)/p.d;if(t>=1){L.splice(j,1);continue}if(t<0)continue;n++;const e=p.shape=='swell'?sin(PI*t)**.8:p.shape=='buzz'?(1-t*t)*(.45+.55*((this.now*31|0)%2))*(.8+.2*random()):(t<.45?1:(1-(t-.45)/.55)**1.5);a*=1-clamp(p.s*e,0,1);b*=1-clamp(p.w*e,0,1)}return[1-a,1-b]}
   // Controllers on Bluetooth choke on constant updates, so each beat is sent once with its own length, and long effects are only refreshed when they change.
-  tick(dt){this.now+=dt;for(const i of[0,1]){const q=this.s[i],V=opt.vib/80;let[s,w]=this.mix(i);s=min(1,s*V);w=min(1,w*V);if(s<.015)s=0;if(w<.015)w=0;q.t-=dt;const g=this.padOf(i);if(!g){q.until=0;continue}const left=(q.until||0)-this.now,live=left>0;if(!s&&!w){if(live&&left>.12&&q.t<=0){q.t=.05;q.until=0;q.s=q.w=0;this.out(i,0,0,20)}if(!live)q.s=q.w=0;continue}
-      const rise=max(s-(live?q.s:0),w-(live?q.w:0))>.06,change=max(abs(s-q.s),abs(w-q.w))>.14;if((rise&&q.t<=0)||(q.t<=-.06&&(left<.03||change))){let d=.06;for(const p of this.P[i]){const t=this.now-p.t0;if(t>=0)d=max(d,min(p.shape=='hit'?p.d-t:.22,.32))}if(this.c[i][0]||this.c[i][1])d=max(d,.2);q.t=.04;q.s=s;q.w=w;q.until=this.now+d;this.sent=(this.sent||0)+1;this.out(i,s,w,Math.round(d*1000))}}}
+  tick(dt){this.now+=dt;for(const i of[0,1]){const q=this.s[i],V=opt.vib/80;let[s,w]=this.mix(i);s=min(1,s*V);w=min(1,w*V);if(s<.015)s=0;if(w<.015)w=0;q.t-=dt;const g=this.padOf(i),air=wireless(g);if(air&&s+w>0){// over Bluetooth: no faint murmur, clear pushes instead
+        if(s<.012&&w<.05)s=w=0;else{s=s>.012?min(1,.20+s*1.1):0;w=w>.05?min(1,.18+w*1.05):0}}if(!g){q.until=0;continue}const left=(q.until||0)-this.now,live=left>0;if(!s&&!w){if(live&&left>.12&&q.t<=0){q.t=.05;q.until=0;q.s=q.w=0;this.out(i,0,0,20)}if(!live)q.s=q.w=0;continue}
+      const rise=max(s-(live?q.s:0),w-(live?q.w:0))>.06,change=max(abs(s-q.s),abs(w-q.w))>.14;if((rise&&q.t<=0)||(q.t<=-.06&&(left<.03||change))){let d=.06;for(const p of this.P[i]){const t=this.now-p.t0;if(t>=0)d=max(d,min(p.shape=='hit'?p.d-t:.22,.32))}if(air)d=max(d,.15);if(this.c[i][0]||this.c[i][1])d=max(d,.2);q.t=air?.11:.04;q.s=s;q.w=w;q.until=this.now+d;this.sent=(this.sent||0)+1;this.out(i,s,w,Math.round(d*1000))}}}
   // to every shape the controller takes: when Steam or DS4Windows makes a copy, only one of the two may have working motors
-  out(i,s,w,ms){for(const g of this.allOf(i))if(g)send(g,s,w,ms,this.got)}
+  out(i,s,w,ms){const A=this.allOf(i);for(const g of A)if(g)send(g,s,w,ms,this.got);if(this.link?.on){const P=allPads().filter(isPS),k=P.findIndex(g=>A.some(q=>q&&q.index===g.index));if(k>=0||!P.length)this.link.play(max(0,k),min(1,lift(s)),min(1,lift(w)),ms)}}
   quiet(){this.P=[[],[]];this.c=[[0,0],[0,0]]}}
 // motors do not turn below a small push, so lift the quiet end
 const lift=x=>x?.05+.95*x:0;
 function send(g,s,w,ms,got={}){const ok=r=>{got[g.index]=r||'complete'},no=e=>{got[g.index]='error '+(e?.name||e)};const a=g.vibrationActuator;if(a?.playEffect){try{a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:min(1,lift(s)),weakMagnitude:min(1,lift(w))})?.then?.(ok,no)}catch(e){no(e)}}else{const h=g.hapticActuators?.[0];h?.pulse?.(lift(max(s,w*.7)),ms)?.then?.(ok,no)}}
+// Bluetooth product numbers of Xbox controllers; over a cable they carry others
+const AIR=/045e.*\b(02e0|02fd|0b05|0b13|0b20|0b21|0b22)\b/i;
+export const seemsAir=g=>AIR.test(g?.id||'');
+export const wireless=g=>opt.air===1||opt.air===''&&seemsAir(g);
 export const canRumble=g=>!!(g?.vibrationActuator?.playEffect||g?.hapticActuators?.[0]?.pulse);
 /* ---- names on the buttons */
 const auto=g=>{const s=g?.id||'';return/\b0?54c\b|sony|dualsense|dualshock|playstation|ps[345] |^wireless controller/i.test(s)?(/\b0?ce6\b|\b0?df2\b|dualsense|ps5/i.test(s)?'ps5':'ps'):/\b0?57e\b|nintendo|joy-?con|switch|^pro controller/i.test(s)?'nin':'xb'};
@@ -51,6 +56,7 @@ function sort(g){if(g.mapping=='standard'||!/^ps/.test(auto(g))||g.buttons.lengt
   for(const q of[u,d,l,r])R.push(q?on:off);R.push(b(lin?10:12),lin?off:b(13));return{index:g.index,id:g.id,connected:g.connected,mapping:'sorted',axes:lin?[A[0],A[1],A[3],A[4]]:[A[0],A[1],A[2],A[5]??A[3]],buttons:R,vibrationActuator:g.vibrationActuator,hapticActuators:g.hapticActuators}}
 /* ---- one controller that the computer shows twice, once as itself and once as an Xbox copy */
 const last={},same={};export const twins=new Set();
+export const isPS=g=>/^ps/.test(auto(g));
 export const allPads=()=>[...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected);
 export const padList=()=>{const L=allPads().filter(g=>g.axes.length>=2).map(sort);for(const i of twins)if(!L.some(g=>g.index===i)||L.length<2)twins.delete(i);return L.filter(g=>!twins.has(g.index))};
 // true when another controller pressed the same button at the same moment
