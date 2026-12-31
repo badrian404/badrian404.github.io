@@ -6,13 +6,13 @@ const CT=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(l
 export const crc=(id,d,n)=>{let c=0xffffffff;const f=b=>{c=CT[(c^b)&255]^(c>>>8)};f(0xa2);f(id);for(let i=0;i<n;i++)f(d[i]);return(~c)>>>0};
 // weak: fine motor, strong: deep motor, 0..1. The first byte of each report, its number, travels apart
 export function report(kind,weak,strong,seq=0){if(kind=='xb')// motors on, both triggers still, deep, fine, how long, wait, how often: the same message Chrome itself uses
-    return[3,new Uint8Array([0x03,0,0,clamp(strong),clamp(weak),strong||weak?0xff:0,0,1])];const d=new Uint8Array(77);let id;if(kind=='ps5'){id=0x31;d[0]=(seq&15)<<4;d[1]=0x10;d[2]=3;d[4]=clamp(weak);d[5]=clamp(strong)}else{id=0x11;d[0]=0xc0;d[1]=0x20;d[2]=0xf1;d[3]=4;d[5]=clamp(weak);d[6]=clamp(strong);d[20]=d[21]=0x43;d[23]=0x4d;d[24]=0x85}new DataView(d.buffer).setUint32(73,crc(id,d,73),true);return[id,d]}
+    return[3,new Uint8Array([0x03,0,0,clamp(strong),clamp(weak),strong||weak?0xff:0,0,strong||weak?4:1])];const d=new Uint8Array(77);let id;if(kind=='ps5'){id=0x31;d[0]=(seq&15)<<4;d[1]=0x10;d[2]=3;d[4]=clamp(weak);d[5]=clamp(strong)}else{id=0x11;d[0]=0xc0;d[1]=0x20;d[2]=0xf1;d[3]=4;d[5]=clamp(weak);d[6]=clamp(strong);d[20]=d[21]=0x43;d[23]=0x4d;d[24]=0x85}new DataView(d.buffer).setUint32(73,crc(id,d,73),true);return[id,d]}
 const ids=(d,out)=>{const o=new Set();const go=c=>{for(const r of[...(c.outputReports||[]),...(out?[]:c.inputReports||[])])o.add(r.reportId);(c.children||[]).forEach(go)};(d.collections||[]).forEach(go);return o};
 class Link{
   constructor(d){this.d=d;this.kind=d.vendorId==MS?'xb':DS5.includes(d.productId)?'ps5':'ps';this.s=this.w=0;this.seq=0;this.busy=false;this.next=null;this.fail=0;this.sent=0}
   get bt(){return this._bt??=ids(this.d,this.kind=='xb').has(this.kind=='xb'?3:this.kind=='ps5'?0x31:0x11)}
   // the motors keep turning until told otherwise, so every push books its own stop
-  play(s,w,ms){clearTimeout(this.t);this.write(s,w);if(s||w)this.t=setTimeout(()=>this.write(0,0),ms)}
+  play(s,w,ms){clearTimeout(this.t);this.write(s,w);if(s||w)this.t=setTimeout(()=>{if(this.kind=='xb')this.write(.03,.03);else this.write(0,0)},ms)}// an Xbox controller that is told to stop does not start again
   async write(s,w){if(this.busy){this.next=[s,w];return}if(s==this.s&&w==this.w&&!(s||w))return;this.busy=true;this.s=s;this.w=w;try{await this.d.sendReport(...report(this.kind,w,s,this.seq++));this.sent++;this.fail=0}catch(e){this.fail++;this.err=e?.name||String(e)}this.busy=false;const n=this.next;this.next=null;if(n&&(n[0]!=this.s||n[1]!=this.w))this.write(...n)}
 }
 export class PadLink{

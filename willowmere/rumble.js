@@ -28,26 +28,29 @@ export class Rumble{
   level(i,s,w){this.c[i][0]=s;this.c[i][1]=w}
   mix(i){let a=1-this.c[i][0],b=1-this.c[i][1],n=0;const L=this.P[i];for(let j=L.length-1;j>=0;j--){const p=L[j],t=(this.now-p.t0)/p.d;if(t>=1){L.splice(j,1);continue}if(t<0)continue;n++;const e=p.shape=='swell'?sin(PI*t)**.8:p.shape=='buzz'?(1-t*t)*(.45+.55*((this.now*31|0)%2))*(.8+.2*random()):(t<.45?1:(1-(t-.45)/.55)**1.5);a*=1-clamp(p.s*e,0,1);b*=1-clamp(p.w*e,0,1)}return[1-a,1-b]}
   // Controllers on Bluetooth choke on constant updates, so each beat is sent once with its own length, and long effects are only refreshed when they change.
-  tick(dt){this.now+=dt;for(const i of[0,1]){const q=this.s[i],V=opt.vib/80;let[s,w]=this.mix(i);s=min(1,s*V);w=min(1,w*V);if(s<.015)s=0;if(w<.015)w=0;q.t-=dt;const g=this.padOf(i);if(!g){q.until=0;continue}if(wireless(g)){this.steady(i,q,s,w);continue}const left=(q.until||0)-this.now,live=left>0;if(!s&&!w){if(live&&left>.12&&q.t<=0){q.t=.05;q.until=0;q.s=q.w=0;this.out(i,0,0,20)}if(!live)q.s=q.w=0;continue}
+  tick(dt){this.now+=dt;for(const i of[0,1]){const q=this.s[i],V=opt.vib/80;let[s,w]=this.mix(i);s=min(1,s*V);w=min(1,w*V);if(s<.015)s=0;if(w<.015)w=0;q.t-=dt;const g=this.padOf(i);if(!g){q.until=0;q.st='';continue}if(wireless(g)){this.steady(i,q,s,w,g);continue}const left=(q.until||0)-this.now,live=left>0;if(!s&&!w){if(live&&left>.12&&q.t<=0){q.t=.05;q.until=0;q.s=q.w=0;this.out(i,0,0,20)}if(!live)q.s=q.w=0;continue}
       const rise=max(s-(live?q.s:0),w-(live?q.w:0))>.06,change=max(abs(s-q.s),abs(w-q.w))>.14;if((rise&&q.t<=0)||(q.t<=-.06&&(left<.03||change))){let d=.06;for(const p of this.P[i]){const t=this.now-p.t0;if(t>=0)d=max(d,min(p.shape=='hit'?p.d-t:.22,.32))}if(this.c[i][0]||this.c[i][1])d=max(d,.2);q.t=.04;q.s=s;q.w=w;q.until=this.now+d;this.sent=(this.sent||0)+1;this.out(i,s,w,Math.round(d*1000))}}}
-  // Bluetooth: too many messages pile up on the way and the motors go silent. So hoofbeats melt into one rolling rumble that is topped up now and then, before it runs out.
-  steady(i,q,s,w){const n=this.now;if(s<.012&&w<.05)s=w=0;
+  // Bluetooth, two rules learned from a real Xbox controller: too many messages choke it, and once its motors have been
+  // told to stop they do not start again until it reconnects. So hoofbeats melt into one rolling rumble, and in between
+  // the line is held open with a push too weak to turn a motor. Every message is replaced before it can run out.
+  steady(i,q,s,w,g){const n=this.now,idle=typeof g.timestamp=='number'&&g.timestamp>0&&performance.now()-g.timestamp>6e5;
+    if(!opt.vib||idle){if(q.st&&q.st!='off'){this.out(i,0,0,20);q.st='off'}return}
+    if(s<.012&&w<.05)s=w=0;if(this.hold>n){s=w=.62}
     if(s||w){if(n-(q.seen??-9)>.09)q.beat=n-(q.seen??-9);q.seen=n}
     q.ps=max(s,(q.ps||0)*.97);q.pw=max(w,(q.pw||0)*.97);
-    const idle=n-(q.seen??-9),left=(q.until||0)-n,gap=n-(q.last??-9);
-    if(n<(this.rest||0))return;
-    if(idle>.75){q.ps=q.pw=0;if(left>.3&&gap>.35){q.until=0;q.last=n;q.s=q.w=0;this.out(i,0,0,20)}return}
-    if(!s&&!w)return;const S=min(1,.14+q.ps*1.05),W=q.pw>.05?min(1,.12+q.pw):0,roll=(q.beat??9)<.7||this.c[i][0]||this.c[i][1],jolt=S>(left>0?q.s:0)+.25;
-    if((left<.15&&gap>.35)||(jolt&&gap>.35)){let d=.2;for(const p of this.P[i])if(n>=p.t0)d=max(d,min(p.d-(n-p.t0),.9));if(roll)d=1.1;q.s=S;q.w=W;q.last=n;q.until=n+d;this.sent=(this.sent||0)+1;this.out(i,S,W,Math.round(d*1000));setTimeout(()=>{// no answer at all, or a refusal: leave the controller alone for a moment, then try again
-      const late=this.log2.late();if(late){this.log2.lost+=late;this.rest=this.now+1.5}},d*1000+900)}}
+    const gap=n-(q.last??-9),since=n-(q.seen??-9),send=(st,S,W,on,ms)=>{q.st=st;q.s=S;q.last=n;q.end=n+on;q.until=n+ms/1000;this.sent=(this.sent||0)+1;this.out(i,S,W,ms,st=='keep')};
+    if(s||w){const S=min(1,.14+q.ps*1.05),W=q.pw>.05?min(1,.12+q.pw):0,live=q.st=='play',roll=this.hold>n||(q.beat??9)<.7||this.c[i][0]||this.c[i][1];
+      if(gap>.35&&(!live||n>q.end-.15||S>q.s+.25)){let d=.2;for(const p of this.P[i])if(n>=p.t0)d=max(d,min(p.d-(n-p.t0),.9));if(roll)d=1.1;send('play',S,W,d,Math.round(d*1000)+1500)}}
+    else if(since>.75)q.ps=q.pw=0;
+    if(q.st=='play'&&n>q.end&&gap>.18||!q.st||q.st=='off'||q.st=='keep'&&n>q.until-1.6)send('keep',.03,.03,9,4600)}
   // to every shape the controller takes: when Steam or DS4Windows makes a copy, only one of the two may have working motors
-  out(i,s,w,ms){const A=this.allOf(i),K=this.link,S=min(1,lift(s)),W_=min(1,lift(w)),xb=K?.has(1);for(const g of A)if(g&&!(xb&&seemsAir(g)))send(g,s,w,ms,this.got);if(!K?.on)return;
+  out(i,s,w,ms,raw){const A=this.allOf(i),K=this.link,S=raw?s:min(1,lift(s)),W_=raw?w:min(1,lift(w)),xb=K?.has(1);for(const g of A)if(g&&!(xb&&seemsAir(g)))send(g,s,w,ms,this.got,raw);if(!K?.on)return;
     for(const X of[0,1]){if(!K.has(X))continue;const P=allPads().filter(X?seemsAir:isPS),k=P.findIndex(g=>A.some(q=>q&&q.index===g.index));if(k>=0||!P.length&&!X)K.play(max(0,k),S,W_,ms,X)}}
   quiet(){this.P=[[],[]];this.c=[[0,0],[0,0]]}}
 // motors do not turn below a small push, so lift the quiet end
-const lift=x=>x?.05+.95*x:0;
+const lift_=x=>x?.05+.95*x:0,lift=lift_;
 export const book={sent:0,done:0,no:0,lost:0,open:new Map(),late(){let k=0;const n=performance.now();for(const[a,t]of this.open)if(n>t){this.open.delete(a);k++}return k}};let ticket=0;
-function send(g,s,w,ms,got={}){const id=++ticket;book.sent++;book.open.set(id,performance.now()+ms+700);if(book.open.size>99)book.open.clear();const ok=r=>{got[g.index]=r||'complete';book.open.delete(id);/invalid|not/.test(r||'')?book.no++:book.done++},no=e=>{got[g.index]='error '+(e?.name||e);book.open.delete(id);book.no++};const a=g.vibrationActuator;if(a?.playEffect){try{a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:min(1,lift(s)),weakMagnitude:min(1,lift(w))})?.then?.(ok,no)}catch(e){no(e)}}else{const h=g.hapticActuators?.[0];h?.pulse?.(lift(max(s,w*.7)),ms)?.then?.(ok,no)}}
+function send(g,s,w,ms,got={},raw){const lift=raw?x=>x:lift_;const id=++ticket;book.sent++;book.open.set(id,performance.now()+ms+700);if(book.open.size>99)book.open.clear();const ok=r=>{got[g.index]=r||'complete';book.open.delete(id);/invalid|not/.test(r||'')?book.no++:book.done++},no=e=>{got[g.index]='error '+(e?.name||e);book.open.delete(id);book.no++};const a=g.vibrationActuator;if(a?.playEffect){try{a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:min(1,lift(s)),weakMagnitude:min(1,lift(w))})?.then?.(ok,no)}catch(e){no(e)}}else{const h=g.hapticActuators?.[0];h?.pulse?.(lift(max(s,w*.7)),ms)?.then?.(ok,no)}}
 // Bluetooth product numbers of Xbox controllers; over a cable they carry others
 const AIR=/045e.*\b(02e0|02fd|0b05|0b13|0b20|0b21|0b22)\b/i;
 export const seemsAir=g=>AIR.test(g?.id||'');
